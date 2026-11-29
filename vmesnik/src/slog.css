@@ -15512,6 +15512,41 @@ a.ekipa-okno__srecanje:hover {
   white-space: nowrap;
 }
 
+/* Klub (od 29. 11. 2026, lastnik): posameznik ima ime v eni vrstici in klub v
+   svoji vrstici pod njim, dvojica klub v oklepaju za vsakim imenom. Oboje se
+   prilega v stalno visino vrstice imen (7 mm vsebine, pri sedmih nizih 6,6 mm),
+   zato celice ostanejo na mestu; ime se zacne pod mirno cono QR (21 mm). */
+.listek__ime--s-klubom .listek__ime-vrstica {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  -webkit-line-clamp: unset;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listek__ime--s-klubom .listek__ime-vrstica--dolga {
+  font-size: 8pt;
+}
+
+.listek__klub-vrstica {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  margin-top: 0.3mm;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 7.5pt / 1.1 var(--pisava-telo);
+  letter-spacing: 0;
+}
+
+.listek__klub {
+  font: 500 6.8pt / 1 var(--pisava-telo);
+  letter-spacing: 0;
+}
+
 .listek__dvopicje {
   align-self: center;
   text-align: center;
@@ -15632,6 +15667,11 @@ a.ekipa-okno__srecanje:hover {
 .listek--gosto .listek__vrsta--imena,
 .listek--gosto .listek__ime {
   height: 8mm;
+}
+
+.listek--gosto .listek__klub-vrstica {
+  margin-top: 0;
+  line-height: 1.05;
 }
 
 .listek--gosto .listek__tabela {

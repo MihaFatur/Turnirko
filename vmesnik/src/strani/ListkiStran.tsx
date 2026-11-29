@@ -41,7 +41,13 @@ import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
 import { dogodkiApi, turnirjiApi } from '../api/zahteve'
-import { imeUdelezenca, type DogodekDto, type MrezaDto, type SlikaDto } from '../api/tipi'
+import {
+  imeUdelezenca,
+  type DogodekDto,
+  type MrezaDto,
+  type SlikaDto,
+  type Udelezenec,
+} from '../api/tipi'
 import { useAvtentikacija } from '../avtentikacija/AvtentikacijaKontekst'
 import {
   LISTKOV_NA_LIST,
@@ -53,10 +59,11 @@ import {
   type PripravljenListek,
   type RazvrstitevListkov,
 } from '../pomozno/listki'
+import { kratekKlub } from '../pomozno/oblikovanje'
 import { useBranjeListkovNaVoljo } from '../pomozno/useBranjeListkov'
 import { oznakaKategorije } from '../pomozno/zrebSkupin'
 import { useIzbiraListkov } from '../komponente/IzbiraListkov'
-import { HrbetListka, Listek, type ListekPodatki } from '../komponente/Listek'
+import { HrbetListka, Listek, type ListekPodatki, type StranListka } from '../komponente/Listek'
 import { ListkiPloskev } from '../komponente/ListkiPloskev'
 import { SporociloNapake } from '../komponente/SporociloNapake'
 import { ZapisnikiEkipnegaDogodka } from '../komponente/ZapisnikiEkipnegaDogodka'
@@ -345,8 +352,19 @@ export function podatkiListka(
     miza: l.tekma.miza,
     idTekme: l.tekma.id,
     kodaQr,
-    stran1: { ime: imeUdelezenca(l.tekma.udelezenec1) ?? '—' },
-    stran2: { ime: imeUdelezenca(l.tekma.udelezenec2) ?? '—' },
+    stran1: stranListka(l.tekma.udelezenec1),
+    stran2: stranListka(l.tekma.udelezenec2),
+  }
+}
+
+/* Ime in klub vsakega igralca; klub skrajšan kot na lestvici (»NAMIZNOTENIŠKI
+   KLUB ŽALEC« → »Žalec«). Par ima klub za vsakega igralca posebej, tudi mešan. */
+function stranListka(udelezenec: Udelezenec | null): StranListka {
+  if (!udelezenec) return { ime: '—' }
+  const klubi = udelezenec.polnoIme2 ? [udelezenec.klub, udelezenec.klub2] : [udelezenec.klub]
+  return {
+    ime: imeUdelezenca(udelezenec) ?? '—',
+    klubi: klubi.map((k) => (k ? kratekKlub(k) : null)),
   }
 }
 

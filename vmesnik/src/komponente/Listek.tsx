@@ -28,9 +28,12 @@ import { natisnjenaKoda, potQr, vsebinaQr } from '../pomozno/kodaListka'
 import { ZnakTurnirko } from './Postavitev'
 
 /* Ena stran listka: igralec ali dvojica. */
-interface StranListka {
+export interface StranListka {
   /* Ime igralca; pri dvojicah oba, zdruzena z " / ". */
   ime: string
+  /* Klub vsakega igralca v vrstnem redu imen (pri dvojici dva, tudi mesan
+     par), ze skrajsan za ozka mesta (kratekKlub); null: igralec brez kluba. */
+  klubi?: (string | null)[]
 }
 
 export interface ListekPodatki {
@@ -61,6 +64,10 @@ export interface ListekPodatki {
 
 export function Listek({ podatki }: { podatki: ListekPodatki }) {
   const nizi = Array.from({ length: podatki.steviloNizov }, (_, i) => i + 1)
+  /* Ce ima klub vsaj en igralec, dobita vrstico kluba obe strani (brez kluba
+     prazno), da imeni stojita v isti visini. */
+  const sKlubom =
+    !podatki.prazno && [podatki.stran1, podatki.stran2].some((s) => s.klubi?.some((k) => k))
 
   return (
     <article
@@ -112,9 +119,9 @@ export function Listek({ podatki }: { podatki: ListekPodatki }) {
 
       <div className="listek__tabela">
         <div className="listek__vrsta listek__vrsta--imena">
-          <Ime ime={podatki.stran1.ime} stran="levo" />
+          <Ime stran={podatki.stran1} polozaj="levo" sKlubom={sKlubom} />
           <span className="listek__dvopicje">:</span>
-          <Ime ime={podatki.stran2.ime} stran="desno" />
+          <Ime stran={podatki.stran2} polozaj="desno" sKlubom={sKlubom} />
         </div>
 
         {/* Prvi servis ob 1. nizu, timeout ob 2. (pri enem nizu oba ob njem), na
@@ -297,22 +304,57 @@ function Polje({
   )
 }
 
+/* Ime posameznika, daljše od tega, se v eni vrstici nad klubom ne prilega pri
+   običajni velikosti (stolpec 42,75 mm); daljše se skrči, nato odreže. */
+const NAJDALJSE_IME_NAD_KLUBOM = 24
+
 /* Glava stolpca: levo ime je poravnano proti dvopičju (nad svojo celico), desno
    tudi. Dvojica ima vsakega igralca v svoji vrstici, ker bi se par v enem
-   stolpcu prelomil sredi imena. */
-function Ime({ ime, stran }: { ime: string; stran: 'levo' | 'desno' }) {
-  const igralci = ime.split(' / ')
+   stolpcu prelomil sredi imena.
+
+   Klub (od 29. 11. 2026, lastnik): posameznik ima ime v eni vrstici in klub v
+   svoji vrstici pod njim; dvojica ima klub v oklepaju za vsakim imenom (za
+   tretjo vrstico ni prostora). Višina vrstice imen ostane ista, zato se celice
+   ne premaknejo (si.turnirko.branje.GeometrijaListka). Brez kluba na listku
+   ostane ime posameznika v največ dveh vrsticah kot prej. */
+function Ime({
+  stran,
+  polozaj,
+  sKlubom,
+}: {
+  stran: StranListka
+  polozaj: 'levo' | 'desno'
+  sKlubom: boolean
+}) {
+  const igralci = stran.ime.split(' / ')
+  const par = igralci.length > 1
+  const klub = (i: number) => stran.klubi?.[i] ?? null
+
+  if (par || !sKlubom) {
+    return (
+      <span className={'listek__ime listek__ime--' + polozaj + (par ? ' listek__ime--par' : '')}>
+        {igralci.map((igralec, i) => (
+          <span key={i} className="listek__ime-vrstica">
+            {igralec}
+            {par && klub(i) && <span className="listek__klub"> ({klub(i)})</span>}
+          </span>
+        ))}
+      </span>
+    )
+  }
+
   return (
-    <span
-      className={
-        'listek__ime listek__ime--' + stran + (igralci.length > 1 ? ' listek__ime--par' : '')
-      }
-    >
-      {igralci.map((igralec, i) => (
-        <span key={i} className="listek__ime-vrstica">
-          {igralec}
-        </span>
-      ))}
+    <span className={'listek__ime listek__ime--' + polozaj + ' listek__ime--s-klubom'}>
+      <span
+        className={
+          'listek__ime-vrstica' +
+          (stran.ime.length > NAJDALJSE_IME_NAD_KLUBOM ? ' listek__ime-vrstica--dolga' : '')
+        }
+      >
+        {stran.ime}
+      </span>
+      {/* Brez kluba prazna vrstica, da ime stoji v višini nasprotnikovega. */}
+      <span className="listek__klub-vrstica">{klub(0) ?? ' '}</span>
     </span>
   )
 }

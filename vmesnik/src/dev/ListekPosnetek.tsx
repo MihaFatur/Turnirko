@@ -10,7 +10,8 @@
    Parametri:
      miza=<n>    natisnjena številka mize v okencu (privzeto prazno okence)
      nizov=<n>   največ nizov (privzeto 5; 3 in 7 za meritev višine vrstic)
-     dolgo=1     dolga imena in dogodek (preverba odreza in prelivanja) */
+     dolgo=1     dolga imena, klubi in dogodek (preverba odreza in prelivanja)
+     klub=0      brez klubov (listek, kot je bil pred 29. 11. 2026) */
 import { useSearchParams } from 'react-router-dom'
 
 import { Listek, type ListekPodatki } from '../komponente/Listek'
@@ -25,32 +26,35 @@ const PODATKI: ListekPodatki = {
   idTekme: 3,
   // vsebina kot iz SkrivnostListka: 8 znakov base32 (skrivnost tu ni prava)
   kodaQr: 'TK:3:ABCD2345',
-  stran1: { ime: 'Nik Horvat' },
-  stran2: { ime: 'Tim Kranjc' },
+  stran1: { ime: 'Nik Horvat', klubi: ['Žalec'] },
+  stran2: { ime: 'Tim Kranjc', klubi: ['Krka Novo Mesto'] },
 }
 
 const DOLGO: Partial<ListekPodatki> = {
   dogodek: '1. otroški turnir NTZS za U-13, Kidričevo, 19. 9. 2026',
   kategorija: 'Kadeti in kadetinje U15 · Mešano',
-  stran1: { ime: 'Aleksandra Novak-Kovačič' },
-  stran2: { ime: 'Jure Potočnik / Gal Mlakar' },
+  stran1: { ime: 'Aleksandra Novak-Kovačič', klubi: ['Fužinar Ravne na Koroškem'] },
+  stran2: { ime: 'Jure Potočnik / Gal Mlakar', klubi: ['Kajuh-Slovan', 'Sobota, Murska Sobota'] },
+}
+
+function brezKluba(podatki: ListekPodatki): ListekPodatki {
+  return { ...podatki, stran1: { ime: podatki.stran1.ime }, stran2: { ime: podatki.stran2.ime } }
 }
 
 export default function ListekPosnetek() {
   const [parametri] = useSearchParams()
   const miza = parametri.get('miza')
   const nizov = Number(parametri.get('nizov') ?? 5)
+  const podatki: ListekPodatki = {
+    ...PODATKI,
+    ...(parametri.get('dolgo') === '1' ? DOLGO : {}),
+    steviloNizov: nizov > 0 ? nizov : 5,
+    miza: miza ? Number(miza) : null,
+  }
   return (
     <div className="listki-listi">
       <section className="listki-list" aria-label="Listek za posnetek">
-        <Listek
-          podatki={{
-            ...PODATKI,
-            ...(parametri.get('dolgo') === '1' ? DOLGO : {}),
-            steviloNizov: nizov > 0 ? nizov : 5,
-            miza: miza ? Number(miza) : null,
-          }}
-        />
+        <Listek podatki={parametri.get('klub') === '0' ? brezKluba(podatki) : podatki} />
       </section>
     </div>
   )

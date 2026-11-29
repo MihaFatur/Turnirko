@@ -93,7 +93,7 @@
       kontekst dve vrstici (kategorija · dogodek; skupina in kolo oz. faza) levo od
       okenca mize, številka `T-<id>` pod okencem. Znački »Prvi servis« in »Timeout«
       (kvadratek za križ) sta na zunanji strani stolpca ob 1. in 2. nizu, vsaj 11 mm
-      od celice. Mere preveri `/dev/listek?nizov=3|5|7` (in `&dolgo=1`).
+      od celice. Mere preveri `/dev/listek?nizov=3|5|7` (in `&dolgo=1`, `&klub=0`).
     - **Oznake za branje s fotografije** (V68, `docs/pravila/branje-listkov.md`): trije
       črni kvadrati 4 mm v vogalih, QR koda tekme 13 mm zgoraj desno in okence za
       mizo (S1, x 62–80 mm, y 5–12 mm) na STALNIH mestih (`GeometrijaListka.java` jih
@@ -112,9 +112,16 @@
       izpiše, če je že dodeljena), nato Kategorija (ime dogodka; spol in starost se
       dodata samo, če ju ime ne pove, `oznakaKategorije`; »Kdorkoli« se izpusti) in
       za piko Dogodek (= turnir, kot ga igralci poznajo; ob pomanjkanju prostora se
-      odreže), Skupina + kolo oz. Faza pri mreži, spodaj Sodnik in Podpis. **Kluba na
-      listku ni** (prostor; sodnik igralca vidi). Dvojica ima vsakega igralca v svoji
-      vrstici. Pri 6–7 nizih se listek stisne (`.listek--gosto`: imena, rezultat,
+      odreže), Skupina + kolo oz. Faza pri mreži, spodaj Sodnik in Podpis. **Klub ob
+      imenu** (lastnik 29. 11. 2026, različica »pod imenom«; prej ga ni bilo):
+      posameznik ima ime v eni vrstici in klub v svoji vrstici pod njim (dolgo ime
+      nad 24 znakov se skrči na 8 pt, nato odreže); če ima klub vsaj en igralec,
+      dobita vrstico kluba obe strani (brez kluba prazno), da imeni stojita v isti
+      višini. Dvojica ima vsakega igralca v svoji vrstici in klub v oklepaju za
+      imenom, vsak svojega (tudi mešan par). Klub je skrajšan (`kratekKlub`, kot na
+      lestvici). Vse se prilega v stalno višino vrstice imen: celice in oznake
+      bralnika se ne premaknejo, ime desnega igralca se začne pod mirno cono QR.
+      Prazen listek kluba nima. Pri 6–7 nizih se listek stisne (`.listek--gosto`: imena, rezultat,
       noga in razmiki), da celice ostanejo ~6,8 mm.
     - **List A4 = natanko 210 × 297 mm = 2 × 3 listki po 105 × 99 mm, brez
       robov** (`@page listki { margin: 0 }`, `page: listki` na
