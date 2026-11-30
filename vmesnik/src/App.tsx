@@ -42,6 +42,7 @@ import { BranjeListkovStran } from './strani/BranjeListkovStran'
 import { MizeStran } from './strani/MizeStran'
 import { MizeZaslonStran } from './strani/MizeZaslonStran'
 import { SodnikStran } from './strani/SodnikStran'
+import { NapravaStran, PoveziNapravoStran } from './strani/NapravaStran'
 import { MeritevBranjaStran } from './strani/MeritevBranjaStran'
 import { VadnicaStran } from './strani/VadnicaStran'
 import { VadnicaPregledStran } from './strani/VadnicaPregledStran'
@@ -251,6 +252,10 @@ export function App() {
       {/* Stran za sodnika (S2): brez prijave in brez navigacije - telefon sodnika ob mizi.
           Odpre jo koda na hrbtni strani natisnjenega listka. */}
       <Route path="/s" element={<SodnikStran />} />
+      {/* Naprava mize (digitalno vodenje, V81): tablica ali telefon sodnika ob mizi,
+          brez glave aplikacije. /n/:koda je naslov v QR kodi povezave. */}
+      <Route path="/naprava" element={<NapravaStran />} />
+      <Route path="/n/:koda" element={<PoveziNapravoStran />} />
       <Route path="/srecanja/:id/listki" element={<ListkiSrecanjaStran />} />
       {/* Zapisniki celega kola za bralnik (V79): tisk brez navigacije, samo urejevalec. */}
       <Route

@@ -8,7 +8,7 @@
    Hiter izid je samo IZBIRA: zmagovalca in izid v nizih. Shranjevanje poteka v
    VnosRezultataOkno (odločitev lastnika, 24. 11. 2026): tam so točke po nizih, ki jih
    zaledje sicer ne zahteva, a lahko odločijo o vrstnem redu v skupini. */
-import { useMemo, useState, type FormEvent, type Ref } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 
@@ -30,6 +30,7 @@ import {
 } from '../pomozno/mize'
 import { IskalniIzbirnik } from './IskalniIzbirnik'
 import { ModalnoOkno } from './ModalnoOkno'
+import { napravaAktivna } from './MizeNaprave'
 import { SporociloNapake } from './SporociloNapake'
 
 /* ---------- okno klica ---------- */
@@ -85,8 +86,20 @@ export function OknoKlica({
   // ročno izbran sodnik ostane, ko organizator zamenja mizo
   const [sodnikRocno, nastaviSodnikRocno] = useState(klic.sprememba)
   /* Listki so natisnjeni vnaprej: tisk ob klicu je izjema, ki jo organizator odkljuka sam
-     (lastnik 24. 11. 2026). */
-  const [tisk, nastaviTisk] = useState(false)
+     (lastnik 24. 11. 2026). Pri napravah na mizah (V81) dobi listek miza brez naprave, zato
+     je kljukica tam privzeto vklopljena, dokler je organizator ne spremeni sam. */
+  const tiskZaMizo = (st: number | null) =>
+    podatki.napraveNaMizah && st !== null && !napravaAktivna(mizaPo(st)) && !t.ekipno
+  const [tisk, nastaviTiskStanje] = useState(() => tiskZaMizo(zacetnaMiza))
+  const [tiskRocno, nastaviTiskRocno] = useState(false)
+  const nastaviTisk = (v: boolean) => {
+    nastaviTiskRocno(true)
+    nastaviTiskStanje(v)
+  }
+  useEffect(() => {
+    if (!tiskRocno) nastaviTiskStanje(tiskZaMizo(miza))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [miza])
 
   const osebe = useQuery({
     queryKey: ['turnir', idTurnirja, 'mize', 'osebe'],

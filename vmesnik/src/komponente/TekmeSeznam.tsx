@@ -6,6 +6,7 @@ import type { TekmaDto } from '../api/tipi'
 import { OZNAKE_IZID, imeUdelezenca } from '../api/tipi'
 import { SpremembaRatinga } from './SpremembaRatinga'
 import { obTipki, type KlikTekme } from './TekmaKartica'
+import { izidVZivo, useTekmaVZivo } from '../pomozno/vZivo'
 
 interface Lastnosti {
   tekme: TekmaDto[]
@@ -46,6 +47,8 @@ function Vrstica({
 }) {
   const koncana = tekma.status === 'KONCANA'
   const klikljiva = klik !== undefined && klik.klikljiva(tekma)
+  /* izid v živo z naprave mize (V81) namesto »v igri« */
+  const vZivo = useTekmaVZivo(tekma.id)
 
   const ime1 = imeUdelezenca(tekma.udelezenec1) ?? '—'
   const ime2 = imeUdelezenca(tekma.udelezenec2) ?? '—'
@@ -83,7 +86,7 @@ function Vrstica({
         {koncana
           ? `${tekma.dobljeniNizi1} : ${tekma.dobljeniNizi2}`
           : tekma.status === 'V_IGRI'
-            ? 'v igri'
+            ? (vZivo ? izidVZivo(vZivo) : 'v igri')
             : klikljiva
               ? (tekma.idSrecanje !== null ? 'zapisnik' : 'vnesi')
               : '–'}

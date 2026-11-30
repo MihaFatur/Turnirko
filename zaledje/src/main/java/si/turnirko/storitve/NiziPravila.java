@@ -63,7 +63,7 @@ public final class NiziPravila {
 
     /* Pravila namiznoteniskega niza: do 11 tock, z razliko vsaj 2;
        pri podaljsani igri (nad 11) je razlika natanko 2. */
-    private static void preveriTockeNiza(NizVnos niz, int zaporedna) {
+    static void preveriTockeNiza(NizVnos niz, int zaporedna) {
         int vec = Math.max(niz.tocke1(), niz.tocke2());
         int manj = Math.min(niz.tocke1(), niz.tocke2());
         boolean veljaven = manj >= 0

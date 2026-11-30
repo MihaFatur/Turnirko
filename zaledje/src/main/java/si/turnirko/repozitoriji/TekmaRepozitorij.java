@@ -252,6 +252,15 @@ public interface TekmaRepozitorij extends JpaRepository<Tekma, Long> {
             """)
     Integer zadnjeKoloSkupin(@Param("idDogodka") Long idDogodka);
 
+    /* Zadnje kolo veje (dogodek, faza, zreb; zreb -1 = brez zreba): ime kroga izlocilnega
+       dela na napravi mize (»polfinale«), kot na strani Mize. */
+    @Query("""
+            SELECT MAX(t.kolo) FROM Tekma t
+            WHERE t.dogodek.id = :idDogodka AND t.faza = :faza AND COALESCE(t.idZreb, -1) = :idZreb
+            """)
+    Integer zadnjeKoloVeje(@Param("idDogodka") Long idDogodka,
+                           @Param("faza") si.turnirko.modeli.FazaTekme faza, @Param("idZreb") Long idZreb);
+
     /* Tekme v igri na mizah turnirjev (skupne mize, V78; preverba proste mize ob klicu in ob
        zmanjsanju stevila miz). */
     @Query("""

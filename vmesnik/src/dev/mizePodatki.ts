@@ -414,6 +414,9 @@ export function tekmaDto(t: Tk, dodatno: { miza?: number | null; miza2?: number 
     osebe: osebe(t).map(idOsebe),
     idTurnir: 1,
     imeTurnirja: 'Jesenski turnir',
+    potek: null,
+    potekOb: null,
+    zacetekOb: null,
   }
 }
 
@@ -432,6 +435,7 @@ export function vDto(s: Stanje): MizeTurnirjaDto {
     prostaOd: m.prostaOd === null ? null : cas(m.prostaOd),
     cakajociSodnik: m.cakajociSodnik ? osebaDto(m.cakajociSodnik) : null,
     predlogi: pred.has(m.st) ? [pred.get(m.st)!.id] : [],
+    naprava: null,
   }))
   const kandidati: KandidatMizeDto[] = kand.map((k) => ({
     tekma: tekmaDto(k),
@@ -443,6 +447,7 @@ export function vDto(s: Stanje): MizeTurnirjaDto {
     imeTurnirja: s.imeTurnirja,
     steviloMiz: s.steviloMiz,
     izklopljeneMize: s.mize.filter((m) => m.izklopljena).map((m) => m.st),
+    napraveNaMizah: false,
     porazenecSodi: s.porazenecSodi,
     pocitekMin: s.pocitekMin,
     dogodkiVTeku: true,

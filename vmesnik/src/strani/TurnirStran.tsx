@@ -8,6 +8,7 @@
    po gumbe in ne po vsote. Pogoj za
    zakljucek turnirja je tam onemogocena postavka s pojasnilom in ne posebna
    vrstica v verzalkah pred vsebino. */
+import { ZdajNaMizah } from '../komponente/ZdajNaMizah'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -485,6 +486,9 @@ export function TurnirStran() {
         {pogled === 'ZANIMIVOSTI' && zanimivostiVsebina}
 
         {pogled === 'DOGODKI' && (
+          <ZdajNaMizah idTurnirja={idTurnirja} vTeku={podatki.dejanskiStatus === 'V_TEKU'} />
+        )}
+        {pogled === 'DOGODKI' && (
           <div>
             <div className="naslovna-mobi">
               <h2>
@@ -636,6 +640,8 @@ export function TurnirStran() {
       <SporociloNapake napaka={zakljucevanje.error} />
 
       {pogled === 'ZANIMIVOSTI' && zanimivostiVsebina}
+
+      <ZdajNaMizah idTurnirja={idTurnirja} vTeku={podatki.dejanskiStatus === 'V_TEKU'} />
 
       <div hidden={pogled !== 'DOGODKI'}>
         <div className="naslovna-vrstica">

@@ -12,8 +12,13 @@ import type {
   KlicTekmeVnos,
   KodeListkovDto,
   MizeTurnirjaDto,
+  NapravaKodaDto,
+  NapravaPovezanaDto,
+  NapravaStanjeDto,
   NastavitveMizVnos,
   OsebaMizeDto,
+  PotekDto,
+  TekmaVZivoDto,
   TurnirMizDto,
   MeritevBranjaDto,
   MrezeStevkDto,
@@ -336,6 +341,28 @@ export const mizeApi = {
   /* Klic na mizo; isti klic tekmo premakne ali zamenja sodnika. */
   poklici: (idTekme: number, vnos: KlicTekmeVnos) => api.posodobi<void>(`/tekme/${idTekme}/klic`, vnos),
   preklici: (idTekme: number) => api.izbrisi(`/tekme/${idTekme}/klic`),
+  /* Naprave na mizah (V81): koda povezave za QR (prejšnja nepovezana koda mize ugasne)
+     in odklop naprave mize. */
+  kodaNaprave: (idTurnir: number, miza: number) =>
+    api.objavi<NapravaKodaDto>(`/turnirji/${idTurnir}/mize/${miza}/naprava`),
+  odklopiNapravo: (idTurnir: number, miza: number) => api.izbrisi(`/turnirji/${idTurnir}/mize/${miza}/naprava`),
+  /* Tekme v igri z nizi in točkami z naprav (javno, za gledalce). */
+  vZivo: (idTurnir: number) => api.vrni<TekmaVZivoDto[]>(`/turnirji/${idTurnir}/v-zivo`),
+}
+
+/* Naprava mize (digitalno vodenje, V81): brez prijave, žeton naprave v telesu zahteve. */
+export const napravaApi = {
+  povezi: (koda: string, opis: string | null) =>
+    api.objavi<NapravaPovezanaDto>('/naprava/povezi', { koda, opis }),
+  stanje: (zeton: string, signal?: AbortSignal) =>
+    api.objavi<NapravaStanjeDto>('/naprava/stanje', { zeton }, { signal }),
+  potek: (zeton: string, idTekme: number, razlicica: number, potek: PotekDto, signal?: AbortSignal) =>
+    api.objavi<{ razlicica: number }>(
+      '/naprava/potek', { zeton, idTekme, razlicica, casNaprave: Date.now(), potek }, { signal }),
+  konec: (zeton: string, idTekme: number, razlicica: number, potek: PotekDto,
+          vrsta: 'IGRANO' | 'PREDAJA', predal: 1 | 2 | null, signal?: AbortSignal) =>
+    api.objavi<NapravaStanjeDto>('/naprava/konec',
+      { zeton, idTekme, razlicica, casNaprave: Date.now(), potek, vrsta, predal }, { signal }),
 }
 
 export const tekmeApi = {

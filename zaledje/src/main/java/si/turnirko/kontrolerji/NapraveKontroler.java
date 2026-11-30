@@ -1,0 +1,92 @@
+/* Naprave na mizah (digitalno vodenje, V81; NapraveStoritev).
+
+   Poti /api/v1/naprava/* so edine poleg sodniskih (S2), kjer gost sme pisati
+   (izjema od »gost sme samo GET«, PRODUCT.md): pravico da koda povezave, ki jo
+   organizator pokaze kot QR, nato zeton naprave. Zeton gre vedno v telesu zahteve,
+   nikoli v naslovu. Kodo in odklop naprave zahteva organizator (pot pod /mize/**,
+   VarnostneNastavitve). Tekme v zivo so javne. */
+package si.turnirko.kontrolerji;
+
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+
+import si.turnirko.dto.NapravaDto;
+import si.turnirko.dto.NapravaVnosi;
+import si.turnirko.storitve.NapraveStoritev;
+
+@RestController
+public class NapraveKontroler {
+
+    private final NapraveStoritev storitev;
+
+    public NapraveKontroler(NapraveStoritev storitev) {
+        this.storitev = storitev;
+    }
+
+    // ---------- organizator ----------
+
+    @PostMapping("/api/v1/turnirji/{id}/mize/{miza}/naprava")
+    public ResponseEntity<NapravaDto.Koda> koda(@PathVariable Long id, @PathVariable int miza) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(storitev.novaKoda(id, miza));
+    }
+
+    @DeleteMapping("/api/v1/turnirji/{id}/mize/{miza}/naprava")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void odklopi(@PathVariable Long id, @PathVariable int miza) {
+        storitev.odklopi(id, miza);
+    }
+
+    // ---------- naprava ----------
+
+    @PostMapping("/api/v1/naprava/povezi")
+    public ResponseEntity<NapravaDto.Povezana> povezi(@Valid @RequestBody NapravaVnosi.Povezi vnos,
+                                                      HttpServletRequest zahteva) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(storitev.povezi(vnos, zahteva.getRemoteAddr()));
+    }
+
+    @PostMapping("/api/v1/naprava/stanje")
+    public ResponseEntity<NapravaDto.Stanje> stanje(@Valid @RequestBody NapravaVnosi.Zeton vnos,
+                                                    HttpServletRequest zahteva) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(storitev.stanje(vnos, zahteva.getRemoteAddr()));
+    }
+
+    @PostMapping("/api/v1/naprava/potek")
+    public ResponseEntity<NapravaDto.Sprejeto> potek(@Valid @RequestBody NapravaVnosi.Potek vnos,
+                                                     HttpServletRequest zahteva) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(storitev.potek(vnos, zahteva.getRemoteAddr()));
+    }
+
+    @PostMapping("/api/v1/naprava/konec")
+    public ResponseEntity<NapravaDto.Stanje> konec(@Valid @RequestBody NapravaVnosi.Konec vnos,
+                                                   HttpServletRequest zahteva) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(storitev.konec(vnos, zahteva.getRemoteAddr()));
+    }
+
+    // ---------- gledalci ----------
+
+    /* Kratko predpomnjenje: gledalci osvezujejo na nekaj sekund, isti odgovor sme
+       postreci posrednik vec gledalcem. */
+    @GetMapping("/api/v1/turnirji/{id}/v-zivo")
+    public ResponseEntity<List<NapravaDto.VZivo>> vZivo(@PathVariable Long id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(3, TimeUnit.SECONDS).cachePublic())
+                .body(storitev.vZivo(id));
+    }
+}

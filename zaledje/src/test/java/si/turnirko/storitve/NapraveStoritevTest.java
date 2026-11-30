@@ -1,0 +1,391 @@
+/* Naprave na mizah (digitalno vodenje, V81; NapraveStoritev).
+
+   Domenska pravila, ki jih ta test varuje (docs/pravila/mize.md, »Naprave na mizah«):
+   - kodo povezave dobi samo organizator turnirja z vklopljenimi napravami na mizah,
+     za obstojeco, vklopljeno mizo; koda je enkratna in se vpise tudi z malimi crkami
+     in vezajem;
+   - na mizo je povezana ena naprava: nova povezava prejsnjo odklopi;
+   - naprava vidi tekmo, ki je poklicana na njeno mizo, z imeni, klubi in delom
+     tekmovanja;
+   - potek: strezik shrani samo novejso razlicico, nize preveri po pravilih namiznega
+     tenisa in zavrne tekmo, ki ni na mizi naprave, in izklopljen nacin;
+   - konec: izid velja takoj (tocke nizov, miza se sprosti), ponovljen konec iste naprave
+     uspe, neodlocena tekma ne gre; predaja zapise delni izid;
+   - gledalci vidijo nize in tocke tekme v igri, servis se izracuna po pravilih;
+   - tuj organizator kode ne dobi. */
+package si.turnirko.storitve;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import si.turnirko.dto.KlicTekmeVnos;
+import si.turnirko.dto.MizeTurnirjaDto;
+import si.turnirko.dto.NapravaDto;
+import si.turnirko.dto.NapravaVnosi;
+import si.turnirko.dto.NastavitveMizVnos;
+import si.turnirko.dto.NizVnos;
+import si.turnirko.dto.PotekDto;
+import si.turnirko.izjeme.DomenskaIzjema;
+import si.turnirko.izjeme.NeveljavenVnosIzjema;
+import si.turnirko.izjeme.NiNajdenoIzjema;
+import si.turnirko.izjeme.PrepovedanoIzjema;
+import si.turnirko.modeli.Dogodek;
+import si.turnirko.modeli.IzidTekme;
+import si.turnirko.modeli.StatusRacuna;
+import si.turnirko.modeli.StatusTekme;
+import si.turnirko.modeli.Tekma;
+import si.turnirko.modeli.Turnir;
+import si.turnirko.modeli.Uporabnik;
+import si.turnirko.modeli.Vloga;
+import si.turnirko.repozitoriji.UporabnikRepozitorij;
+
+class NapraveStoritevTest extends IntegracijskiTest {
+
+    static final String IP = "10.0.0.7";
+
+    @Autowired NapraveStoritev naprave;
+    @Autowired MizeStoritev mize;
+    @Autowired UporabnikRepozitorij uporabnikRepozitorij;
+    @PersistenceContext EntityManager seja;
+
+    @AfterEach
+    void pocisti() {
+        SecurityContextHolder.clearContext();
+    }
+
+    // ---------- povezava ----------
+
+    @Test
+    void kodaSamoZVklopljenimiNapravamiInVeljavnoMizo() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = dogodek.getTurnir().getId();
+        mize.nastavi(idTurnir, new NastavitveMizVnos(3, List.of(3), false, 3));
+        assertThrows(DomenskaIzjema.class, () -> naprave.novaKoda(idTurnir, 1));
+
+        mize.nastavi(idTurnir, new NastavitveMizVnos(3, List.of(3), false, 3, true));
+        assertThrows(NeveljavenVnosIzjema.class, () -> naprave.novaKoda(idTurnir, 4));
+        assertThrows(DomenskaIzjema.class, () -> naprave.novaKoda(idTurnir, 3));
+        NapravaDto.Koda koda = naprave.novaKoda(idTurnir, 1);
+        assertEquals(8, koda.koda().length());
+        assertEquals(1, koda.miza());
+    }
+
+    @Test
+    void kodaJeEnkratnaInSeVpiseNaRoke() {
+        Long idTurnir = vklopi(izlocilni(4));
+        String koda = naprave.novaKoda(idTurnir, 2).koda();
+        String naRoke = koda.substring(0, 4).toLowerCase() + "-" + koda.substring(4).toLowerCase();
+
+        NapravaDto.Povezana p = naprave.povezi(new NapravaVnosi.Povezi(naRoke, "Android · Chrome"), IP);
+        assertEquals(2, p.miza());
+        assertNotNull(p.zeton());
+        assertTrue(p.veljaDo().isAfter(LocalDateTime.now()));
+        assertThrows(NiNajdenoIzjema.class, () -> naprave.povezi(new NapravaVnosi.Povezi(koda, null), IP));
+
+        MizeTurnirjaDto pregled = mize.pregled(idTurnir);
+        assertTrue(pregled.napraveNaMizah());
+        assertEquals("POVEZANA", pregled.mize().get(1).naprava().stanje());
+        assertEquals("Android · Chrome", pregled.mize().get(1).naprava().opis());
+        assertNull(pregled.mize().get(0).naprava());
+    }
+
+    @Test
+    void novaNapravaMizeOdklopiPrejsnjo() {
+        Long idTurnir = vklopi(izlocilni(4));
+        String prva = povezi(idTurnir, 1);
+        String druga = povezi(idTurnir, 1);
+        assertThrows(NiNajdenoIzjema.class, () -> naprave.stanje(new NapravaVnosi.Zeton(prva), IP));
+        assertEquals(1, naprave.stanje(new NapravaVnosi.Zeton(druga), IP).miza());
+
+        naprave.odklopi(idTurnir, 1);
+        assertThrows(NiNajdenoIzjema.class, () -> naprave.stanje(new NapravaVnosi.Zeton(druga), IP));
+        assertThrows(NiNajdenoIzjema.class, () -> naprave.stanje(new NapravaVnosi.Zeton("smeti"), IP));
+    }
+
+    @Test
+    void tujOrganizatorKodeNeDobi() {
+        Dogodek dogodek = izlocilni(4);
+        Turnir turnir = dogodek.getTurnir();
+        Long idTurnir = vklopi(dogodek);
+        Uporabnik lastnik = racun("lastnik-naprave@test", Vloga.ORGANIZATOR);
+        racun("tujec-naprave@test", Vloga.ORGANIZATOR);
+        turnir.setUstvaril(lastnik);
+        turnirRepozitorij.save(turnir);
+
+        prijava("tujec-naprave@test");
+        assertThrows(PrepovedanoIzjema.class, () -> naprave.novaKoda(idTurnir, 1));
+        assertThrows(PrepovedanoIzjema.class, () -> naprave.odklopi(idTurnir, 1));
+        prijava("lastnik-naprave@test");
+        assertNotNull(naprave.novaKoda(idTurnir, 1));
+    }
+
+    // ---------- stanje in potek ----------
+
+    @Test
+    void napravaVidiPoklicanoTekmo() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        NapravaDto.Stanje prazno = naprave.stanje(new NapravaVnosi.Zeton(zeton), IP);
+        assertNull(prazno.tekma());
+        assertTrue(prazno.vklopljeno());
+
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+        NapravaDto.Stanje s = naprave.stanje(new NapravaVnosi.Zeton(zeton), IP);
+        assertEquals(prvi.getId(), s.tekma().id());
+        assertEquals("polfinale", s.tekma().del());
+        assertEquals(prvi.getPrijava1().getIgralec().getPriimek(), s.tekma().igralec1().priimek());
+        assertEquals(3, s.tekma().nizovZaZmago());
+        assertNull(s.tekma().potek());
+        assertEquals(0, s.tekma().razlicica());
+    }
+
+    @Test
+    void potekShraniSamoNovejsoRazlicico() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+
+        long zdaj = System.currentTimeMillis();
+        assertEquals(1, naprave.potek(potek(zeton, prvi, 1, nizi(11, 7)), IP).razlicica());
+        // ponovljena (ali zamujena) razlicica ne prepise novejse
+        assertEquals(1, naprave.potek(potek(zeton, prvi, 1, nizi(11, 7, 3, 11)), IP).razlicica());
+        assertEquals(1, naprave.stanje(new NapravaVnosi.Zeton(zeton), IP).tekma().potek().nizi().size());
+        assertEquals(2, naprave.potek(potek(zeton, prvi, 2, nizi(11, 7, 3, 11)), IP).razlicica());
+
+        MizeTurnirjaDto.TekmaMizeDto naMizi = mize.pregled(idTurnir).mize().get(0).tekma();
+        assertEquals(2, naMizi.potek().nizi().size());
+        assertNotNull(naMizi.potekOb());
+        // zacetek igre je v uri streznika (zamik ure naprave je upostevan)
+        assertNotNull(naMizi.zacetekOb());
+        assertTrue(Math.abs(naMizi.potek().zacetekOb() - zdaj) < 60_000);
+    }
+
+    @Test
+    void potekZavrneNeveljavneNize() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+
+        assertThrows(NeveljavenVnosIzjema.class, () -> naprave.potek(potek(zeton, prvi, 1, nizi(11, 10)), IP));
+        assertThrows(NeveljavenVnosIzjema.class, () -> naprave.potek(potek(zeton, prvi, 1, nizi(13, 9)), IP));
+        // po odlocenem nizu se ne igra nic vec
+        assertThrows(NeveljavenVnosIzjema.class, () -> naprave.potek(
+                potek(zeton, prvi, 1, nizi(11, 1, 11, 2, 11, 3, 4, 11)), IP));
+    }
+
+    @Test
+    void potekSamoZaTekmoNaMiziNaprave() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        List<Tekma> polfinala = pripravljene(dogodek);
+        // nepoklicana tekma
+        assertThrows(DomenskaIzjema.class, () -> naprave.potek(potek(zeton, polfinala.get(0), 1, nizi(11, 7)), IP));
+        // tekma na drugi mizi
+        mize.poklici(polfinala.get(1).getId(), new KlicTekmeVnos(2, null, null));
+        assertThrows(DomenskaIzjema.class, () -> naprave.potek(potek(zeton, polfinala.get(1), 1, nizi(11, 7)), IP));
+        // izklopljen nacin
+        mize.poklici(polfinala.get(0).getId(), new KlicTekmeVnos(1, null, null));
+        mize.nastavi(idTurnir, new NastavitveMizVnos(2, List.of(), false, 3, false));
+        assertThrows(DomenskaIzjema.class, () -> naprave.potek(potek(zeton, polfinala.get(0), 1, nizi(11, 7)), IP));
+        assertNull(naprave.stanje(new NapravaVnosi.Zeton(zeton), IP).tekma());
+    }
+
+    // ---------- konec ----------
+
+    @Test
+    void konecVeljaTakojInSprostiMizo() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+
+        // neodlocena tekma se ne konca
+        assertThrows(NeveljavenVnosIzjema.class, () -> naprave.konec(konec(zeton, prvi, 1, nizi(11, 7, 11, 5),
+                NapravaVnosi.VrstaKonca.IGRANO, null), IP));
+
+        NapravaVnosi.Konec k = konec(zeton, prvi, 2, nizi(11, 7, 9, 11, 11, 5, 13, 11), NapravaVnosi.VrstaKonca.IGRANO, null);
+        NapravaDto.Stanje po = naprave.konec(k, IP);
+        assertNull(po.tekma());
+        assertNotNull(po.zadnja());
+        assertEquals(3, po.zadnja().nizi1());
+        assertEquals(1, po.zadnja().nizi2());
+
+        Tekma koncana = sveza(prvi.getId());
+        assertEquals(StatusTekme.KONCANA, koncana.getStatus());
+        assertEquals(IzidTekme.IGRANO, koncana.getIzidTip());
+        assertEquals(prvi.getPrijava1().getId(), koncana.getZmagovalec().getId());
+        assertEquals(4, nizRepozitorij.findByTekmaIdOrderByZaporednaStAsc(prvi.getId()).size());
+        assertNull(mize.pregled(idTurnir).mize().get(0).tekma());
+
+        // ponovljen konec (izgubljen odgovor) uspe in ne vpise nicesar znova
+        assertEquals(3, naprave.konec(k, IP).zadnja().nizi1());
+    }
+
+    @Test
+    void predajaZapiseDelniIzid() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+
+        naprave.konec(konec(zeton, prvi, 1, nizi(11, 7), NapravaVnosi.VrstaKonca.PREDAJA, 2), IP);
+        Tekma koncana = sveza(prvi.getId());
+        assertEquals(IzidTekme.PREDAJA, koncana.getIzidTip());
+        assertEquals(prvi.getPrijava1().getId(), koncana.getZmagovalec().getId());
+        assertEquals(1, koncana.getDobljeniNizi1());
+        assertEquals(0, koncana.getDobljeniNizi2());
+    }
+
+    // ---------- gledalci ----------
+
+    @Test
+    void gledalciVidijoNizeVZivo() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+        assertFalse(naprave.vZivo(idTurnir).getFirst().igraSe());
+
+        PotekDto p = new PotekDto(PotekDto.Nacin.TOCKE, nizi(11, 7), new NizVnos(6, 4), 1,
+                false, false, false, false, 0, 0, null, null, System.currentTimeMillis());
+        naprave.potek(new NapravaVnosi.Potek(zeton, prvi.getId(), 1, System.currentTimeMillis(), p), IP);
+
+        NapravaDto.VZivo v = naprave.vZivo(idTurnir).getFirst();
+        assertEquals(1, v.miza());
+        assertEquals(1, v.nizi().size());
+        assertEquals(6, v.tocke().tocke1());
+        assertTrue(v.igraSe());
+        // drugi niz zacne drugi serviser (2); po 10 tockah je menjav 5 -> spet 1
+        assertEquals(1, v.servis());
+    }
+
+    @Test
+    void servisPoPravilih() {
+        assertEquals(1, servis(0, 0, 0));
+        assertEquals(1, servis(0, 1, 0));
+        assertEquals(2, servis(0, 2, 0));
+        assertEquals(1, servis(0, 10, 10));
+        assertEquals(2, servis(0, 11, 10));
+        assertEquals(1, servis(0, 11, 11));
+        // v drugem nizu zacne drugi
+        assertEquals(2, servis(1, 0, 0));
+        assertNull(NapraveStoritev.kdoServira(new PotekDto(PotekDto.Nacin.NIZ, List.of(), null, 1,
+                false, false, false, false, 0, 0, null, null, null)));
+    }
+
+    @Test
+    void zetonVeljaDoKoncaZadnjegaDneTurnirja() {
+        Turnir t = new Turnir();
+        t.setDatumZacetka(LocalDate.of(2026, 12, 5));
+        t.setDatumKonca(LocalDate.of(2026, 12, 6));
+        assertEquals(LocalDateTime.of(2026, 12, 7, 0, 0),
+                NapraveStoritev.veljaDo(List.of(t), LocalDateTime.of(2026, 12, 5, 9, 0)));
+        // turnir za nami: do konca danes
+        assertEquals(LocalDateTime.of(2026, 12, 9, 0, 0),
+                NapraveStoritev.veljaDo(List.of(t), LocalDateTime.of(2026, 12, 8, 9, 0)));
+        assertNull(NapraveStoritev.normalizirajKodo("ABCD-EFG0"));
+        assertEquals("ABCDEFGH", NapraveStoritev.normalizirajKodo(" abcd efgh "));
+    }
+
+    // ---------- pomozno ----------
+
+    private static Integer servis(int odigranih, int t1, int t2) {
+        List<NizVnos> nizi = odigranih == 0 ? List.of() : List.of(new NizVnos(11, 5));
+        return NapraveStoritev.kdoServira(new PotekDto(PotekDto.Nacin.TOCKE, nizi, new NizVnos(t1, t2), 1,
+                false, false, false, false, 0, 0, null, null, null));
+    }
+
+    private Long vklopi(Dogodek dogodek) {
+        Long idTurnir = dogodek.getTurnir().getId();
+        mize.nastavi(idTurnir, new NastavitveMizVnos(2, List.of(), false, 3, true));
+        return idTurnir;
+    }
+
+    private String povezi(Long idTurnir, int miza) {
+        String koda = naprave.novaKoda(idTurnir, miza).koda();
+        return naprave.povezi(new NapravaVnosi.Povezi(koda, null), IP).zeton();
+    }
+
+    private static List<NizVnos> nizi(int... tocke) {
+        List<NizVnos> nizi = new java.util.ArrayList<>();
+        for (int i = 0; i < tocke.length; i += 2) {
+            nizi.add(new NizVnos(tocke[i], tocke[i + 1]));
+        }
+        return nizi;
+    }
+
+    private static PotekDto potekNizov(List<NizVnos> nizi) {
+        return new PotekDto(PotekDto.Nacin.NIZ, nizi, null, null, false, false, false, false, 0, 0, null, null,
+                System.currentTimeMillis());
+    }
+
+    private static NapravaVnosi.Potek potek(String zeton, Tekma t, int razlicica, List<NizVnos> nizi) {
+        return new NapravaVnosi.Potek(zeton, t.getId(), razlicica, System.currentTimeMillis(), potekNizov(nizi));
+    }
+
+    private static NapravaVnosi.Konec konec(String zeton, Tekma t, int razlicica, List<NizVnos> nizi,
+                                            NapravaVnosi.VrstaKonca vrsta, Integer predal) {
+        return new NapravaVnosi.Konec(zeton, t.getId(), razlicica, System.currentTimeMillis(), potekNizov(nizi),
+                vrsta, predal);
+    }
+
+    private Dogodek izlocilni(int igralcev) {
+        Dogodek dogodek = pripraviDogodek(igralcev);
+        zrebStoritev.izvediZreb(dogodek.getId());
+        return dogodek;
+    }
+
+    private List<Tekma> pripravljene(Dogodek dogodek) {
+        return tekmaRepozitorij.najdiZaDogodek(dogodek.getId()).stream()
+                .filter(t -> t.getStatus() == StatusTekme.PRIPRAVLJENA)
+                .sorted(Comparator.comparing(Tekma::getPozicija))
+                .toList();
+    }
+
+    private Tekma sveza(Long id) {
+        seja.flush();
+        seja.clear();
+        return tekmaRepozitorij.najdiZVsem(id).orElseThrow();
+    }
+
+    private Uporabnik racun(String prijavnoIme, Vloga vloga) {
+        Uporabnik u = new Uporabnik(prijavnoIme, "{bcrypt}x", vloga);
+        u.setStatus(StatusRacuna.POTRJEN);
+        return uporabnikRepozitorij.save(u);
+    }
+
+    private void prijava(String prijavnoIme) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(prijavnoIme, null,
+                        List.of(new SimpleGrantedAuthority("ROLE_ORGANIZATOR"))));
+    }
+}

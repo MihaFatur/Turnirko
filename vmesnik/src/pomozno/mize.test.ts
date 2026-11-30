@@ -47,11 +47,14 @@ function tekma(id: number, osebe: number[] = [1, 2], miza: number | null = null)
     idTurnir: 1,
     imeTurnirja: 'Turnir',
     osebe,
+    potek: null,
+    potekOb: null,
+    zacetekOb: null,
   }
 }
 
 function miza(stevilka: number, dodatno: Partial<MizaDto> = {}): MizaDto {
-  return { stevilka, izklopljena: false, tekma: null, prostaOd: null, cakajociSodnik: null, predlogi: [], ...dodatno }
+  return { stevilka, izklopljena: false, tekma: null, prostaOd: null, cakajociSodnik: null, predlogi: [], naprava: null, ...dodatno }
 }
 
 /* Skupne mize (V78): enako imenovane kategorije dveh turnirjev se ločijo po turnirju. */
@@ -60,10 +63,10 @@ describe('sOznakamiKategorij', () => {
     idDogodka, ime, idTurnir, imeTurnirja, status: 'V_TEKU' as const, ekipno: false, kola: [], redKolNastavljen: false,
   })
   const pregled = (turnirjev: number): MizeTurnirjaDto => ({
-    idTurnir: 1, imeTurnirja: 'U15', steviloMiz: 2, izklopljeneMize: [], porazenecSodi: false, pocitekMin: 3,
+    idTurnir: 1, imeTurnirja: 'U15', steviloMiz: 2, izklopljeneMize: [], porazenecSodi: false, pocitekMin: 3, napraveNaMizah: false,
     dogodkiVTeku: true, casStreznika: '2026-11-28T10:00:00', rocniVrstniRed: false,
     mize: [{ stevilka: 1, izklopljena: false, tekma: { ...tekma(1), imeDogodka: 'Moški', imeTurnirja: 'U21' },
-      prostaOd: null, cakajociSodnik: null, predlogi: [] }],
+      prostaOd: null, cakajociSodnik: null, predlogi: [], naprava: null }],
     kandidati: [
       { tekma: { ...tekma(2), imeDogodka: 'Moški', imeTurnirja: 'U15' }, zaseden: false, razlogi: [] },
       { tekma: { ...tekma(3), imeDogodka: 'Mladinci', imeTurnirja: 'U15' }, zaseden: false, razlogi: [] },

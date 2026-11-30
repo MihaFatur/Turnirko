@@ -3611,6 +3611,11 @@ export interface TekmaMizeDto {
   /* turnir kategorije: loči enako imenovane kategorije turnirjev s skupnimi mizami (V78) */
   idTurnir: number
   imeTurnirja: string
+  /* stanje tekme z naprave mize (V81); null = naprava ga ni poslala. potekOb = čas
+     prejema, zacetekOb = začetek igre (ogrevanje ali prvi vpis), oba v uri strežnika */
+  potek: PotekDto | null
+  potekOb: string | null
+  zacetekOb: string | null
 }
 
 export interface MizaDto {
@@ -3624,6 +3629,8 @@ export interface MizaDto {
   cakajociSodnik: OsebaMizeDto | null
   /* id-ji tekem; prvi je predlog za to mizo */
   predlogi: number[]
+  /* naprava mize (V81); null = ni povezane naprave ne kode */
+  naprava: NapravaMizeDto | null
 }
 
 export interface KandidatMizeDto {
@@ -3641,6 +3648,8 @@ export interface MizeTurnirjaDto {
   izklopljeneMize: number[]
   porazenecSodi: boolean
   pocitekMin: number
+  /* način vodenja »naprave na mizah« (V81) */
+  napraveNaMizah: boolean
   dogodkiVTeku: boolean
   casStreznika: string
   mize: MizaDto[]
@@ -3686,6 +3695,129 @@ export interface NastavitveMizVnos {
   izklopljeneMize: number[]
   porazenecSodi: boolean
   pocitekMin: number
+  /* način vodenja »naprave na mizah« (V81); izpuščeno = ostane, kot je */
+  napraveNaMizah?: boolean
+}
+
+/* ---------- Naprave na mizah (digitalno vodenje, V81) ----------
+   Stanje tekme na napravi mize: naprava ga pošlje v celoti ob vsaki spremembi z
+   naraščajočo različico (zaledje: PotekDto, NapraveStoritev). Strani 1 in 2 sta
+   prijava1 (levo) in prijava2 (desno). Časi so milisekunde od 1. 1. 1970; strežnik
+   jih vrača v svoji uri (naprava jih prevede z zamikom). */
+export type NacinVpisa = 'NIZ' | 'TOCKE'
+export type VrstaCasovnika = 'OGREVANJE' | 'TIMEOUT_1' | 'TIMEOUT_2' | 'ODMOR'
+
+export interface CasovnikPoteka {
+  vrsta: VrstaCasovnika
+  zacetekOb: number
+  /* sekunde */
+  trajanje: number
+}
+
+export interface PotekDto {
+  nacin: NacinVpisa
+  nizi: NizVnos[]
+  /* točke niza, ki se igra (samo pri štetju točk) */
+  tocke: NizVnos | null
+  /* kdo je prvi serviral na tekmi; null = naprava servisa ne vodi */
+  servisPrvi: 1 | 2 | null
+  timeout1: boolean
+  timeout2: boolean
+  rumeni1: boolean
+  rumeni2: boolean
+  rdeci1: number
+  rdeci2: number
+  casovnik: CasovnikPoteka | null
+  /* sodnik je javil, da igralec te strani ni prišel (odloči organizator) */
+  niPrisel: 1 | 2 | null
+  /* začetek igre: ogrevanje ali prvi vpis */
+  zacetekOb: number | null
+}
+
+export interface NapravaKodaDto {
+  koda: string
+  miza: number
+  veljaDo: string
+}
+
+export interface NapravaPovezanaDto {
+  zeton: string
+  miza: number
+  imeTurnirja: string
+  veljaDo: string
+}
+
+/* ime je prazno pri paru (priimek nosi oba: »Novak / Kos«) */
+export interface IgralecNapraveDto {
+  ime: string | null
+  priimek: string
+  klub: string | null
+}
+
+export interface TekmaNapraveDto {
+  id: number
+  kategorija: string
+  /* »Skupina 3 · 2. kolo«, »polfinale« */
+  del: string
+  steviloNizov: number
+  nizovZaZmago: number
+  dvojice: boolean
+  igralec1: IgralecNapraveDto
+  igralec2: IgralecNapraveDto
+  sodnik: string | null
+  poklicanaOb: string | null
+  /* zadnje stanje na strežniku (null = sodnik še ni začel) in njegova različica */
+  potek: PotekDto | null
+  razlicica: number
+}
+
+export interface ZadnjaTekmaNapraveDto {
+  idTekme: number
+  igralec1: string | null
+  igralec2: string | null
+  nizi1: number
+  nizi2: number
+}
+
+export interface NapravaStanjeDto {
+  miza: number
+  imeTurnirja: string
+  vklopljeno: boolean
+  /* ura strežnika v milisekundah */
+  casStreznika: number
+  /* tekma na mizi; null = miza je prosta */
+  tekma: TekmaNapraveDto | null
+  /* zakaj tekme na mizi naprava ne vodi */
+  opomba: string | null
+  zadnja: ZadnjaTekmaNapraveDto | null
+}
+
+export interface NapravaMizeDto {
+  miza: number
+  /* POVEZANA ali KODA (koda čaka na napravo) */
+  stanje: 'POVEZANA' | 'KODA'
+  opis: string | null
+  povezanaOb: string | null
+  zadnjiStikOb: string | null
+  kodaVeljaDo: string | null
+}
+
+/* Tekma v igri za gledalce (javno). */
+export interface TekmaVZivoDto {
+  idTekme: number
+  idDogodka: number
+  kategorija: string
+  del: string
+  miza: number | null
+  ime1: string | null
+  ime2: string | null
+  nizi: NizVnos[]
+  tocke: NizVnos | null
+  /* kdo servira zdaj (samo pri štetju točk) */
+  servis: 1 | 2 | null
+  /* sodnik je začel (ogrevanje ali prvi vpis) */
+  igraSe: boolean
+  poklicanaOb: string | null
 }
 
 export interface KlicTekmeVnos {

@@ -138,6 +138,16 @@ public class VarnostneNastavitve {
                                 "/api/v1/sodnik/branja/*/stanje",
                                 "/api/v1/sodnik/branja/*/potrdi").permitAll()
                         .requestMatchers("/api/v1/sodnik/**").denyAll()
+                        // naprave na mizah (digitalno vodenje, V81): dokaz je koda povezave, ki jo
+                        // organizator pokaze kot QR, nato zeton naprave; tekmo sme naprava pisati
+                        // samo, ko je v igri na njeni mizi (NapraveStoritev). Omejitev hitrosti po
+                        // IP v storitvi. Druge metode na /naprava/** ne obstajajo.
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/naprava/povezi",
+                                "/api/v1/naprava/stanje",
+                                "/api/v1/naprava/potek",
+                                "/api/v1/naprava/konec").permitAll()
+                        .requestMatchers("/api/v1/naprava/**").denyAll()
                         // /auth/me sluzi za preverbo poverilnic - zahteva veljavno prijavo
                         .requestMatchers("/api/v1/auth/**").authenticated()
                         // placana registracija: racun se ustvari sele v webhooku, zato

@@ -11,6 +11,8 @@ import type { KeyboardEvent, PointerEvent } from 'react'
 import type { TekmaDto, Udelezenec } from '../api/tipi'
 import { kratekKlub } from '../pomozno/oblikovanje'
 import { SpremembaRatinga } from './SpremembaRatinga'
+import { dobljeni } from '../pomozno/naprava'
+import { useTekmaVZivo } from '../pomozno/vZivo'
 
 /* Kaj pomeni klik na tekmo. Odloci stran, ker samo ona ve, kdo gleda:
    organizatorju klik odpre vnos rezultata, koncana tekma z vpisanimi tockami
@@ -85,6 +87,7 @@ export function TekmaKartica({ tekma, klik, osvetljenaPrijava, naOsvetlitev }: L
       <Stran
         udelezenec={tekma.udelezenec1}
         nizi={tekma.dobljeniNizi1}
+        stran={1}
         spremembaRatinga={tekma.spremembaElo1}
         tekma={tekma}
         osvetljenaPrijava={osvetljenaPrijava}
@@ -93,6 +96,7 @@ export function TekmaKartica({ tekma, klik, osvetljenaPrijava, naOsvetlitev }: L
       <Stran
         udelezenec={tekma.udelezenec2}
         nizi={tekma.dobljeniNizi2}
+        stran={2}
         spremembaRatinga={tekma.spremembaElo2}
         tekma={tekma}
         osvetljenaPrijava={osvetljenaPrijava}
@@ -106,6 +110,7 @@ export function TekmaKartica({ tekma, klik, osvetljenaPrijava, naOsvetlitev }: L
 function Stran({
   udelezenec,
   nizi,
+  stran,
   spremembaRatinga,
   tekma,
   osvetljenaPrijava,
@@ -113,11 +118,14 @@ function Stran({
 }: {
   udelezenec: Udelezenec | null
   nizi: number
+  stran: 1 | 2
   spremembaRatinga: number | null
   tekma: TekmaDto
   osvetljenaPrijava?: number | null
   naOsvetlitev?: (idPrijave: number | null) => void
 }) {
+  /* izid v živo z naprave mize (V81): dobljeni nizi in točke niza, ki se igra */
+  const vZivo = useTekmaVZivo(tekma.id)
   /* Prazna stran: pri prostem prehodu "prosto", sicer igralec se ni znan. */
   if (!udelezenec) {
     return (
@@ -180,8 +188,21 @@ function Stran({
       <span className="tekma__desno">
         <SpremembaRatinga vrednost={spremembaRatinga} />
         {/* Pri prostem prehodu rezultata ni - 0:0 bi samo begal. */}
-        <span className="tekma__nizi">
-          {tekma.status === 'KONCANA' && tekma.izidTip !== 'PROSTO' ? nizi : ''}
+        <span className={'tekma__nizi' + (vZivo ? ' tekma__nizi--v-zivo' : '')}>
+          {tekma.status === 'KONCANA' && tekma.izidTip !== 'PROSTO'
+            ? nizi
+            : vZivo
+              ? (
+                  <>
+                    {dobljeni(vZivo.nizi)[stran]}
+                    {vZivo.tocke && (
+                      <span className="tekma__tocke-v-zivo">
+                        {stran === 1 ? vZivo.tocke.tocke1 : vZivo.tocke.tocke2}
+                      </span>
+                    )}
+                  </>
+                )
+              : ''}
         </span>
       </span>
     </div>

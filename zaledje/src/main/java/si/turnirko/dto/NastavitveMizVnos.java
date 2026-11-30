@@ -23,5 +23,13 @@ public record NastavitveMizVnos(
         @NotNull(message = "Počitek je obvezen.")
         @Min(value = 0, message = "Počitek ne more biti negativen.")
         @Max(value = 30, message = "Počitek je največ 30 minut.")
-        Integer pocitekMin
-) {}
+        Integer pocitekMin,
+        /* nacin vodenja »naprave na mizah« (V81); null = ostane, kot je */
+        Boolean napraveNaMizah
+) {
+
+    public NastavitveMizVnos(Integer steviloMiz, List<Integer> izklopljeneMize, Boolean porazenecSodi,
+                             Integer pocitekMin) {
+        this(steviloMiz, izklopljeneMize, porazenecSodi, pocitekMin, null);
+    }
+}

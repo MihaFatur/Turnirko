@@ -1,0 +1,103 @@
+/* Tablica ali telefon sodnika, povezan z eno mizo turnirja (digitalno vodenje, V81;
+   docs/NACRT-DIGITALNO-VODENJE.md, pravila v docs/pravila/mize.md).
+
+   Zapis nastane, ko organizator za mizo zahteva kodo povezave; naprava kodo zamenja
+   za zeton (koda se tedaj pobrise). V bazi sta samo zgostitvi SHA-256 - kdor bere
+   bazo, se z njima ne more predstaviti kot naprava. Na mizo je povezana ena naprava
+   naenkrat: nova povezava prejsnjo odklopi (NapraveStoritev). */
+package si.turnirko.modeli;
+
+import java.time.LocalDateTime;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "naprava_mize")
+public class NapravaMize {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    /* Turnir, s strani katerega je bila naprava povezana; skupino skupnih miz (V78)
+       storitev izracuna ob vsaki zahtevi. */
+    @Column(name = "id_turnir", nullable = false)
+    private Long idTurnir;
+
+    @Column(name = "miza", nullable = false)
+    private int miza;
+
+    @Column(name = "koda")
+    private byte[] koda;
+
+    @Column(name = "koda_velja_do")
+    private LocalDateTime kodaVeljaDo;
+
+    @Column(name = "zeton")
+    private byte[] zeton;
+
+    @Column(name = "ustvarjena_ob", nullable = false)
+    private LocalDateTime ustvarjenaOb;
+
+    @Column(name = "povezana_ob")
+    private LocalDateTime povezanaOb;
+
+    @Column(name = "velja_do")
+    private LocalDateTime veljaDo;
+
+    @Column(name = "zadnji_stik_ob")
+    private LocalDateTime zadnjiStikOb;
+
+    @Column(name = "odklopljena_ob")
+    private LocalDateTime odklopljenaOb;
+
+    @Column(name = "opis")
+    private String opis;
+
+    protected NapravaMize() {}
+
+    public NapravaMize(Long idTurnir, int miza, byte[] koda, LocalDateTime kodaVeljaDo, LocalDateTime zdaj) {
+        this.idTurnir = idTurnir;
+        this.miza = miza;
+        this.koda = koda;
+        this.kodaVeljaDo = kodaVeljaDo;
+        this.ustvarjenaOb = zdaj;
+    }
+
+    /* Povezana in ne odklopljena naprava z veljavnim zetonom. */
+    public boolean jeAktivna(LocalDateTime zdaj) {
+        return zeton != null && odklopljenaOb == null && veljaDo != null && veljaDo.isAfter(zdaj);
+    }
+
+    /* Koda, ki jo naprava se sme porabiti. */
+    public boolean cakaNaNapravo(LocalDateTime zdaj) {
+        return koda != null && zeton == null && odklopljenaOb == null
+                && kodaVeljaDo != null && kodaVeljaDo.isAfter(zdaj);
+    }
+
+    public Long getId() { return id; }
+    public Long getIdTurnir() { return idTurnir; }
+    public int getMiza() { return miza; }
+    public byte[] getKoda() { return koda; }
+    public void setKoda(byte[] koda) { this.koda = koda; }
+    public LocalDateTime getKodaVeljaDo() { return kodaVeljaDo; }
+    public void setKodaVeljaDo(LocalDateTime kodaVeljaDo) { this.kodaVeljaDo = kodaVeljaDo; }
+    public byte[] getZeton() { return zeton; }
+    public void setZeton(byte[] zeton) { this.zeton = zeton; }
+    public LocalDateTime getUstvarjenaOb() { return ustvarjenaOb; }
+    public LocalDateTime getPovezanaOb() { return povezanaOb; }
+    public void setPovezanaOb(LocalDateTime povezanaOb) { this.povezanaOb = povezanaOb; }
+    public LocalDateTime getVeljaDo() { return veljaDo; }
+    public void setVeljaDo(LocalDateTime veljaDo) { this.veljaDo = veljaDo; }
+    public LocalDateTime getZadnjiStikOb() { return zadnjiStikOb; }
+    public void setZadnjiStikOb(LocalDateTime zadnjiStikOb) { this.zadnjiStikOb = zadnjiStikOb; }
+    public LocalDateTime getOdklopljenaOb() { return odklopljenaOb; }
+    public void setOdklopljenaOb(LocalDateTime odklopljenaOb) { this.odklopljenaOb = odklopljenaOb; }
+    public String getOpis() { return opis; }
+    public void setOpis(String opis) { this.opis = opis; }
+}

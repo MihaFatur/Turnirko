@@ -266,3 +266,75 @@ Po predaji `design_handoff_mize_tloris` (smer 1b). Komponente: `komponente/MizeT
 - Pomoč: članek `mize` (`pomoc/vsebina/rezultati.ts`). Ob vsaki spremembi strani ga posodobi.
 - Preverba videza: razvojni harness `/dev/mize/:id?stanje=…` in `/dev/mize-zaslon/:id`
   (`dev/MizePosnetki.tsx`, `dev/mizePodatki.ts`, prepis podatkov prototipa).
+
+## Naprave na mizah (digitalno vodenje, V81, 29. 11. 2026)
+
+Načrt, odločitve lastnika in dnevnik: `docs/NACRT-DIGITALNO-VODENJE.md`. Na kratko:
+organizator namesto tiska listkov poveže z vsako mizo tablico ali telefon sodnika; tekma,
+poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob koncu izid
+**velja takoj** in miza se sprosti.
+
+### Model in pravica
+
+- `turnir.naprave_na_mizah` je nastavitev miz (nosi jo glavni turnir skupnih miz, kopira
+  se ob razdružitvi kot ostale, `NastavitveMizVnos.napraveNaMizah`, `null` = ostane).
+- `naprava_mize`: koda povezave (8 znakov iz `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, 15 min,
+  enkratna) in žeton naprave (32 bajtov); v bazi samo SHA-256 obeh. Žeton velja do konca
+  zadnjega dne turnirjev skupnih miz (`NapraveStoritev.veljaDo`) ali do odklopa.
+- **Ena naprava na mizo**: nova povezava iste mize (tudi druga koda) prejšnjo odklopi.
+  Nova koda ugasne prejšnjo nepovezano kodo mize; povezana naprava ostane, dokler je nova
+  ne nadomesti (zamenjava tablice, ki ji je zmanjkalo baterije).
+- Naprava je vezana na turnir, s strani katerega je bila povezana; skupina skupnih miz se
+  izračuna ob vsaki zahtevi.
+- Poti `/api/v1/naprava/{povezi,stanje,potek,konec}` so POST brez prijave (izjema od
+  »gost sme samo GET«, kot sodnikove `/sodnik/**`), druge metode na `/naprava/**` so
+  zavrnjene. Žeton je vedno v telesu. Napačen žeton da vedno isti 404. Omejitve po IP:
+  40 kod / 10 min, 300 napačnih žetonov / 10 min.
+- Naprava sme pisati samo tekmo, ki je **zdaj `V_IGRI` na njeni mizi** v skupini skupnih
+  miz, ni ekipna, turnir pa ima vklopljene naprave in ni uvožen (`tekmaNaMizi`). Sicer 409.
+
+### Potek tekme (`potek_tekme`)
+
+- Naprava drži celotno stanje (`PotekDto`: način vpisa, odigrani nizi, točke niza, prvi
+  serviser, time-outi, kartoni, časovnik, »ni prišel«, začetek igre) in ga ob vsaki
+  spremembi pošlje **v celoti z naraščajočo različico**. Strežnik shrani samo novejšo
+  (pod zaklepom vrstice); ponovljeno ali zamujeno pošiljanje je varno.
+- Strežnik stanje preveri (`preveriPotek`: nizi po `NiziPravila`, po odločenem nizu ni
+  nobenega, točke 0–99, točk ni pri vpisu nizov in po odločitvi) in ga zapiše znova.
+  Čase prevede iz ure naprave v uro strežnika (`casNaprave` v zahtevi).
+- Na napravi se vsaka sprememba **najprej zapiše v `localStorage`** (sinhrono), šele nato
+  pošlje (`pomozno/naprava.ts`). Brez povezave tekma teče do konca; izid čaka na napravi
+  in odide, ko je povezava nazaj, tudi po zaprtju in ponovnem odprtju strani.
+- Druga naprava (zamenjava) dobi stanje s strežnika in nadaljuje z višjo različico; če
+  strežnik ima višjo različico od naprave, naprava prevzame njegovo.
+
+### Konec tekme
+
+- `konec` (odigrano ali predaja) gre skozi `TekmaStoritev.vnesiRezultatSodnika`: iste
+  preverbe in posledice kot ročni vnos (napredovanje, rating, sprostitev mize). Odigrana
+  tekma mora biti odločena; predaja zapiše delni izid in zmagovalca nasprotnika.
+- Ponovljen `konec` iste naprave na že končani tekmi vrne uspeh; če je izid vpisal kdo
+  drug (pult), je odgovor 409 in podatki ostanejo na napravi za organizatorja.
+- »Ni prišel« je samo polje poteka: pult pokaže opozorilo, brez boja vpiše organizator.
+- Kartoni po ITTF: rumeni = opomin (enkrat), rdeči 1. = +1 točka nasprotniku, 2. = +2,
+  3. = poziv organizatorju. Pri štetju točk naprava kazen prišteje sama, pri vpisu niza
+  sodnika opomni. Kartoni so zapisani v poteku, na izid ne vplivajo drugače.
+
+### Vmesnik
+
+- **Naprava** (`strani/NapravaStran.tsx`, `/naprava`, `/n/:koda`): predlog C »Koraki«
+  (lastnik 29. 11. 2026). Igralec 1 vedno levo. Ogrevanje (2 min) je začetek igre, sicer
+  prvi vpis. Odmor 1 min steče sam po vsakem nizu, time-out 1 min enkrat na stran. Ob
+  izteku časovnika zvok in vibriranje (zvok se odklene ob prvem dotiku), ob novi tekmi
+  dvojni pisk. Wake Lock drži zaslon prižgan. Slog: razdelek »Naprava mize« v
+  `slog.css` (`np-*`; kartona v svoji barvi sta izjema od DESIGN.md, potrdil lastnik).
+- **Stran Mize**: stikalo **Naprave na mizah** v Uredi dvorano, gumb **Naprave** (okno
+  `OknoNaprav` s QR naslova `/n/<koda>` in kodo za ročni vpis), na tlorisu stanje naprave
+  (»Brez naprave«, »Naprava brez povezave« po 30 s brez stika, »Koda čaka«) in potek
+  tekme (`PotekNaMizi`). V oknu klica je kljukica tiska privzeto vklopljena za mizo brez
+  naprave (dokler je organizator ne spremeni).
+- **Gledalec**: `GET /api/v1/turnirji/{id}/v-zivo` (javno, predpomnjeno 3 s, brez kartonov
+  in časovnikov), blok `ZdajNaMizah` na strani turnirja (namizje in telefon) in izid v živo
+  v `TekmeSeznam` in `TekmaKartica` (kontekst `VZivoKontekst` na strani dogodka).
+- Še ni: ekipna srečanja na napravi, prikaz poteka na telefonski različici strani Mize,
+  lokalni strežnik v dvorani brez interneta.

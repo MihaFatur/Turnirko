@@ -34,6 +34,7 @@ import {
 import { MaliTloris, NaslovTelefon, PodrobnostiMize, VrstaTelefon } from '../komponente/MizeTelefon'
 import { OknoIzida, OknoKlica, PrviZagon, type Klic, type PotrditevKlica } from '../komponente/MizeOkna'
 import { OknoSkupnihMiz } from '../komponente/MizeSkupne'
+import { OknoNaprav } from '../komponente/MizeNaprave'
 import { useTiskListkov } from '../komponente/MizeListekTisk'
 import { NapakaPoizvedbe } from '../komponente/NapakaPoizvedbe'
 import { PotrditvenoOkno } from '../komponente/PotrditvenoOkno'
@@ -90,6 +91,7 @@ export function MizeStran() {
   const [vseKartice, nastaviVseKartice] = useState(false)
   const [izbranaMiza, nastaviIzbranoMizo] = useState<number | null>(null)
   const [skupneOkno, nastaviSkupneOkno] = useState(false)
+  const [napraveOkno, nastaviNapraveOkno] = useState(false)
   const [zagonStevilo, nastaviZagonStevilo] = useState(20)
   const [zagonPorazenec, nastaviZagonPorazenca] = useState(true)
   const koracnikZagona = useRef<HTMLButtonElement>(null)
@@ -184,6 +186,7 @@ export function MizeStran() {
         izklopljeneMize: sveze.izklopljeneMize,
         porazenecSodi: sveze.porazenecSodi,
         pocitekMin: sveze.pocitekMin,
+        napraveNaMizah: sveze.napraveNaMizah,
       }
       await mizeApi.nastavi(idTurnirja, { ...trenutne, ...sprememba(trenutne) })
     },
@@ -387,6 +390,8 @@ export function MizeStran() {
     ? {
         porazenecSodi: podatki.porazenecSodi,
         pocitekMin: podatki.pocitekMin,
+        napraveNaMizah: podatki.napraveNaMizah,
+        naNaprave: (v: boolean) => nastavi.mutate(() => ({ napraveNaMizah: v })),
         pisk,
         zasedeno: nastavi.isPending,
         naPorazenec: (v: boolean) => nastavi.mutate(() => ({ porazenecSodi: v })),
@@ -517,6 +522,15 @@ export function MizeStran() {
           besedaPotrditve="Prekliči klic"
           onPotrdi={() => preklicKlica.mutate(preklic)}
           onZapri={() => nastaviPreklic(null)}
+        />
+      )}
+
+      {napraveOkno && (
+        <OknoNaprav
+          idTurnirja={idTurnirja}
+          podatki={podatki}
+          onSpremenjeno={osvezi}
+          onZapri={() => nastaviNapraveOkno(false)}
         />
       )}
 
@@ -660,6 +674,7 @@ export function MizeStran() {
         onUredi={uredi}
         onPoklicVseh={pokliciVse}
         poklicVsehNalaga={klicVseh.isPending}
+        onNaprave={podatki.napraveNaMizah ? () => nastaviNapraveOkno(true) : undefined}
       />
 
       {!nastavljene ? (

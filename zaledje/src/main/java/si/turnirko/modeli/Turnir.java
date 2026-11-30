@@ -85,6 +85,12 @@ public class Turnir {
     @Column(name = "porazenec_sodi", nullable = false)
     private boolean porazenecSodi = false;
 
+    /* Nacin vodenja »naprave na mizah« (V81): tekme gredo na tablico ali telefon
+       sodnika ob mizi namesto na listek (NapraveStoritev). Nosi ga glavni turnir
+       skupnih miz kot ostale nastavitve miz. */
+    @Column(name = "naprave_na_mizah", nullable = false)
+    private boolean napraveNaMizah = false;
+
     @Column(name = "pocitek_min", nullable = false)
     private int pocitekMin = 3;
 
@@ -199,6 +205,8 @@ public class Turnir {
 
     public boolean isPorazenecSodi() { return porazenecSodi; }
     public void setPorazenecSodi(boolean porazenecSodi) { this.porazenecSodi = porazenecSodi; }
+    public boolean isNapraveNaMizah() { return napraveNaMizah; }
+    public void setNapraveNaMizah(boolean napraveNaMizah) { this.napraveNaMizah = napraveNaMizah; }
 
     public int getPocitekMin() { return pocitekMin; }
     public void setPocitekMin(int pocitekMin) { this.pocitekMin = pocitekMin; }

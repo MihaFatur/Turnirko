@@ -28,6 +28,7 @@
    Vnos rezultata je mogoč samo administratorju (oz. lastniku turnirja) in ne
    pri uvoženem dogodku - vir resnice je tam zveza (strežnik mutacije zavrne).
    Končana tekma z vpisanimi točkami pa vsakemu gledalcu odpre okno z nizi. */
+import { VZivoKontekst, useMapaVZivo } from '../pomozno/vZivo'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -151,6 +152,8 @@ export function DogodekStran() {
      tudi gost. Poizvedba je ista kot na strani turnirja, torej je odgovor
      najveckrat ze v predpomnilniku. */
   const idTurnir = mreza.data?.dogodek.idTurnir
+  /* izid v živo z naprav na mizah (V81) za tekme v seznamu in mreži */
+  const vZivo = useMapaVZivo(idTurnir, mreza.data?.dogodek.status === 'V_TEKU')
   const turnir = useQuery({
     queryKey: ['turnir', idTurnir],
     queryFn: () => turnirjiApi.najdi(idTurnir!),
@@ -347,6 +350,7 @@ export function DogodekStran() {
       }
 
   return (
+    <VZivoKontekst.Provider value={vZivo}>
     <section>
       <OpozoriloOsvezitve poizvedba={mreza} />
       {jeTelefon ? (
@@ -735,6 +739,7 @@ export function DogodekStran() {
         />
       )}
     </section>
+    </VZivoKontekst.Provider>
   )
 }
 

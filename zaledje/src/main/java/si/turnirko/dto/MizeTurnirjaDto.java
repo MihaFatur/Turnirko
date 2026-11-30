@@ -20,6 +20,8 @@ public record MizeTurnirjaDto(
         List<Integer> izklopljeneMize,
         boolean porazenecSodi,
         int pocitekMin,
+        /* nacin vodenja »naprave na mizah« (V81) */
+        boolean napraveNaMizah,
         /* vsaj ena kategorija turnirjev s skupnimi mizami tece */
         boolean dogodkiVTeku,
         /* minute igre in pocitka vmesnik racuna od ure streznika, ne prenosnika */
@@ -37,7 +39,9 @@ public record MizeTurnirjaDto(
        cakajociSodnik = porazenec zadnje tekme, ki naj sodi naslednjo; predlogi =
        id-ji tekem (prvi je predlog za to mizo). */
     public record MizaDto(int stevilka, boolean izklopljena, TekmaMizeDto tekma,
-                          LocalDateTime prostaOd, OsebaDto cakajociSodnik, List<Long> predlogi) {}
+                          LocalDateTime prostaOd, OsebaDto cakajociSodnik, List<Long> predlogi,
+                          /* naprava mize (V81; null = ni povezane naprave ne kode) */
+                          NapravaDto.Mize naprava) {}
 
     /* Tekma z vsem, kar potrebuje stran Mize: TekmaDto (okno za vnos izida),
        kategorija in del (»Skupina B«, »polfinale«), klic in osebe (id-ji igralcev,
@@ -46,7 +50,10 @@ public record MizeTurnirjaDto(
     public record TekmaMizeDto(TekmaDto tekma, Long idDogodka, String imeDogodka, String del,
                                boolean ekipno, Long idSrecanje, Integer miza, Integer miza2,
                                LocalDateTime poklicanaOb, OsebaDto sodnik, List<Long> osebe,
-                               Long idTurnir, String imeTurnirja) {}
+                               Long idTurnir, String imeTurnirja,
+                               /* stanje tekme z naprave mize (V81; null = naprava ga ni poslala);
+                                  potekOb = cas prejema, zacetekOb = zacetek igre */
+                               PotekDto potek, LocalDateTime potekOb, LocalDateTime zacetekOb) {}
 
     /* zaseden = kdo od udelezencev zdaj igra ali sodi (tekma ni predlagana, sme pa
        se poklicati); razlogi so kratke opombe za organizatorja. */

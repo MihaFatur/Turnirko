@@ -16,6 +16,7 @@ import { Link } from 'react-router-dom'
 import type { KandidatMizeDto, MizaDto, MizeTurnirjaDto, TekmaMizeDto } from '../api/tipi'
 import { Namig } from '../pomoc/Namig'
 import { MeniDejanj } from './MeniDejanj'
+import { PotekNaMizi, stanjeNaprave } from './MizeNaprave'
 import {
   MEJA_PREDOLGO_MIN,
   imenaTekme,
@@ -192,6 +193,9 @@ function Kazalnik({ vrednost, oznaka, modro = false }: { vrednost: number; oznak
 
 export interface UrejanjeDvorane {
   porazenecSodi: boolean
+  /* način vodenja »naprave na mizah« (V81) */
+  napraveNaMizah: boolean
+  naNaprave: (vklopljeno: boolean) => void
   pocitekMin: number
   pisk: boolean
   /* Ob delu na strežniku so gumbi onemogočeni (dva hitra klika ne smeta prepisati drug drugega). */
@@ -214,6 +218,7 @@ export function CrnaVrstica({
   onUredi,
   onPoklicVseh,
   poklicVsehNalaga,
+  onNaprave,
 }: {
   /* Podatki za urejanje; undefined = navadni pogled. */
   urejanje?: UrejanjeDvorane
@@ -224,6 +229,8 @@ export function CrnaVrstica({
   onUredi: () => void
   onPoklicVseh: () => void
   poklicVsehNalaga: boolean
+  /* Okno »Naprave na mizah« (V81); undefined = način ni vklopljen. */
+  onNaprave?: () => void
 }) {
   return (
     <div className={'mize__dvorana' + (urejanje ? ' mize__dvorana--urejanje' : '')}>
@@ -285,6 +292,11 @@ export function CrnaVrstica({
             <button type="button" className="mize__d-gumb" onClick={urejanje.naSkupne}>
               Turnirji in kategorije
             </button>
+            {onNaprave && (
+              <button type="button" className="mize__d-gumb" onClick={onNaprave}>
+                Naprave
+              </button>
+            )}
             <button type="button" className="mize__d-gumb mize__d-gumb--konec" onClick={urejanje.konec}>
               Končaj urejanje
             </button>
@@ -294,6 +306,11 @@ export function CrnaVrstica({
             <button type="button" className="mize__d-gumb" onClick={onUredi}>
               Uredi dvorano
             </button>
+            {onNaprave && (
+              <button type="button" className="mize__d-gumb" onClick={onNaprave}>
+                Naprave
+              </button>
+            )}
             {predlogov > 0 && (
               <button
                 type="button"
@@ -340,6 +357,17 @@ export function CrnaVrstica({
             <input type="checkbox" checked={urejanje.pisk} onChange={(d) => urejanje.naPisk(d.target.checked)} />
             Pisk ob prosti mizi
           </label>
+          {/* Način vodenja (lastnik 29. 11. 2026): tekme gredo na tablice in telefone sodnikov
+              ob mizah namesto na listke; miza brez naprave dobi ob klicu listek. */}
+          <label className="mize__stikalo">
+            <input
+              type="checkbox"
+              checked={urejanje.napraveNaMizah}
+              disabled={urejanje.zasedeno}
+              onChange={(d) => urejanje.naNaprave(d.target.checked)}
+            />
+            Naprave na mizah
+          </label>
         </div>
       )}
     </div>
@@ -382,6 +410,7 @@ export function Tloris({
             vlecem={vlecem}
             nadMizo={nadMizo === m.stevilka}
             dejanja={dejanja}
+            naprave={podatki.napraveNaMizah}
           />
         ))}
         {urejanje && (
@@ -405,9 +434,12 @@ function EnotaMize({
   vlecem,
   nadMizo,
   dejanja,
+  naprave,
 }: {
   miza: MizaDto
   casStreznika: string
+  /* način »naprave na mizah«: stanje naprave in potek tekme na mizi */
+  naprave: boolean
   predlog: KandidatMizeDto | undefined
   poudarjena: boolean
   urejanje: boolean
@@ -417,6 +449,10 @@ function EnotaMize({
 }) {
   const st = miza.stevilka
   const t = miza.tekma
+  const naprava = naprave ? stanjeNaprave(miza.naprava, casStreznika) : null
+  const oznakaNaprave = naprava && naprava.razred !== 'povezana' && (
+    <span className={`mize__miza-naprava mize__miza-naprava--${naprava.razred}`}>{naprava.besedilo}</span>
+  )
 
   if (miza.izklopljena) {
     return (
@@ -477,6 +513,7 @@ function EnotaMize({
             <span className={'mize__miza-stanje mize__miza-minute' + (dolgo ? ' mize__miza-minute--dolgo' : '')}>
               {minute}′
             </span>
+            {oznakaNaprave}
           </div>
           <PravokotnikIgre
             levo={pa}
@@ -486,6 +523,7 @@ function EnotaMize({
             dolgo={dolgo}
             trak={dolgo ? undefined : sirinaTraka(minute)}
           />
+          {naprave && <PotekNaMizi t={t} casStreznika={casStreznika} />}
         </div>
       </li>
     )
@@ -527,6 +565,7 @@ function EnotaMize({
         <div className="mize__miza-vrh">
           <span className="mize__miza-st">{st}</span>
           <span className="mize__miza-stanje">{stanje}</span>
+          {oznakaNaprave}
         </div>
         <div
           className={

@@ -106,13 +106,15 @@ public class MizeStoritev {
     private final IgralecRepozitorij igralecRepozitorij;
     private final LastnistvoStoritev lastnistvo;
     private final Zaklepi zaklepi;
+    private final NapraveStoritev naprave;
 
     public MizeStoritev(TurnirRepozitorij turnirRepozitorij, DogodekRepozitorij dogodekRepozitorij,
                         TekmaRepozitorij tekmaRepozitorij,
                         PostavaSrecanjaRepozitorij postavaRepozitorij, SrecanjeRepozitorij srecanjeRepozitorij,
                         SkupinaRepozitorij skupinaRepozitorij, PrijavaRepozitorij prijavaRepozitorij,
                         KaderEkipeRepozitorij kaderRepozitorij, IgralecRepozitorij igralecRepozitorij,
-                        LastnistvoStoritev lastnistvo, Zaklepi zaklepi) {
+                        LastnistvoStoritev lastnistvo, Zaklepi zaklepi, NapraveStoritev naprave) {
+        this.naprave = naprave;
         this.turnirRepozitorij = turnirRepozitorij;
         this.dogodekRepozitorij = dogodekRepozitorij;
         this.tekmaRepozitorij = tekmaRepozitorij;
@@ -147,6 +149,7 @@ public class MizeStoritev {
         }
         PredlogTekem.Rezultat rezultat = PredlogTekem.izracunaj(posnetek.vhod(), nastavitve(glavni, dogodki), zdaj);
 
+        Map<Integer, si.turnirko.dto.NapravaDto.Mize> napraveMiz = naprave.napraveMiz(skupne.idji());
         Map<Long, TekmaMizeDto> dto = new HashMap<>();
         Function<PredlogTekem.Tekma, TekmaMizeDto> vDto = t -> dto.computeIfAbsent(t.id(),
                 id -> posnetek.dto(posnetek.entitete().get(id), t));
@@ -154,7 +157,7 @@ public class MizeStoritev {
         List<MizaDto> mize = rezultat.mize().stream()
                 .map(m -> new MizaDto(m.stevilka(), m.izklopljena(),
                         m.tekma() == null ? null : vDto.apply(m.tekma()),
-                        m.prostaOd(), oseba(m.cakajociSodnik()), m.predlogi()))
+                        m.prostaOd(), oseba(m.cakajociSodnik()), m.predlogi(), napraveMiz.get(m.stevilka())))
                 .toList();
         List<KandidatDto> kandidati = rezultat.kandidati().stream()
                 .map(k -> new KandidatDto(vDto.apply(k.tekma()), k.zaseden(), k.razlogi()))
@@ -164,7 +167,7 @@ public class MizeStoritev {
         boolean rocniRed = rezultat.kandidati().stream().anyMatch(k -> rocni.contains(k.tekma().id()));
         return new MizeTurnirjaDto(turnir.getId(), turnir.getIme(), glavni.getSteviloMiz(),
                 List.copyOf(glavni.getIzklopljeneMize()), glavni.isPorazenecSodi(), glavni.getPocitekMin(),
-                vTeku, zdaj, mize, kandidati, rocniRed, skupneDto(skupne, dogodki, zadnjeKoloSkupin));
+                glavni.isNapraveNaMizah(), vTeku, zdaj, mize, kandidati, rocniRed, skupneDto(skupne, dogodki, zadnjeKoloSkupin));
     }
 
     /* Rocni vrstni red vrste »Na vrsti« (V77): organizator je tekmo povlekel na drugo
@@ -239,6 +242,12 @@ public class MizeStoritev {
         glavni.setIzklopljeneMize(izklopljene);
         glavni.setPorazenecSodi(vnos.porazenecSodi());
         glavni.setPocitekMin(vnos.pocitekMin());
+        if (vnos.napraveNaMizah() != null) {
+            if (vnos.napraveNaMizah() && glavni.jeUvozen()) {
+                throw new DomenskaIzjema("Uvožen turnir je samo za branje.");
+            }
+            glavni.setNapraveNaMizah(vnos.napraveNaMizah());
+        }
     }
 
     /* Vrstni red kategorij v kolu (V78): predlog gre strogo po kolih, v kolu po tem redu
@@ -576,6 +585,7 @@ public class MizeStoritev {
         v.setIzklopljeneMize(iz.getIzklopljeneMize());
         v.setPorazenecSodi(iz.isPorazenecSodi());
         v.setPocitekMin(iz.getPocitekMin());
+        v.setNapraveNaMizah(iz.isNapraveNaMizah());
     }
 
     /* Pred povezavo: tekme v igri obeh skupin morajo ostati na veljavnih, razlicnih mizah. */
@@ -728,7 +738,7 @@ public class MizeStoritev {
        skupin, srecanja ekipnih tekem). */
     private record Posnetek(List<PredlogTekem.Tekma> vhod, Map<Long, Tekma> entitete,
                             Map<Long, String> skupine, Map<Long, Long> srecanja,
-                            Map<String, Integer> zadnjaKola) {
+                            Map<String, Integer> zadnjaKola, Map<Long, si.turnirko.modeli.PotekTekme> poteki) {
 
         TekmaMizeDto dto(Tekma t, PredlogTekem.Tekma v) {
             Set<Long> osebe = new TreeSet<>();
@@ -736,35 +746,45 @@ public class MizeStoritev {
                 if (s != null) s.osebe().forEach(o -> osebe.add(o.id()));
             }
             Turnir turnir = t.getDogodek().getTurnir();
+            // potek samo za tekmo v igri: koncana tekma ima izid, potek je zgodovina
+            si.turnirko.modeli.PotekTekme potek = t.getStatus() == StatusTekme.V_IGRI ? poteki.get(t.getId()) : null;
             return new TekmaMizeDto(TekmaDto.iz(t), t.getDogodek().getId(), t.getDogodek().getIme(),
                     del(t), t.getDogodek().jeEkipno(), srecanja.get(t.getId()), t.getMiza(), t.getMiza2(),
-                    t.getPoklicanaOb(), oseba(v.sodnik()), List.copyOf(osebe), turnir.getId(), turnir.getIme());
+                    t.getPoklicanaOb(), oseba(v.sodnik()), List.copyOf(osebe), turnir.getId(), turnir.getIme(),
+                    potek == null ? null : NapraveStoritev.izJson(potek.getStanje()),
+                    potek == null ? null : potek.getSpremenjenoOb(), potek == null ? null : potek.getZacetekOb());
         }
 
         /* »Skupina B«, »polfinale«, »za 5.-8. mesto«, »tolažilni del«. */
         String del(Tekma t) {
-            if (t.getFaza() == FazaTekme.SKUPINA) {
-                String oznaka = t.getIdSkupina() == null ? null : skupine.get(t.getIdSkupina());
-                return oznaka == null ? "skupina" : "Skupina " + oznaka;
-            }
-            if (t.getRazponOd() != null && t.getRazponDo() != null) {
-                return t.getRazponOd() == 1 && t.getRazponDo() == 2 ? "finale"
-                        : "za " + t.getRazponOd() + ".–" + t.getRazponDo() + ". mesto";
-            }
-            if (t.getFaza() == FazaTekme.TOLAZILNI) {
-                return "tolažilni del";
-            }
-            Integer zadnje = zadnjaKola.get(kljucVeje(t));
-            int doKonca = zadnje == null ? 0 : zadnje - t.getKolo() + 1;
-            return switch (doKonca) {
-                case 1 -> "finale";
-                case 2 -> "polfinale";
-                case 3 -> "četrtfinale";
-                case 4 -> "osmina finala";
-                case 5 -> "šestnajstina finala";
-                default -> t.getKolo() + ". kolo";
-            };
+            return delTekme(t, t.getIdSkupina() == null ? null : skupine.get(t.getIdSkupina()),
+                    zadnjaKola.get(kljucVeje(t)));
         }
+    }
+
+    /* Del tekmovanja tekme (»Skupina B«, »polfinale«, »za 5.–8. mesto«); zadnjeKolo =
+       zadnje kolo njene veje (dogodek, faza, zreb). Isto besedilo na strani Mize in na
+       napravi mize. */
+    static String delTekme(Tekma t, String oznakaSkupine, Integer zadnje) {
+        if (t.getFaza() == FazaTekme.SKUPINA) {
+            return oznakaSkupine == null ? "skupina" : "Skupina " + oznakaSkupine;
+        }
+        if (t.getRazponOd() != null && t.getRazponDo() != null) {
+            return t.getRazponOd() == 1 && t.getRazponDo() == 2 ? "finale"
+                    : "za " + t.getRazponOd() + ".–" + t.getRazponDo() + ". mesto";
+        }
+        if (t.getFaza() == FazaTekme.TOLAZILNI) {
+            return "tolažilni del";
+        }
+        int doKonca = zadnje == null ? 0 : zadnje - t.getKolo() + 1;
+        return switch (doKonca) {
+            case 1 -> "finale";
+            case 2 -> "polfinale";
+            case 3 -> "četrtfinale";
+            case 4 -> "osmina finala";
+            case 5 -> "šestnajstina finala";
+            default -> t.getKolo() + ". kolo";
+        };
     }
 
     private static String kljucVeje(Tekma t) {
@@ -822,7 +842,8 @@ public class MizeStoritev {
                             : new PredlogTekem.Oseba(t.getSodnik().getId(), t.getSodnik().polnoIme()),
                     t.getIdSkupina() == null ? null : skupine.get(t.getIdSkupina())));
         }
-        return new Posnetek(vhod, entitete, skupine, srecanja, zadnjaKola);
+        List<Long> vIgri = tekme.stream().filter(t -> t.getStatus() == StatusTekme.V_IGRI).map(Tekma::getId).toList();
+        return new Posnetek(vhod, entitete, skupine, srecanja, zadnjaKola, naprave.poteki(vIgri));
     }
 
     private static PredlogTekem.Vrsta vrsta(Dogodek d) {

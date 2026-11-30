@@ -225,6 +225,14 @@ export const REZULTATI: Clanek[] = [
       'vrstni red kategorij',
       'vrstni red kol',
       'listki vseh kategorij',
+      'naprave na mizah',
+      'tablica',
+      'telefon sodnika',
+      'koda qr',
+      'brez listkov',
+      'v živo',
+      'karton',
+      'time-out',
     ],
     vsebina: [
       { tip: 'kje', pot: ['Turnir', 'Mize'] },
@@ -295,6 +303,34 @@ export const REZULTATI: Clanek[] = [
           'Po tekmi brez boja tudi ne, ker poraženca ni bilo.',
           'Poraženec, ki je od takrat že igral ali sodil, ne čaka več na sojenje.',
           'Tekma igralca, ki naj bi sodil, je v predlogu na koncu, z razlogom »naj sodi na mizi 3«.',
+        ],
+      },
+      {
+        tip: 'razdelek',
+        id: 'naprave',
+        naslov: 'Naprave na mizah: brez listkov',
+        kratko:
+          'Na vsaki mizi je tablica ali telefon sodnika. Tekma, ki jo pokličeš na mizo, se pokaže na njeni napravi; sodnik vpisuje nize (ali šteje točke), time-oute in kartone, ob koncu tekme izid velja takoj in miza se sprosti.',
+      },
+      {
+        tip: 'koraki',
+        postavke: [
+          'V **Uredi dvorano** odkljukaj **Naprave na mizah**. V črni vrstici se pokaže gumb **Naprave**.',
+          'V oknu **Naprave** pri mizi pritisni **Poveži napravo**. Na tablici odpri kamero in slikaj kodo QR, ali v brskalniku odpri stran **/naprava** in vpiši kodo pod njo. Koda velja 15 minut in samo enkrat; naprava ostane povezana do konca zadnjega dne turnirja.',
+          'Tekmo pokliči kot sicer. Naprava mize zapiska in pokaže igralca, klub in kategorijo. Sodnik začne z **Ogrevanje · 2 min** (to je začetek tekme) ali **Začni brez ogrevanja**.',
+          'Po vsakem nizu sodnik tapne **Konec niza**, izbere, kdo je dobil, in vpiše točke poraženca (11 ali več si naprava izračuna sama). Steče odmor 1 minuto. Namesto vpisa nizov lahko sodnik šteje točke v živo; takrat naprava kaže tudi servis.',
+          'Ob koncu sodnik pritisne **Potrdi konec tekme**. Izid je takoj vpisan, miza se sprosti in dobiš predlog naslednje tekme. Napako popraviš s popravkom rezultata kot sicer.',
+        ],
+      },
+      {
+        tip: 'seznam',
+        postavke: [
+          'Na tlorisu vidiš izid v nizih, točke niza, ki se igra, časovnik (ogrevanje, odmor, time-out) in kartone. Rdeče opozorilo pove, da igralec ni prišel ali da je dobil tretji rdeči karton: pojdi k mizi. Brez boja vpišeš sam v oknu izida.',
+          'Kartoni gredo po pravilih ITTF: rumeni je opomin, prvi rdeči da nasprotniku 1 točko, drugi 2, tretji pokliče tebe.',
+          'Miza brez povezane naprave ima oznako **Brez naprave**; ob klicu na tako mizo je kljukica **Natisni listek** že vklopljena. Vlečenje in **Pokliči vse predloge** ne tiskata.',
+          '**Naprava brez povezave** pomeni, da se tablica dlje ni oglasila. Sodnik lahko igra naprej: vse, kar vpiše, ostane na napravi in odide, ko je povezava nazaj. Če tablici zmanjka baterije, pri mizi pritisni **Zamenjaj napravo** in poveži drugo; nadaljuje tam, kjer je strežnik nazadnje dobil podatke.',
+          'Gledalci na strani turnirja vidijo blok **Zdaj na mizah** in izid v živo pri tekmi v skupini in mreži.',
+          'V dvorani potrebuješ internet za vse naprave (mobilni usmerjevalnik). Ekipna srečanja se zaenkrat še vodijo z zapisnikom.',
         ],
       },
       {
