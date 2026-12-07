@@ -354,15 +354,19 @@ export const mizeApi = {
 export const napravaApi = {
   povezi: (koda: string, opis: string | null) =>
     api.objavi<NapravaPovezanaDto>('/naprava/povezi', { koda, opis }),
-  stanje: (zeton: string, signal?: AbortSignal) =>
-    api.objavi<NapravaStanjeDto>('/naprava/stanje', { zeton }, { signal }),
-  potek: (zeton: string, idTekme: number, razlicica: number, potek: PotekDto, signal?: AbortSignal) =>
-    api.objavi<{ razlicica: number }>(
-      '/naprava/potek', { zeton, idTekme, razlicica, casNaprave: Date.now(), potek }, { signal }),
-  konec: (zeton: string, idTekme: number, razlicica: number, potek: PotekDto,
-          vrsta: 'IGRANO' | 'PREDAJA', predal: 1 | 2 | null, signal?: AbortSignal) =>
+  /* prikaz in vidna (V82): kako je Turnirko odprt in ali je na zaslonu */
+  stanje: (zeton: string, prikaz?: 'CEL_ZASLON' | 'APLIKACIJA' | 'BRSKALNIK', vidna?: boolean) =>
+    api.objavi<NapravaStanjeDto>('/naprava/stanje', { zeton, prikaz, vidna }),
+  /* idIgre = tekma ekipnega srečanja (V82), idTekme je tedaj ekipna tekma turnirja */
+  potek: (zeton: string, idTekme: number, idIgre: number | null, razlicica: number, potek: PotekDto) =>
+    api.objavi<{ razlicica: number }>('/naprava/potek',
+      { zeton, idTekme, idTekmeSrecanja: idIgre, razlicica, casNaprave: Date.now(), potek }),
+  konec: (zeton: string, idTekme: number, idIgre: number | null, razlicica: number, potek: PotekDto,
+          vrsta: 'IGRANO' | 'PREDAJA', predal: 1 | 2 | null) =>
     api.objavi<NapravaStanjeDto>('/naprava/konec',
-      { zeton, idTekme, razlicica, casNaprave: Date.now(), potek, vrsta, predal }, { signal }),
+      { zeton, idTekme, idTekmeSrecanja: idIgre, razlicica, casNaprave: Date.now(), potek, vrsta, predal }),
+  postava: (zeton: string, idTekme: number, mesta: PostavaVnos['mesta']) =>
+    api.objavi<NapravaStanjeDto>('/naprava/postava', { zeton, idTekme, mesta }),
 }
 
 export const tekmeApi = {

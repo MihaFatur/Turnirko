@@ -286,12 +286,14 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   ne nadomesti (zamenjava tablice, ki ji je zmanjkalo baterije).
 - Naprava je vezana na turnir, s strani katerega je bila povezana; skupina skupnih miz se
   izračuna ob vsaki zahtevi.
-- Poti `/api/v1/naprava/{povezi,stanje,potek,konec}` so POST brez prijave (izjema od
+- Poti `/api/v1/naprava/{povezi,stanje,potek,konec,postava}` so POST brez prijave (izjema od
   »gost sme samo GET«, kot sodnikove `/sodnik/**`), druge metode na `/naprava/**` so
   zavrnjene. Žeton je vedno v telesu. Napačen žeton da vedno isti 404. Omejitve po IP:
   40 kod / 10 min, 300 napačnih žetonov / 10 min.
 - Naprava sme pisati samo tekmo, ki je **zdaj `V_IGRI` na njeni mizi** v skupini skupnih
-  miz, ni ekipna, turnir pa ima vklopljene naprave in ni uvožen (`tekmaNaMizi`). Sicer 409.
+  miz, turnir pa ima vklopljene naprave in ni uvožen (`tekmaVIgriNaMizi`). Posamična in
+  dvojice: `tekmaNaMizi`; ekipna: samo tekme srečanja te ekipne tekme (`igraNaMizi`).
+  Sicer 409.
 
 ### Potek tekme (`potek_tekme`)
 
@@ -336,5 +338,50 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
 - **Gledalec**: `GET /api/v1/turnirji/{id}/v-zivo` (javno, predpomnjeno 3 s, brez kartonov
   in časovnikov), blok `ZdajNaMizah` na strani turnirja (namizje in telefon) in izid v živo
   v `TekmeSeznam` in `TekmaKartica` (kontekst `VZivoKontekst` na strani dogodka).
-- Še ni: ekipna srečanja na napravi, prikaz poteka na telefonski različici strani Mize,
-  lokalni strežnik v dvorani brez interneta.
+- Še ni: prikaz poteka na telefonski različici strani Mize, lokalni strežnik v dvorani brez
+  interneta.
+
+### Ekipno srečanje na napravi (V82, lastnik 7. 12. 2026)
+
+- Naprava mize, na katero (ali na drugo mizo) je poklicana ekipna tekma turnirja, dobi v
+  stanju `srecanje` (`NapravaDto.Srecanje`). Stran 1 je domača ekipa srečanja (prva
+  prijava tekme), kot pri `zakljuciEkipnoTekmo`.
+- **Postava**: brez postave naprava pokaže izbiro (mesta po formatu, kader obeh ekip, par
+  za dvojice, kjer ga format izbira). `POST /naprava/postava` velja **samo, ko postave
+  še ni** (organizatorjeve ali druge mize ne prepiše); gre po isti poti kot organizator
+  (`SrecanjeStoritev.nastaviPostavoNaprave`: iste preverbe, ustvari tekme srečanja).
+  Potrebuje povezavo.
+- **Tekme srečanja** vodi naprava po vrsti, vsako z istimi koraki kot posamično tekmo;
+  potek je v `potek_tekme_srecanja` (V82) s svojo različico, zahteve nosijo
+  `idTekmeSrecanja`. Konec gre po `SrecanjeStoritev.vnesiRezultatNaprave` (velja takoj;
+  prag zmag, neodigrane tekme, konec ekipne tekme v mreži in sprostitev mize kot pri
+  organizatorju). Predaja: zmaga nasprotne ekipe, nizi pripisani brez točk (kot w.o.).
+- **Dve mizi**: tekmo vodi miza, katere naprava jo je začela (prvi potek, pod zaklepom
+  turnirja); druga miza je ne more prevzeti (409 »To tekmo vodi miza N«), vzame naslednjo
+  prosto (`naslednjaIgra`). Nadomestna naprava iste mize nadaljuje.
+- **Kartoni** po ITTF veljajo za celo ekipno srečanje: pregled srečanja in zaslon pred
+  tekmo pokažeta kartone iz prejšnjih tekem istih igralcev (po priimku, samo prikaz;
+  strežnik kartonov med tekmami ne prenaša).
+- Pult: pri ekipni tekmi `TekmaMizeDto.ekipnoNaMizah` (dobljene tekme, tekme v teku z
+  mizo in potekom). Gledalec: `VZivo.dobljene1/2` in `igre` (priimki, nizi, točke).
+
+### Zaklep tablice (V82, lastnik 7. 12. 2026)
+
+- Zahteva lastnika: sodniku mora biti oteženo, da bi po pomoti zaprl Turnirko ali šel
+  med tekmo drugam. Tablice so **Android**; izbrano »aplikacija + sistem«.
+- **Sistem**: Androidovo pripenjanje zaslona s PIN-om (organizator ga vklopi enkrat na
+  tablici). Spletna stran ga ne more vklopiti ne preveriti; vodi ga okno **Priprava
+  tablice** na napravi (zaslon čakanja) in pomoč.
+- **Aplikacija** (`pomozno/zaklepNaprave.ts`): na `/naprava` in `/n/…` brskalnik dobi
+  `/manifest-naprava.json` (»Turnirko sodnik«, `display: fullscreen`, `start_url`
+  `/naprava?aplikacija=1`, `id` `/naprava`) in viewport brez povečave. Nameščena
+  aplikacija deli `localStorage` s Chromom, zato je ni treba povezati znova.
+- Na strani naprave: past za Nazaj (zapis v zgodovini se doda ob dotiku, ker Chrome
+  zapise brez dotika preskoči), `overscroll-behavior: none` (brez osvežitve s potegom),
+  `touch-action: manipulation`, brez dolgega pritiska in označevanja (razen vnosnega
+  polja kode), `beforeunload` v brskalniku.
+- **Poročanje**: naprava ob vsakem vprašanju pošlje `prikaz` (`CEL_ZASLON`,
+  `APLIKACIJA`, `BRSKALNIK`) in `vidna`; ob skritju strani takoj `vidna: false`
+  (`fetch` s `keepalive`). `naprava_mize.prikaz` in `skrita_ob` (V82). Tloris:
+  **Turnirko ni na zaslonu · čas** (rdeče, ima prednost pred »brez povezave«), **Naprava
+  v brskalniku (ni zaklenjena)**.

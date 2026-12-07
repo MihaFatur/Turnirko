@@ -34,8 +34,9 @@ export function useTekmaVZivo(idTekme: number): TekmaVZivoDto | null {
   return v && v.igraSe ? v : null
 }
 
-/* »2 : 1 · 6 : 4« (nizi, točke niza, ki se igra). */
+/* »2 : 1 · 6 : 4« (nizi, točke niza, ki se igra); pri ekipnem srečanju dobljene tekme. */
 export function izidVZivo(v: TekmaVZivoDto): string {
+  if (v.dobljene1 !== null && v.dobljene2 !== null) return `${v.dobljene1} : ${v.dobljene2}`
   const d = dobljeni(v.nizi)
   return `${d[1]} : ${d[2]}` + (v.tocke ? ` · ${v.tocke.tocke1} : ${v.tocke.tocke2}` : '')
 }

@@ -174,6 +174,19 @@ public class SrecanjeStoritev {
     public void nastaviPostavo(Long idSrecanje, PostavaVnos vnos) {
         zaklepi.zakleniTekmovanjePoSrecanju(idSrecanje);
         lastnistvo.preveriPoSrecanju(idSrecanje);
+        zapisiPostavo(idSrecanje, vnos);
+    }
+
+    /* Postava z naprave mize (V82, ekipno srecanje na turnirju): sodnik jo vpise z
+       vodjema ekip. Pravico preveri NapraveStoritev (zeton, ekipna tekma je na mizi
+       naprave, postave se ni), preverbe postave pa so iste kot pri organizatorju. */
+    @Transactional
+    public void nastaviPostavoNaprave(Long idSrecanje, PostavaVnos vnos) {
+        zaklepi.zakleniTekmovanjePoSrecanju(idSrecanje);
+        zapisiPostavo(idSrecanje, vnos);
+    }
+
+    private void zapisiPostavo(Long idSrecanje, PostavaVnos vnos) {
         Srecanje s = najdiPodrobno(idSrecanje);
         FormatSrecanja format = s.pravila().format();
 
@@ -239,6 +252,20 @@ public class SrecanjeStoritev {
     public TekmaSrecanjaDto vnesiRezultat(Long idTekma, VnosRezultataSrecanja v) {
         zaklepi.zakleniTekmovanjePoTekmiSrecanja(idTekma);
         lastnistvo.preveriPoTekmiSrecanja(idTekma);
+        return zapisiRezultat(idTekma, v);
+    }
+
+    /* Izid z naprave mize (V82): velja takoj, kot izid posamicne tekme na napravi.
+       Pravico preveri NapraveStoritev (tekma srecanja je na mizi naprave in jo vodi ta
+       miza); preverbe in posledice (prag zmag, konec ekipne tekme v mrezi) so iste kot
+       pri organizatorju. */
+    @Transactional
+    public TekmaSrecanjaDto vnesiRezultatNaprave(Long idTekma, VnosRezultataSrecanja v) {
+        zaklepi.zakleniTekmovanjePoTekmiSrecanja(idTekma);
+        return zapisiRezultat(idTekma, v);
+    }
+
+    private TekmaSrecanjaDto zapisiRezultat(Long idTekma, VnosRezultataSrecanja v) {
         TekmaSrecanja t = tekmaRepozitorij.najdiZaObracun(idTekma)
                 .orElseThrow(() -> new NiNajdenoIzjema("Tekma srecanja z id " + idTekma + " ne obstaja."));
         Srecanje s = t.getSrecanje();

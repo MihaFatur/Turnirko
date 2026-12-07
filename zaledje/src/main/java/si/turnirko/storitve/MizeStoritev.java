@@ -738,7 +738,8 @@ public class MizeStoritev {
        skupin, srecanja ekipnih tekem). */
     private record Posnetek(List<PredlogTekem.Tekma> vhod, Map<Long, Tekma> entitete,
                             Map<Long, String> skupine, Map<Long, Long> srecanja,
-                            Map<String, Integer> zadnjaKola, Map<Long, si.turnirko.modeli.PotekTekme> poteki) {
+                            Map<String, Integer> zadnjaKola, Map<Long, si.turnirko.modeli.PotekTekme> poteki,
+                            Map<Long, si.turnirko.dto.NapravaDto.EkipnoNaMizah> ekipno) {
 
         TekmaMizeDto dto(Tekma t, PredlogTekem.Tekma v) {
             Set<Long> osebe = new TreeSet<>();
@@ -752,7 +753,8 @@ public class MizeStoritev {
                     del(t), t.getDogodek().jeEkipno(), srecanja.get(t.getId()), t.getMiza(), t.getMiza2(),
                     t.getPoklicanaOb(), oseba(v.sodnik()), List.copyOf(osebe), turnir.getId(), turnir.getIme(),
                     potek == null ? null : NapraveStoritev.izJson(potek.getStanje()),
-                    potek == null ? null : potek.getSpremenjenoOb(), potek == null ? null : potek.getZacetekOb());
+                    potek == null ? null : potek.getSpremenjenoOb(), potek == null ? null : potek.getZacetekOb(),
+                    t.getStatus() == StatusTekme.V_IGRI ? ekipno.get(t.getId()) : null);
         }
 
         /* »Skupina B«, »polfinale«, »za 5.-8. mesto«, »tolažilni del«. */
@@ -843,7 +845,8 @@ public class MizeStoritev {
                     t.getIdSkupina() == null ? null : skupine.get(t.getIdSkupina())));
         }
         List<Long> vIgri = tekme.stream().filter(t -> t.getStatus() == StatusTekme.V_IGRI).map(Tekma::getId).toList();
-        return new Posnetek(vhod, entitete, skupine, srecanja, zadnjaKola, naprave.poteki(vIgri));
+        return new Posnetek(vhod, entitete, skupine, srecanja, zadnjaKola, naprave.poteki(vIgri),
+                naprave.ekipnoNaMizah(ekipneVIgri));
     }
 
     private static PredlogTekem.Vrsta vrsta(Dogodek d) {

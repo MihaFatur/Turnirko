@@ -19,18 +19,25 @@ function sekundOd(cas: string | null, casStreznika: string): number | null {
   return Math.max(0, Math.round((Date.parse(casStreznika) - Date.parse(cas)) / 1000))
 }
 
-/* Stanje naprave mize za tloris in okno naprav. */
+const trajanje = (s: number) => (s < 120 ? `${s} s` : `${Math.round(s / 60)} min`)
+
+/* Stanje naprave mize za tloris in okno naprav. Najprej, kar zahteva organizatorja
+   takoj: sodnik je zapustil Turnirko (V82), naprava se ne oglaša; nato tablica, ki ni
+   zaklenjena (Turnirko v zavihku brskalnika). */
 export function stanjeNaprave(n: NapravaMizeDto | null, casStreznika: string): {
   besedilo: string
-  razred: 'povezana' | 'brez-stika' | 'koda' | 'brez'
+  razred: 'povezana' | 'brez-stika' | 'koda' | 'brez' | 'skrita' | 'brskalnik'
 } {
   if (!n) return { besedilo: 'Brez naprave', razred: 'brez' }
   if (n.stanje === 'KODA') return { besedilo: 'Koda čaka na napravo', razred: 'koda' }
+  const skrita = sekundOd(n.skritaOb, casStreznika)
+  if (skrita !== null) return { besedilo: `Turnirko ni na zaslonu · ${trajanje(skrita)}`, razred: 'skrita' }
   const s = sekundOd(n.zadnjiStikOb, casStreznika)
   if (s !== null && s > BREZ_STIKA_S) {
-    return { besedilo: `Naprava brez povezave · ${s < 120 ? `${s} s` : `${Math.round(s / 60)} min`}`, razred: 'brez-stika' }
+    return { besedilo: `Naprava brez povezave · ${trajanje(s)}`, razred: 'brez-stika' }
   }
-  return { besedilo: 'Naprava', razred: 'povezana' }
+  if (n.prikaz === 'BRSKALNIK') return { besedilo: 'Naprava v brskalniku (ni zaklenjena)', razred: 'brskalnik' }
+  return { besedilo: n.prikaz === 'CEL_ZASLON' ? 'Naprava · aplikacija' : 'Naprava', razred: 'povezana' }
 }
 
 export const napravaAktivna = (m: MizaDto | undefined) => m?.naprava?.stanje === 'POVEZANA'
@@ -57,14 +64,39 @@ function useOstane(c: PotekDto['casovnik'], zamik: number): number | null {
 
 /* Izid, časovnik in opozorila tekme v igri, ki jo vodi naprava mize. */
 export function PotekNaMizi({ t, casStreznika }: { t: TekmaMizeDto; casStreznika: string }) {
-  const p = t.potek
+  return (
+    <PotekTekme p={t.potek} casStreznika={casStreznika}
+      priimek={(s) => (s === 1 ? t.tekma.udelezenec1 : t.tekma.udelezenec2)?.priimek ?? '?'} />
+  )
+}
+
+/* Ekipno srečanje na tlorisu (V82): dobljene tekme in tekme, ki jih zdaj vodijo naprave
+   miz (vsaka s svojim izidom, časovnikom in kartoni). */
+export function EkipnoNaMizi({ t, casStreznika }: { t: TekmaMizeDto; casStreznika: string }) {
+  const e = t.ekipnoNaMizah
+  if (!e) return null
+  return (
+    <div className="mize__ekipno-potek">
+      <span className="mize__potek-izid">Tekme {e.dobljene1} : {e.dobljene2}</span>
+      {e.igre.map((i) => (
+        <div key={`${i.miza}-${i.oznaka}`} className="mize__ekipno-igra">
+          <span className="mize__ekipno-igra-oznaka">Miza {i.miza} · {i.oznaka} · {i.priimek1} – {i.priimek2}</span>
+          <PotekTekme p={i.potek} casStreznika={casStreznika} priimek={(s) => (s === 1 ? i.priimek1 : i.priimek2)} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function PotekTekme({ p, casStreznika, priimek }: {
+  p: PotekDto | null; casStreznika: string; priimek: (s: 1 | 2) => string
+}) {
   /* ura strežnika proti uri prenosnika: časovnik teče v uri strežnika */
   const zamik = Date.parse(casStreznika) - Date.now()
   const ostane = useOstane(p?.casovnik ?? null, zamik)
   if (!p) return null
   const d = dobljeni(p.nizi)
   const servira = kdoServira(p)
-  const priimek = (s: 1 | 2) => (s === 1 ? t.tekma.udelezenec1 : t.tekma.udelezenec2)?.priimek ?? '?'
   const opozorila: string[] = []
   if (p.niPrisel) opozorila.push(`${priimek(p.niPrisel)} ni prišel`)
   for (const s of [1, 2] as const) {
@@ -153,6 +185,11 @@ export function OknoNaprav({
       <p className="mize-naprave__uvod">
         Na vsaki mizi je tablica ali telefon sodnika. Tekma, ki jo pokličeš na mizo, se pokaže na njeni napravi; ob
         koncu tekme izid velja takoj in miza se sprosti. Miza brez naprave dobi ob klicu listek.
+      </p>
+      <p className="mize-naprave__uvod">
+        <strong>Priprava tablic:</strong> na povezani tablici odpri »Priprava tablice« (na zaslonu čakanja), namesti
+        aplikacijo »Turnirko sodnik« in tablico pripni s PIN-om. Tako sodnik po pomoti ne more iz Turnirka. Če gre
+        kljub temu ven, vidiš tukaj in na tlorisu »Turnirko ni na zaslonu«.
       </p>
       {koda && qr && (
         <div className="mize-naprave__koda" aria-live="polite">

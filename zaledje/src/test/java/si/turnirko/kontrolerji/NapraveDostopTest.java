@@ -48,6 +48,15 @@ class NapraveDostopTest {
                         .content("{\"zeton\":\"neveljaven\",\"idTekme\":1,\"razlicica\":1,\"casNaprave\":0,"
                                 + "\"potek\":{\"nacin\":\"NIZ\",\"nizi\":[]}}"))
                 .andExpect(status().isBadRequest());
+        // postava ekipnega srecanja (V82): tudi samo z zetonom
+        mockMvc.perform(post("/api/v1/naprava/postava").contentType("application/json")
+                        .content("{\"zeton\":\"neveljaven\",\"idTekme\":1,\"mesta\":[]}"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")));
+        // prikaz naprave je omejen na znane vrednosti
+        mockMvc.perform(post("/api/v1/naprava/stanje").contentType("application/json")
+                        .content("{\"zeton\":\"neveljaven\",\"prikaz\":\"<script>\"}"))
+                .andExpect(status().isBadRequest());
         // brez zetona je vnos neveljaven, preden se sploh kaj isce
         mockMvc.perform(post("/api/v1/naprava/stanje").contentType("application/json").content("{}"))
                 .andExpect(status().isBadRequest());

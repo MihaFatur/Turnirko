@@ -10,12 +10,30 @@
 
    Varnost podatkov: vsak dotik se NAJPREJ zapiše v localStorage (pomozno/naprava.ts),
    nato pošlje. Brez povezave tekma teče do konca, izid čaka na napravi in odide, ko je
-   povezava nazaj; glava pove, koliko čaka. Žeton nikoli ne gre v naslov. */
+   povezava nazaj; glava pove, koliko čaka. Žeton nikoli ne gre v naslov.
+
+   Ekipno srečanje (V82): brez postave jo sodnik vpiše z vodjema ekip, nato vodi tekme
+   srečanja po vrsti, vsako z istimi koraki kot posamično tekmo; med tekmama je pregled
+   srečanja z dobljenimi tekmami in gumbom za naslednjo. Pri srečanju na dveh mizah vsaka
+   miza vzame naslednjo prosto tekmo.
+
+   Zaklep tablice (V82, pomozno/zaklepNaprave.ts): Nazaj, poteg navzdol, povečava in dolg
+   pritisk ne zapustijo tekme; naprava strežniku pove, kako je odprta in kdaj je sodnik
+   šel z zaslona. »Priprava tablice« vodi organizatorja skozi namestitev in pripenjanje. */
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
 import { NapakaStreznika, opisNapake } from '../api/odjemalec'
-import type { NapravaStanjeDto, PotekDto, TekmaNapraveDto, VrstaCasovnika } from '../api/tipi'
+import type {
+  IgraNapraveDto,
+  NapravaStanjeDto,
+  PostavaIzbiraDto,
+  PostavaVnos,
+  PotekDto,
+  SrecanjeNapraveDto,
+  TekmaNapraveDto,
+  VrstaCasovnika,
+} from '../api/tipi'
 import { napravaApi } from '../api/zahteve'
 import { useBudenZaslon } from '../pomozno/budenZaslon'
 import {
@@ -26,6 +44,9 @@ import {
   dodajNiz,
   dodajTocko,
   druga,
+  kartoniSrecanja,
+  kljucTekme,
+  naslednjaIgra,
   jePoslana,
   kazenRdecega,
   kdoServira,
@@ -43,6 +64,7 @@ import {
   rdeci,
   rumeni,
   sklonTock,
+  tekmaIgre,
   timeout,
   vUroNaprave,
   vzemiTimeout,
@@ -56,6 +78,13 @@ import {
   type ZapisNaprave,
 } from '../pomozno/naprava'
 import { useNaslovStrani } from '../pomozno/naslovStrani'
+import {
+  prikazNaprave,
+  sporociOdhod,
+  useNamestitev,
+  useZaklepNaprave,
+  type Prikaz,
+} from '../pomozno/zaklepNaprave'
 
 /* Naprava sprašuje strežnik na toliko (nova tekma na mizi, premik, preklic). */
 const OSVEZEVANJE_MS = 3000
@@ -137,6 +166,35 @@ export function PoveziNapravoStran() {
 type Vnos = null | { korak: 'zmagovalec' } | { korak: 'porazenec'; zmagovalec: Stran; vec: boolean }
 type Posebno = null | 'meni' | { rdeci: Stran } | 'predaja' | 'niPrisel'
 
+/* Nova tekma na napravi iz stanja strežnika (prevzem potek druge naprave iste mize). */
+function novaLokalna(t: TekmaNapraveDto, zamik: number): TekmaNaNapravi {
+  return {
+    tekma: t,
+    potek: t.potek ? vUroNaprave(t.potek, zamik) : prazenPotek(),
+    razlicica: t.razlicica,
+    poslana: t.razlicica,
+    konec: null,
+    zavrnjeno: null,
+    shranjenoOb: Date.now(),
+  }
+}
+
+/* Tekme, ki jih ta miza sme voditi zdaj: tekma na mizi ali tekme srečanja, ki čakajo in
+   jih ne vodi druga miza. */
+function dovoljeneTekme(s: NapravaStanjeDto): Map<string, TekmaNapraveDto> {
+  const dovoljene = new Map<string, TekmaNapraveDto>()
+  if (s.tekma) dovoljene.set(kljucTekme(s.tekma), s.tekma)
+  if (s.srecanje) {
+    for (const igra of s.srecanje.igre) {
+      if (igra.stanje === 'CAKA' && (igra.miza === null || igra.miza === s.miza)) {
+        const t = tekmaIgre(s.srecanje, igra)
+        dovoljene.set(kljucTekme(t), t)
+      }
+    }
+  }
+  return dovoljene
+}
+
 export function NapravaStran() {
   useNaslovStrani('Naprava mize')
   useBudenZaslon(true)
@@ -145,12 +203,14 @@ export function NapravaStran() {
   const [nepovezana, nastaviNepovezana] = useState(false)
   const [stanje, nastaviStanje] = useState<NapravaStanjeDto | null>(null)
   const [povezava, nastaviPovezavo] = useState(true)
+  const [prikaz, nastaviPrikaz] = useState<Prikaz>(() => prikazNaprave())
   /* Ob odprtju strani (tudi po izpadu baterije) je trenutna zadnja nedokončana tekma na
      napravi, dokler strežnik ne pove drugače. */
-  const [idTrenutne, nastaviIdTrenutne] = useState<number | null>(() =>
+  const [kljucTrenutne, nastaviKljucTrenutne] = useState<string | null>(() =>
     preberiTekme().filter((t) => t.zavrnjeno === null && !t.konec)
-      .sort((a, b) => b.shranjenoOb - a.shranjenoOb)[0]?.tekma.id ?? null)
+      .sort((a, b) => b.shranjenoOb - a.shranjenoOb).map((t) => kljucTekme(t.tekma))[0] ?? null)
   const zamik = useRef(0)
+  const zadnjeSrecanje = useRef<number | null>(null)
 
   /* Tekme na napravi: ref je vir resnice (sinhrono ob vsakem dotiku), stanje samo
      sproži izris. */
@@ -161,6 +221,10 @@ export function NapravaStran() {
   const [posebno, nastaviPosebno] = useState<Posebno>(null)
   const [sporocilo, nastaviSporocilo] = useState<string | null>(null)
   const [predaja, nastaviPredajo] = useState<Stran | null>(null)
+  const [priprava, nastaviPripravo] = useState(false)
+
+  const opozori = useCallback((s: string) => nastaviSporocilo(s), [])
+  useZaklepNaprave(opozori)
 
   const posiljam = useRef(false)
   const ponovitev = useRef<number | null>(null)
@@ -173,34 +237,30 @@ export function NapravaStran() {
   }, [])
 
   const posodobi = useCallback(
-    (id: number, f: (t: TekmaNaNapravi) => TekmaNaNapravi) =>
-      shrani(tekme.current.map((t) => (t.tekma.id === id ? f(t) : t))),
+    (kljuc: string, f: (t: TekmaNaNapravi) => TekmaNaNapravi) =>
+      shrani(tekme.current.map((t) => (kljucTekme(t.tekma) === kljuc ? f(t) : t))),
     [shrani],
   )
 
-  /* Uskladi z odgovorom strežnika: nova tekma na mizi, prevzem stanja druge naprave,
-     tekma, ki je mizo zapustila. */
+  /* Uskladi z odgovorom strežnika: nova tekma ali srečanje na mizi, prevzem stanja
+     druge naprave, tekme, ki so mizo zapustile. */
   const uskladi = useCallback(
     (s: NapravaStanjeDto) => {
       zamik.current = s.casStreznika - Date.now()
       nastaviStanje(s)
-      let nove = tekme.current
-      const t = s.tekma
-      // tekme, ki niso več na mizi in nimajo neposlanega (končane na pultu, premaknjene)
-      nove = nove.map((x) =>
-        x.tekma.id !== t?.id && !x.konec && x.zavrnjeno === null && x.poslana >= x.razlicica
+      const dovoljene = dovoljeneTekme(s)
+      // tekme, ki jih miza ne vodi več in nimajo neposlanega (končane na pultu, premaknjene)
+      let nove = tekme.current.map((x) =>
+        !dovoljene.has(kljucTekme(x.tekma)) && !x.konec && x.zavrnjeno === null && x.poslana >= x.razlicica
           ? { ...x, zavrnjeno: '' }
           : x,
       )
+      const t = s.tekma
       if (t) {
-        const lokalna = nove.find((x) => x.tekma.id === t.id)
+        const k = kljucTekme(t)
+        const lokalna = nove.find((x) => kljucTekme(x.tekma) === k)
         if (!lokalna || lokalna.zavrnjeno !== null) {
-          const potek = t.potek ? vUroNaprave(t.potek, zamik.current) : prazenPotek()
-          nove = [
-            ...nove.filter((x) => x.tekma.id !== t.id),
-            { tekma: t, potek, razlicica: t.razlicica, poslana: t.razlicica, konec: null, zavrnjeno: null,
-              shranjenoOb: Date.now() },
-          ]
+          nove = [...nove.filter((x) => kljucTekme(x.tekma) !== k), novaLokalna(t, zamik.current)]
           if (!lokalna) piskni(2)
           nastaviVnos(null)
           nastaviPredajo(null)
@@ -212,9 +272,40 @@ export function NapravaStran() {
         } else {
           nove = nove.map((x) => (x === lokalna ? { ...x, tekma: t } : x))
         }
-        nastaviIdTrenutne(t.id)
+        nastaviKljucTrenutne(k)
+      } else if (s.srecanje) {
+        const sr = s.srecanje
+        if (zadnjeSrecanje.current !== sr.idTekme) {
+          // srečanje je novo na mizi: pisk kot ob novi tekmi
+          if (!nove.some((x) => x.tekma.id === sr.idTekme && x.zavrnjeno === null)) piskni(2)
+          zadnjeSrecanje.current = sr.idTekme
+        }
+        // tekme srečanja na napravi: novejše stanje druge naprave iste mize
+        for (const [k, td] of dovoljene) {
+          const lokalna = nove.find((x) => kljucTekme(x.tekma) === k && x.zavrnjeno === null)
+          if (lokalna && td.razlicica > lokalna.razlicica && td.potek) {
+            const prevzeta = vUroNaprave(td.potek, zamik.current)
+            nove = nove.map((x) => (x === lokalna ? { ...x, tekma: td, potek: prevzeta, razlicica: td.razlicica, poslana: td.razlicica } : x))
+          }
+        }
+        const odprta = nove.find((x) => x.zavrnjeno === null && !x.konec && dovoljene.has(kljucTekme(x.tekma))
+          && x.tekma.idIgre != null)
+        if (odprta) {
+          nastaviKljucTrenutne(kljucTekme(odprta.tekma))
+        } else {
+          // tekma, ki jo ta miza vodi na strežniku (zamenjana naprava), se nadaljuje sama
+          const vodena = sr.igre.find((i) => i.stanje === 'CAKA' && i.miza === s.miza)
+          if (vodena) {
+            const td = tekmaIgre(sr, vodena)
+            nove = [...nove.filter((x) => kljucTekme(x.tekma) !== kljucTekme(td)), novaLokalna(td, zamik.current)]
+            nastaviKljucTrenutne(kljucTekme(td))
+          } else {
+            nastaviKljucTrenutne(null)
+          }
+        }
       } else {
-        nastaviIdTrenutne(null)
+        zadnjeSrecanje.current = null
+        nastaviKljucTrenutne(null)
       }
       shrani(nove)
     },
@@ -230,15 +321,18 @@ export function NapravaStran() {
       for (;;) {
         const t = tekme.current.find((x) => x.zavrnjeno === null && !jePoslana(x))
         if (!t) break
+        const k = kljucTekme(t.tekma)
+        const idIgre = t.tekma.idIgre ?? null
         const razlicica = t.razlicica
         try {
           if (t.konec && !t.konec.poslan) {
-            const odgovor = await napravaApi.konec(zapis.zeton, t.tekma.id, razlicica, t.potek, t.konec.vrsta, t.konec.predal)
-            posodobi(t.tekma.id, (x) => ({ ...x, poslana: razlicica, konec: x.konec && { ...x.konec, poslan: true } }))
+            const odgovor = await napravaApi.konec(zapis.zeton, t.tekma.id, idIgre, razlicica, t.potek, t.konec.vrsta,
+              t.konec.predal)
+            posodobi(k, (x) => ({ ...x, poslana: razlicica, konec: x.konec && { ...x.konec, poslan: true } }))
             uskladi(odgovor)
           } else {
-            const odgovor = await napravaApi.potek(zapis.zeton, t.tekma.id, razlicica, t.potek)
-            posodobi(t.tekma.id, (x) => ({ ...x, poslana: Math.max(x.poslana, Math.min(odgovor.razlicica, x.razlicica)) }))
+            const odgovor = await napravaApi.potek(zapis.zeton, t.tekma.id, idIgre, razlicica, t.potek)
+            posodobi(k, (x) => ({ ...x, poslana: Math.max(x.poslana, Math.min(odgovor.razlicica, x.razlicica)) }))
           }
           nastaviPovezavo(true)
           zamikPonovitve.current = 2000
@@ -248,9 +342,13 @@ export function NapravaStran() {
             return
           }
           if (e instanceof NapakaStreznika && (e.stanje === 409 || e.stanje === 400)) {
-            // strežnik stanja ne sprejme (tekma ni več na mizi, izklopljeno, izid že vpisan):
-            // podatki ostanejo na napravi za organizatorja
-            posodobi(t.tekma.id, (x) => ({ ...x, zavrnjeno: e.message }))
+            // strežnik stanja ne sprejme (tekma ni več na mizi, vodi jo druga miza, izid že
+            // vpisan). Brez odigranega niza ni česa izgubiti: samo sporočilo. Sicer podatki
+            // ostanejo na napravi za organizatorja.
+            const prazna = !t.konec && t.potek.nizi.length === 0
+              && !(t.potek.tocke && t.potek.tocke.tocke1 + t.potek.tocke.tocke2 > 0)
+            posodobi(k, (x) => ({ ...x, zavrnjeno: prazna ? '' : e.message }))
+            if (prazna) nastaviSporocilo(e.message)
             continue
           }
           nastaviPovezavo(false)
@@ -269,14 +367,22 @@ export function NapravaStran() {
     }
   }, [zapis, posodobi, uskladi])
 
-  /* Sprašuje strežnik, kaj je na mizi. */
+  /* Sprašuje strežnik, kaj je na mizi, in pove, kako je Turnirko odprt. Ko sodnik
+     zapusti Turnirko, naprava to sporoči takoj; ob vrnitvi vpraša takoj. */
   useEffect(() => {
     if (!zapis || nepovezana) return
     let ziv = true
+    let tece = false
     let casovnik: number | null = null
     const vprasaj = async () => {
+      if (tece || !ziv) return
+      tece = true
+      if (casovnik !== null) {
+        window.clearTimeout(casovnik)
+        casovnik = null
+      }
       try {
-        const s = await napravaApi.stanje(zapis.zeton)
+        const s = await napravaApi.stanje(zapis.zeton, prikazNaprave(), document.visibilityState === 'visible')
         if (!ziv) return
         nastaviPovezavo(true)
         uskladi(s)
@@ -288,12 +394,24 @@ export function NapravaStran() {
           return
         }
         nastaviPovezavo(false)
+      } finally {
+        tece = false
       }
       if (ziv) casovnik = window.setTimeout(vprasaj, OSVEZEVANJE_MS)
     }
+    const obVidnosti = () => {
+      if (document.visibilityState === 'hidden') {
+        sporociOdhod(zapis.zeton)
+      } else {
+        nastaviPrikaz(prikazNaprave())
+        void vprasaj()
+      }
+    }
+    document.addEventListener('visibilitychange', obVidnosti)
     void vprasaj()
     return () => {
       ziv = false
+      document.removeEventListener('visibilitychange', obVidnosti)
       if (casovnik !== null) window.clearTimeout(casovnik)
     }
   }, [zapis, nepovezana, uskladi, posiljaj])
@@ -310,25 +428,26 @@ export function NapravaStran() {
     return () => window.removeEventListener('pointerdown', ob)
   }, [])
 
-  const trenutna = tekme.current.find((t) => t.tekma.id === idTrenutne && t.zavrnjeno === null)
+  const trenutna = tekme.current.find((t) => kljucTekme(t.tekma) === kljucTrenutne && t.zavrnjeno === null)
     /* izid, ki še ni poslan, ostane na zaslonu, dokler ne odide */
     ?? tekme.current.find((t) => t.zavrnjeno === null && t.konec && !t.konec.poslan)
     /* brez povezave ostane na zaslonu zadnja nedokončana tekma */
     ?? (!povezava ? tekme.current.find((t) => t.zavrnjeno === null && !t.konec) : undefined)
   const zavrnjena = tekme.current.find((t) => t.zavrnjeno)
+  const srecanje = stanje?.srecanje ?? null
 
   /* Sprememba poteka trenutne tekme: zapis na napravo, nato pošiljanje. */
   const spremeni = (f: (p: PotekDto) => PotekDto) => {
     if (!trenutna) return
     const potek = f(trenutna.potek)
     if (potek === trenutna.potek) return
-    posodobi(trenutna.tekma.id, (x) => ({ ...x, potek, razlicica: x.razlicica + 1, shranjenoOb: Date.now() }))
+    posodobi(kljucTekme(trenutna.tekma), (x) => ({ ...x, potek, razlicica: x.razlicica + 1, shranjenoOb: Date.now() }))
     void posiljaj()
   }
 
   const koncaj = (vrsta: 'IGRANO' | 'PREDAJA', predal: Stran | null) => {
     if (!trenutna) return
-    posodobi(trenutna.tekma.id, (x) => ({
+    posodobi(kljucTekme(trenutna.tekma), (x) => ({
       ...x,
       potek: { ...x.potek, casovnik: null },
       razlicica: x.razlicica + 1,
@@ -337,6 +456,21 @@ export function NapravaStran() {
     }))
     nastaviPredajo(null)
     void posiljaj()
+  }
+
+  /* Sodnik začne naslednjo tekmo srečanja: tekma nastane na napravi, mizi jo dodeli
+     prvi poslani potek (ogrevanje ali začetek). */
+  const zacniIgro = (igra: IgraNapraveDto) => {
+    if (!srecanje) return
+    const td = tekmaIgre(srecanje, igra)
+    const k = kljucTekme(td)
+    if (!tekme.current.some((x) => kljucTekme(x.tekma) === k && x.zavrnjeno === null)) {
+      shrani([...tekme.current.filter((x) => kljucTekme(x.tekma) !== k), novaLokalna(td, zamik.current)])
+    }
+    nastaviVnos(null)
+    nastaviPredajo(null)
+    nastaviPosebno(null)
+    nastaviKljucTrenutne(k)
   }
 
   const poveziZKodo = async (koda: string) => {
@@ -354,17 +488,30 @@ export function NapravaStran() {
 
   const neposlanih = tekme.current.filter((t) => !jePoslana(t)).reduce(
     (s, t) => s + Math.max(1, t.razlicica - t.poslana), 0)
+  const miza = stanje?.miza ?? zapis.miza
+  /* potek tekem srečanja na napravi (kartoni, ki še niso na strežniku) */
+  const lokalniPoteki = new Map<number, PotekDto>()
+  for (const x of tekme.current) {
+    if (x.tekma.idIgre && x.zavrnjeno === null) lokalniPoteki.set(x.tekma.idIgre, x.potek)
+  }
 
   const glava = (
-    <Glava miza={stanje?.miza ?? zapis.miza} tekma={trenutna?.tekma ?? null} povezava={povezava} neposlanih={neposlanih} />
+    <Glava miza={miza} tekma={trenutna?.tekma ?? null} srecanje={srecanje} povezava={povezava} neposlanih={neposlanih} />
   )
 
   let oder: ReactNode
   let vIgri = false
   if (zavrnjena) {
-    oder = <ZavrnjenoZaslon t={zavrnjena} onZapri={() => posodobi(zavrnjena.tekma.id, (x) => ({ ...x, zavrnjeno: '' }))} />
+    oder = <ZavrnjenoZaslon t={zavrnjena} onZapri={() => posodobi(kljucTekme(zavrnjena.tekma), (x) => ({ ...x, zavrnjeno: '' }))} />
+  } else if (!trenutna && srecanje?.postava) {
+    oder = (
+      <PostavaZaslon s={srecanje} izbira={srecanje.postava} povezava={povezava}
+        onPotrdi={async (mesta) => uskladi(await napravaApi.postava(zapis.zeton, srecanje.idTekme, mesta))} />
+    )
+  } else if (!trenutna && srecanje) {
+    oder = <SrecanjeZaslon s={srecanje} miza={miza} lokalni={lokalniPoteki} onZacni={zacniIgro} />
   } else if (!trenutna) {
-    oder = <CakaZaslon miza={stanje?.miza ?? zapis.miza} stanje={stanje} povezava={povezava} />
+    oder = <CakaZaslon miza={miza} stanje={stanje} povezava={povezava} prikaz={prikaz} onPriprava={() => nastaviPripravo(true)} />
   } else if (trenutna.konec) {
     oder = <PosiljanjeZaslon t={trenutna} povezava={povezava} />
   } else {
@@ -375,7 +522,12 @@ export function NapravaStran() {
       oder = <NiPriselZaslon t={t} stran={p.niPrisel} onPrisel={() => spremeni((x) => ({ ...x, niPrisel: null }))} />
       vIgri = false
     } else if (p.zacetekOb === null && p.nizi.length === 0) {
-      oder = <PredTekmo t={t} p={p} spremeni={spremeni} />
+      const opomini = srecanje && t.idIgre
+        ? kartoniSrecanja(srecanje, lokalniPoteki).filter((k) =>
+          k.igra !== srecanje.igre.find((i) => i.id === t.idIgre)?.oznaka
+          && [t.igralec1.priimek, t.igralec2.priimek].some((pr) => pr.split(' / ').includes(k.priimek)))
+        : []
+      oder = <PredTekmo t={t} p={p} spremeni={spremeni} opomini={opomini} />
       vIgri = false
     } else if (predaja || zmagovalecTekme(p.nizi, t.nizovZaZmago)) {
       oder = (
@@ -480,6 +632,7 @@ export function NapravaStran() {
               nastaviPosebno(null)
             }} />
         )}
+        {priprava && <PripravaTablice prikaz={prikaz} zapri={() => nastaviPripravo(false)} />}
       </div>
     </div>
   )
@@ -497,8 +650,9 @@ function ImeIgralca({ t, stran, velikost = 'srednje' }: { t: TekmaNapraveDto; st
   )
 }
 
-function Glava({ miza, tekma, povezava, neposlanih }: {
-  miza: number; tekma: TekmaNapraveDto | null; povezava: boolean; neposlanih: number
+function Glava({ miza, tekma, srecanje, povezava, neposlanih }: {
+  miza: number; tekma: TekmaNapraveDto | null; srecanje: SrecanjeNapraveDto | null; povezava: boolean
+  neposlanih: number
 }) {
   const stanje = !povezava
     ? { razred: ' np-povezava--ne', besedilo: neposlanih > 0 ? 'Brez povezave · shranjeno na napravi' : 'Brez povezave' }
@@ -512,14 +666,23 @@ function Glava({ miza, tekma, povezava, neposlanih }: {
         <span className="np-glava__stevilka">{miza}</span>
       </div>
       <div className="np-glava__tekma">
+        {srecanje && (
+          <span className="np-glava__srecanje">
+            {srecanje.ekipa1} <strong>{srecanje.dobljene1} : {srecanje.dobljene2}</strong> {srecanje.ekipa2}
+          </span>
+        )}
         {tekma ? (
           <>
-            <span className="np-glava__kategorija">{tekma.kategorija}</span>
+            {!srecanje && <span className="np-glava__kategorija">{tekma.kategorija}</span>}
             <span className="np-oznaka">
               {tekma.del} · na {tekma.nizovZaZmago} dobljene nize
               {tekma.sodnik && <span className="np-glava__sodnik"> · sodi {tekma.sodnik}</span>}
             </span>
           </>
+        ) : srecanje ? (
+          <span className="np-oznaka">
+            {srecanje.kategorija} · {srecanje.del}{srecanje.prag ? ` · do ${srecanje.prag} zmag` : ''}
+          </span>
         ) : (
           <span className="np-glava__kategorija">Turnirko</span>
         )}
@@ -566,9 +729,18 @@ function IzbirnikNacina({ p, spremeni }: { p: PotekDto; spremeni: (f: (p: PotekD
   )
 }
 
-function PredTekmo({ t, p, spremeni }: { t: TekmaNapraveDto; p: PotekDto; spremeni: (f: (p: PotekDto) => PotekDto) => void }) {
+type Opomin = ReturnType<typeof kartoniSrecanja>[number]
+
+function PredTekmo({ t, p, spremeni, opomini = [] }: {
+  t: TekmaNapraveDto; p: PotekDto; spremeni: (f: (p: PotekDto) => PotekDto) => void; opomini?: Opomin[]
+}) {
   return (
     <div className="np-pred">
+      {opomini.length > 0 && (
+        <p className="np-pred__opomini">
+          Kartoni v srečanju (veljajo naprej): {opomini.map((k) => `${k.priimek} ${k.barva === 'rumen' ? 'rumeni' : `rdeči${k.stevilo > 1 ? ` ×${k.stevilo}` : ''}`} (${k.igra})`).join(', ')}.
+        </p>
+      )}
       <div className="np-pred__igralca">
         {STRANI.map((s) => {
           const i = s === 1 ? t.igralec1 : t.igralec2
@@ -776,7 +948,9 @@ function PotrditevKonca({ t, p, predal, onPotrdi, onPopravi }: {
   )
 }
 
-function CakaZaslon({ miza, stanje, povezava }: { miza: number; stanje: NapravaStanjeDto | null; povezava: boolean }) {
+function CakaZaslon({ miza, stanje, povezava, prikaz, onPriprava }: {
+  miza: number; stanje: NapravaStanjeDto | null; povezava: boolean; prikaz: Prikaz; onPriprava: () => void
+}) {
   const z = stanje?.zadnja
   return (
     <div className="np-caka">
@@ -790,13 +964,17 @@ function CakaZaslon({ miza, stanje, povezava }: { miza: number; stanje: NapravaS
       {stanje?.opomba && <p className="np-caka__opozorilo">{stanje.opomba}</p>}
       {z && (
         <p className="np-caka__zadnja">
-          Zadnja tekma: {z.igralec1} – {z.igralec2} {z.nizi1} : {z.nizi2} · vpisano
+          {z.ekipno ? 'Zadnje srečanje' : 'Zadnja tekma'}: {z.igralec1} – {z.igralec2} {z.nizi1} : {z.nizi2} · vpisano
         </p>
       )}
-      {document.fullscreenEnabled && !document.fullscreenElement && (
-        <button type="button" className="np-gumb np-gumb--tiho np-caka__celozaslonsko"
-          onClick={() => void document.documentElement.requestFullscreen().catch(() => undefined)}>
-          Celozaslonski način
+      {prikaz === 'BRSKALNIK' ? (
+        <div className="np-caka__priprava">
+          <span>Turnirko je odprt v brskalniku: sodnik ga lahko po pomoti zapre.</span>
+          <button type="button" className="np-gumb" onClick={onPriprava}>Priprava tablice</button>
+        </div>
+      ) : (
+        <button type="button" className="np-gumb np-gumb--tiho np-caka__celozaslonsko" onClick={onPriprava}>
+          Priprava tablice
         </button>
       )}
     </div>
@@ -974,6 +1152,221 @@ function PovezavaZaslon({ nepovezana, zapis, neposlane, onPovezi }: {
           </form>
           {napaka && <p className="np-caka__opozorilo">{napaka}</p>}
         </div>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- ekipno srečanje (V82) ---------- */
+
+/* Pregled srečanja med tekmama: dobljene tekme, tekme po vrsti z izidi in gumb za
+   naslednjo tekmo, ki jo ta miza sme voditi (pri dveh mizah prvo prosto). */
+function SrecanjeZaslon({ s, miza, lokalni, onZacni }: {
+  s: SrecanjeNapraveDto; miza: number; lokalni: Map<number, PotekDto>; onZacni: (igra: IgraNapraveDto) => void
+}) {
+  const naslednja = naslednjaIgra(s, miza)
+  const kartoni = kartoniSrecanja(s, lokalni)
+  return (
+    <div className="np-srecanje">
+      <div className="np-srecanje__izid">
+        <span className="np-srecanje__ekipa">{s.ekipa1}</span>
+        <strong className="np-srecanje__stevec">{s.dobljene1} : {s.dobljene2}</strong>
+        <span className="np-srecanje__ekipa np-srecanje__ekipa--desno">{s.ekipa2}</span>
+      </div>
+      <ol className="np-srecanje__tekme">
+        {s.igre.map((i) => {
+          const p = lokalni.get(i.id) ?? i.potek
+          const d = p ? dobljeni(p.nizi) : null
+          const opis = i.stanje === 'KONCANA' ? `${i.nizi1} : ${i.nizi2}`
+            : i.stanje === 'NEODIGRANA' ? 'se ne igra'
+            : i.miza !== null && i.miza !== miza ? `miza ${i.miza}${d ? ` · ${d[1]} : ${d[2]}` : ''}`
+            : i.id === naslednja?.id ? 'na vrsti' : ''
+          const razred = i.id === naslednja?.id ? ' np-srecanje__tekma--naslednja'
+            : i.stanje !== 'CAKA' ? ' np-srecanje__tekma--odigrana' : ''
+          return (
+            <li key={i.id} className={`np-srecanje__tekma${razred}`}>
+              <span className="np-oznaka">{i.zaporedje}. {i.oznaka}</span>
+              <span className="np-srecanje__igralca">{i.igralec1.priimek} – {i.igralec2.priimek}</span>
+              <span className="np-srecanje__opis">{opis}</span>
+            </li>
+          )
+        })}
+      </ol>
+      {kartoni.length > 0 && (
+        <p className="np-drobno">
+          Kartoni v srečanju (veljajo do konca srečanja): {kartoni.map((k) =>
+            `${k.priimek} ${k.barva === 'rumen' ? 'rumeni' : `rdeči${k.stevilo > 1 ? ` ×${k.stevilo}` : ''}`} (${k.igra})`).join(', ')}.
+        </p>
+      )}
+      {naslednja ? (
+        <button type="button" className="np-gumb np-gumb--glavni np-gumb--velik" onClick={() => onZacni(naslednja)}>
+          {naslednja.miza === miza ? 'Nadaljuj' : 'Začni'} {naslednja.zaporedje}. tekmo · {naslednja.igralec1.priimek} – {naslednja.igralec2.priimek}
+        </button>
+      ) : (
+        <p className="np-caka__besedilo">
+          {s.igre.some((i) => i.stanje === 'CAKA') ? 'Preostale tekme se igrajo na drugi mizi.' : 'Čakam na izid srečanja.'}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/* Postava srečanja: sodnik jo vpiše z vodjema ekip (mesta po formatu, igralci iz kadra,
+   par za dvojice, kjer ga je treba izbrati). Potrebuje povezavo: postava ustvari tekme
+   srečanja na strežniku. */
+function PostavaZaslon({ s, izbira, povezava, onPotrdi }: {
+  s: SrecanjeNapraveDto; izbira: PostavaIzbiraDto; povezava: boolean
+  onPotrdi: (mesta: PostavaVnos['mesta']) => Promise<void>
+}) {
+  const [mesta, nastaviMesta] = useState<Record<string, number | null>>({})
+  const [dvojice, nastaviDvojice] = useState<Record<Stran, number[]>>({ 1: [], 2: [] })
+  const [napaka, nastaviNapako] = useState<string | null>(null)
+  const [posiljam, nastaviPosiljam] = useState(false)
+  const strani = [
+    { st: 1 as Stran, ekipa: s.ekipa1, pozicije: izbira.mesta1, kader: izbira.kader1 },
+    { st: 2 as Stran, ekipa: s.ekipa2, pozicije: izbira.mesta2, kader: izbira.kader2 },
+  ]
+  const izbrani = (st: Stran, pozicije: string[]) =>
+    pozicije.map((poz) => mesta[`${st}-${poz}`]).filter((id): id is number => id != null)
+  const par = (st: Stran, pozicije: string[]) => dvojice[st].filter((id) => izbrani(st, pozicije).includes(id))
+  const izbiraPara = izbira.imaDvojice && izbira.izbiraDvojice
+  const popolna = strani.every((x) => x.pozicije.every((poz) => mesta[`${x.st}-${poz}`] != null))
+    && (!izbiraPara || strani.every((x) => par(x.st, x.pozicije).length === 2))
+
+  const potrdi = async () => {
+    const vnos: PostavaVnos['mesta'] = strani.flatMap((x) => x.pozicije.map((poz) => {
+      const id = mesta[`${x.st}-${poz}`] as number
+      return {
+        stran: x.st === 1 ? 'DOMACI' as const : 'GOST' as const,
+        pozicija: poz,
+        idIgralec: id,
+        vDvojici: izbira.imaDvojice && (!izbira.izbiraDvojice || par(x.st, x.pozicije).includes(id)),
+      }
+    }))
+    nastaviPosiljam(true)
+    nastaviNapako(null)
+    try {
+      await onPotrdi(vnos)
+    } catch (e) {
+      nastaviNapako(opisNapake(e))
+    } finally {
+      nastaviPosiljam(false)
+    }
+  }
+
+  return (
+    <div className="np-postava">
+      <p className="np-postava__naslov">Postava srečanja</p>
+      <p className="np-drobno">
+        Vpiši jo z vodjema ekip. Ko jo potrdiš, se srečanje začne; pozneje jo lahko spremeni samo organizator.
+      </p>
+      <div className="np-postava__strani">
+        {strani.map((x) => (
+          <div key={x.st} className="np-postava__stran">
+            <p className="np-postava__ekipa">{x.ekipa}</p>
+            {x.pozicije.map((poz) => (
+              <div key={poz} className="np-postava__mesto">
+                <span className="np-postava__crka">{poz}</span>
+                <div className="np-postava__igralci">
+                  {x.kader.map((c) => {
+                    const izbran = mesta[`${x.st}-${poz}`] === c.id
+                    const drugje = !izbran && x.pozicije.some((q) => q !== poz && mesta[`${x.st}-${q}`] === c.id)
+                    return (
+                      <button key={c.id} type="button" disabled={drugje} aria-pressed={izbran}
+                        className={`np-izbira${izbran ? ' np-izbira--izbrana' : ''}`}
+                        onClick={() => nastaviMesta((m) => ({ ...m, [`${x.st}-${poz}`]: izbran ? null : c.id }))}>
+                        {c.priimek} {c.ime.charAt(0)}.
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+            {izbiraPara && (
+              <div className="np-postava__mesto">
+                <span className="np-postava__crka np-postava__crka--dvojice">Dvojice</span>
+                <div className="np-postava__igralci">
+                  {x.pozicije.filter((poz) => mesta[`${x.st}-${poz}`] != null).map((poz) => {
+                    const id = mesta[`${x.st}-${poz}`] as number
+                    const c = x.kader.find((k) => k.id === id)
+                    const v = par(x.st, x.pozicije).includes(id)
+                    return (
+                      <button key={poz} type="button" aria-pressed={v}
+                        className={`np-izbira${v ? ' np-izbira--izbrana' : ''}`}
+                        onClick={() => nastaviDvojice((d) => ({
+                          ...d,
+                          [x.st]: v ? d[x.st].filter((y) => y !== id) : [...par(x.st, x.pozicije), id].slice(-2),
+                        }))}>
+                        {poz} · {c?.priimek}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {!povezava && <p className="np-caka__opozorilo">Za postavo je potrebna povezava s strežnikom.</p>}
+      {napaka && <p className="np-caka__opozorilo">{napaka}</p>}
+      <button type="button" className="np-gumb np-gumb--glavni np-gumb--velik" disabled={!popolna || posiljam || !povezava}
+        onClick={() => void potrdi()}>
+        Potrdi postavo
+      </button>
+    </div>
+  )
+}
+
+/* ---------- priprava tablice (zaklep, V82) ---------- */
+
+/* Vodnik za organizatorja: namestitev aplikacije sodnika in pripenjanje zaslona na
+   Androidu (sodnik brez PIN-a ne more iz Turnirka). */
+function PripravaTablice({ prikaz, zapri }: { prikaz: Prikaz; zapri: () => void }) {
+  const namestitev = useNamestitev()
+  const namescena = prikaz !== 'BRSKALNIK'
+  return (
+    <div className="np-plast" onClick={zapri}>
+      <div className="np-plast__okno np-priprava" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <p className="np-plast__naslov">Priprava tablice</p>
+        <p className="np-drobno">
+          Enkrat pred turnirjem. Ko je Turnirko pripet, sodnik ne more ven: Domov, Nazaj, nedavne aplikacije in
+          obvestila ne delujejo, dokler organizator ne vpiše PIN-a.
+        </p>
+        <ol className="np-priprava__koraki">
+          <li className={namescena ? 'np-priprava__korak--narejeno' : undefined}>
+            <strong>Namesti aplikacijo »Turnirko sodnik«.</strong>{' '}
+            {namescena ? 'Narejeno: Turnirko teče kot aplikacija.'
+              : namestitev.namescena ? 'Nameščena. Zapri Chrome in jo odpri z ikono »Sodnik« na začetnem zaslonu; miza ostane povezana.'
+              : namestitev.lahko ? (
+                <button type="button" className="np-gumb np-gumb--glavni" onClick={() => void namestitev.namesti()}>
+                  Namesti
+                </button>
+              ) : 'V Chromu odpri meni (tri pike zgoraj desno) in izberi »Namesti aplikacijo« ali »Dodaj na začetni zaslon«. Nato jo odpri z ikono »Sodnik«; miza ostane povezana.'}
+          </li>
+          <li>
+            <strong>Vklopi pripenjanje aplikacij</strong> (enkrat na tablici). V Nastavitvah v iskalnik vpiši
+            »pripni« (Samsung: Varnost in zasebnost → Več varnostnih nastavitev → Pripni aplikacije). Vklopi tudi
+            »Pred odpenjanjem zahtevaj PIN«; tablica mora imeti PIN za zaklep zaslona.
+          </li>
+          <li>
+            <strong>Pripni Turnirko.</strong> V odprtem Turnirku odpri nedavne aplikacije (gumb Nedavne ali poteg od
+            spodaj navzgor in zadrži), tapni ikono Turnirka nad oknom in izberi »Pripni«.
+          </li>
+          <li>
+            <strong>Ob koncu turnirja odpni.</strong> Pri gumbih zadrži Nazaj in Nedavne hkrati, pri potezah povleci od
+            spodaj navzgor in zadrži; nato vpiši PIN.
+          </li>
+        </ol>
+        <p className="np-drobno">Še: vklopi »Ne moti«, da obvestila ne prekinjajo sodnika, in imej polnilec pri mizi.</p>
+        {!namescena && document.fullscreenEnabled && (
+          <button type="button" className="np-gumb np-gumb--siroko" onClick={() => {
+            void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => undefined)
+            zapri()
+          }}>
+            Telefon sodnika: samo čez cel zaslon
+          </button>
+        )}
+        <button type="button" className="np-gumb np-gumb--tiho" onClick={zapri}>Zapri</button>
       </div>
     </div>
   )

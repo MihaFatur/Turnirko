@@ -16,7 +16,7 @@ import { Link } from 'react-router-dom'
 import type { KandidatMizeDto, MizaDto, MizeTurnirjaDto, TekmaMizeDto } from '../api/tipi'
 import { Namig } from '../pomoc/Namig'
 import { MeniDejanj } from './MeniDejanj'
-import { PotekNaMizi, stanjeNaprave } from './MizeNaprave'
+import { EkipnoNaMizi, PotekNaMizi, stanjeNaprave } from './MizeNaprave'
 import {
   MEJA_PREDOLGO_MIN,
   imenaTekme,
@@ -493,12 +493,14 @@ function EnotaMize({
               <span className="mize__miza-stanje mize__miza-stanje--ekipno">
                 {t.imeDogodka} · {del} · dve mizi · {minute}′
               </span>
+              {oznakaNaprave}
             </div>
             <div className="mize__ekipno">
               <PravokotnikIgre levo={pa} desno={pb} />
               <span className="mize__ekipno-vez" />
               <PravokotnikIgre levo={pa} desno={pb} />
             </div>
+            {naprave && <EkipnoNaMizi t={t} casStreznika={casStreznika} />}
           </div>
         </li>
       )

@@ -230,6 +230,10 @@ export const REZULTATI: Clanek[] = [
       'telefon sodnika',
       'koda qr',
       'brez listkov',
+      'pripni',
+      'pripenjanje zaslona',
+      'aplikacija sodnik',
+      'ekipno srečanje na napravi',
       'v živo',
       'karton',
       'time-out',
@@ -330,7 +334,49 @@ export const REZULTATI: Clanek[] = [
           'Miza brez povezane naprave ima oznako **Brez naprave**; ob klicu na tako mizo je kljukica **Natisni listek** že vklopljena. Vlečenje in **Pokliči vse predloge** ne tiskata.',
           '**Naprava brez povezave** pomeni, da se tablica dlje ni oglasila. Sodnik lahko igra naprej: vse, kar vpiše, ostane na napravi in odide, ko je povezava nazaj. Če tablici zmanjka baterije, pri mizi pritisni **Zamenjaj napravo** in poveži drugo; nadaljuje tam, kjer je strežnik nazadnje dobil podatke.',
           'Gledalci na strani turnirja vidijo blok **Zdaj na mizah** in izid v živo pri tekmi v skupini in mreži.',
-          'V dvorani potrebuješ internet za vse naprave (mobilni usmerjevalnik). Ekipna srečanja se zaenkrat še vodijo z zapisnikom.',
+          'V dvorani potrebuješ internet za vse naprave (mobilni usmerjevalnik).',
+        ],
+      },
+      {
+        tip: 'razdelek',
+        id: 'naprave-ekipno',
+        naslov: 'Ekipno srečanje na napravi',
+        kratko:
+          'Ekipno tekmo pokličeš na eno ali dve mizi kot sicer. Naprava vodi celo srečanje: postavo, nato tekme po vrsti, vsako kot posamično tekmo.',
+      },
+      {
+        tip: 'seznam',
+        postavke: [
+          'Če postave še nisi vpisal, jo sodnik vpiše na napravi z vodjema ekip (mesta A, B, C in X, Y, Z ter par za dvojice). Potem je ne more več spremeniti; to lahko samo ti v zapisniku.',
+          'Med tekmama naprava pokaže izid srečanja in gumb za naslednjo tekmo. Izid vsake tekme velja takoj; ko ekipa doseže potrebne zmage, se srečanje konča in miza se sprosti.',
+          'Pri srečanju na dveh mizah vsaka naprava vzame naslednjo prosto tekmo. Tekme, ki jo vodi druga miza, ne more prevzeti.',
+          'Kartoni veljajo za celo srečanje: pred tekmo naprava pokaže kartone, ki so jih igralci te tekme že dobili.',
+          'Na tlorisu vidiš izid srečanja v tekmah in pri vsaki mizi tekmo, ki se igra.',
+        ],
+      },
+      {
+        tip: 'razdelek',
+        id: 'naprave-priprava',
+        naslov: 'Priprava tablic: da sodnik ne more iz Turnirka',
+        kratko:
+          'Na tablici (Android) namesti aplikacijo »Turnirko sodnik« in jo pripni s PIN-om. Pripete tablice sodnik po pomoti ne zapre: Domov, Nazaj in obvestila ne delujejo.',
+      },
+      {
+        tip: 'koraki',
+        postavke: [
+          'Poveži tablico z mizo, nato na zaslonu čakanja pritisni **Priprava tablice**.',
+          'Pritisni **Namesti** ali v Chromu odpri meni (tri pike) in izberi **Namesti aplikacijo**. Turnirko odpri z ikono **Sodnik** na začetnem zaslonu; miza ostane povezana.',
+          'Enkrat na tablici vklopi pripenjanje: v Nastavitvah v iskalnik vpiši »pripni« (Samsung: Varnost in zasebnost → Več varnostnih nastavitev → Pripni aplikacije) in vklopi **Pred odpenjanjem zahtevaj PIN**.',
+          'V Turnirku odpri nedavne aplikacije, tapni ikono Turnirka nad oknom in izberi **Pripni**.',
+          'Ob koncu turnirja odpni: pri gumbih zadrži Nazaj in Nedavne, pri potezah povleci od spodaj navzgor in zadrži; vpiši PIN.',
+        ],
+      },
+      {
+        tip: 'seznam',
+        postavke: [
+          'Tablica, odprta v brskalniku, ima na tlorisu oznako **Naprava v brskalniku (ni zaklenjena)**.',
+          'Če sodnik kljub temu zapusti Turnirko, na tlorisu takoj vidiš rdeče **Turnirko ni na zaslonu**. Vse vpisano ostane na napravi.',
+          'Tudi brez pripenjanja gumb Nazaj, poteg navzdol in povečava ne zapustijo tekme.',
         ],
       },
       {

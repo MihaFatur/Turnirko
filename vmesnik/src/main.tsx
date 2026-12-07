@@ -23,6 +23,11 @@ import '@fontsource/ibm-plex-mono/500.css'
 import '@fontsource/ibm-plex-mono/600.css'
 import '@fontsource/ibm-plex-mono/700.css'
 import './slog.css'
+import { pripraviStranNaprave } from './pomozno/zaklepNaprave'
+
+/* Stran naprave mize (/naprava, /n/…) dobi manifest aplikacije sodnika in brez
+   povečave, preden brskalnik prebere manifest (zaklep tablice, V82). */
+pripraviStranNaprave()
 
 /* TanStack Query ob izpadu povezave zaustavi poizvedbe (fetchStatus "paused").
    Svoje stanje povezave zgradi ob prvi narocnini, zato ga ob zagonu izrecno

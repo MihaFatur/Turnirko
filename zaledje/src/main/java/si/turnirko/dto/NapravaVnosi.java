@@ -2,11 +2,14 @@
    v telesu zahteve, nikoli v naslovu (naslovi gredo v dnevnike). */
 package si.turnirko.dto;
 
+import java.util.List;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public final class NapravaVnosi {
@@ -16,19 +19,50 @@ public final class NapravaVnosi {
     /* Koda povezave s QR (ali vpisana na roke) in opis naprave za organizatorja. */
     public record Povezi(@NotBlank @Size(max = 20) String koda, @Size(max = 200) String opis) {}
 
-    public record Zeton(@NotBlank @Size(max = 100) String zeton) {}
+    /* Vprasanje »kaj je na mizi«. prikaz = kako je Turnirko odprt (V82: namescena
+       aplikacija cez cel zaslon, namescena z vrstico stanja, zavihek brskalnika);
+       vidna = false, ko sodnik zapusti Turnirko (naprava to poslje ob odhodu). Oboje
+       neobvezno: brez njiju se stanje naprave ne spremeni. */
+    public record Zeton(@NotBlank @Size(max = 100) String zeton,
+                        @Pattern(regexp = "CEL_ZASLON|APLIKACIJA|BRSKALNIK") String prikaz,
+                        Boolean vidna) {
 
-    /* Novo stanje tekme; casNaprave = ura naprave ob posiljanju (zamik ure). */
+        public Zeton(String zeton) {
+            this(zeton, null, null);
+        }
+    }
+
+    /* Novo stanje tekme; casNaprave = ura naprave ob posiljanju (zamik ure).
+       idTekmeSrecanja = tekma ekipnega srecanja (V82), idTekme je tedaj ekipna tekma
+       turnirja na mizi. */
     public record Potek(@NotBlank @Size(max = 100) String zeton, @NotNull Long idTekme,
+                        Long idTekmeSrecanja,
                         @NotNull @Min(1) Integer razlicica, @NotNull Long casNaprave,
-                        @NotNull @Valid PotekDto potek) {}
+                        @NotNull @Valid PotekDto potek) {
+
+        public Potek(String zeton, Long idTekme, Integer razlicica, Long casNaprave, PotekDto potek) {
+            this(zeton, idTekme, null, razlicica, casNaprave, potek);
+        }
+    }
 
     /* Konec tekme: odigrana (vsi nizi v poteku) ali predaja med igro (predal = stran,
        ki odstopi). */
     public record Konec(@NotBlank @Size(max = 100) String zeton, @NotNull Long idTekme,
+                        Long idTekmeSrecanja,
                         @NotNull @Min(1) Integer razlicica, @NotNull Long casNaprave,
                         @NotNull @Valid PotekDto potek, @NotNull VrstaKonca vrsta,
-                        @Min(1) @Max(2) Integer predal) {}
+                        @Min(1) @Max(2) Integer predal) {
+
+        public Konec(String zeton, Long idTekme, Integer razlicica, Long casNaprave, PotekDto potek,
+                     VrstaKonca vrsta, Integer predal) {
+            this(zeton, idTekme, null, razlicica, casNaprave, potek, vrsta, predal);
+        }
+    }
+
+    /* Postava ekipnega srecanja, ki jo sodnik vpise z vodjema ekip (V82). Velja samo, ce
+       postave se ni (organizatorjeve naprava ne prepise). */
+    public record Postava(@NotBlank @Size(max = 100) String zeton, @NotNull Long idTekme,
+                          @NotNull @Size(max = 6) @Valid List<PostavaVnos.MestoVnos> mesta) {}
 
     public enum VrstaKonca { IGRANO, PREDAJA }
 }

@@ -50,6 +50,7 @@ function tekma(id: number, osebe: number[] = [1, 2], miza: number | null = null)
     potek: null,
     potekOb: null,
     zacetekOb: null,
+    ekipnoNaMizah: null,
   }
 }
 

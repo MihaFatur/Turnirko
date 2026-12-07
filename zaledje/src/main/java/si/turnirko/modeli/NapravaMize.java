@@ -59,6 +59,14 @@ public class NapravaMize {
     @Column(name = "opis")
     private String opis;
 
+    /* V82: kako je Turnirko odprt na napravi (CEL_ZASLON, APLIKACIJA, BRSKALNIK) in od
+       kdaj ni na zaslonu (NULL = na zaslonu). */
+    @Column(name = "prikaz")
+    private String prikaz;
+
+    @Column(name = "skrita_ob")
+    private LocalDateTime skritaOb;
+
     protected NapravaMize() {}
 
     public NapravaMize(Long idTurnir, int miza, byte[] koda, LocalDateTime kodaVeljaDo, LocalDateTime zdaj) {
@@ -100,4 +108,8 @@ public class NapravaMize {
     public void setOdklopljenaOb(LocalDateTime odklopljenaOb) { this.odklopljenaOb = odklopljenaOb; }
     public String getOpis() { return opis; }
     public void setOpis(String opis) { this.opis = opis; }
+    public String getPrikaz() { return prikaz; }
+    public void setPrikaz(String prikaz) { this.prikaz = prikaz; }
+    public LocalDateTime getSkritaOb() { return skritaOb; }
+    public void setSkritaOb(LocalDateTime skritaOb) { this.skritaOb = skritaOb; }
 }

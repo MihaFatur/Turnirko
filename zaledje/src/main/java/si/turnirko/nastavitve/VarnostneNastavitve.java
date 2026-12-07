@@ -146,7 +146,8 @@ public class VarnostneNastavitve {
                                 "/api/v1/naprava/povezi",
                                 "/api/v1/naprava/stanje",
                                 "/api/v1/naprava/potek",
-                                "/api/v1/naprava/konec").permitAll()
+                                "/api/v1/naprava/konec",
+                                "/api/v1/naprava/postava").permitAll()
                         .requestMatchers("/api/v1/naprava/**").denyAll()
                         // /auth/me sluzi za preverbo poverilnic - zahteva veljavno prijavo
                         .requestMatchers("/api/v1/auth/**").authenticated()

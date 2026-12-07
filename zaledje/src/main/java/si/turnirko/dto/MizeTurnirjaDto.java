@@ -53,7 +53,10 @@ public record MizeTurnirjaDto(
                                Long idTurnir, String imeTurnirja,
                                /* stanje tekme z naprave mize (V81; null = naprava ga ni poslala);
                                   potekOb = cas prejema, zacetekOb = zacetek igre */
-                               PotekDto potek, LocalDateTime potekOb, LocalDateTime zacetekOb) {}
+                               PotekDto potek, LocalDateTime potekOb, LocalDateTime zacetekOb,
+                               /* ekipno srecanje v igri (V82): dobljene tekme in tekme, ki jih
+                                  vodijo naprave miz (null pri posamicni tekmi) */
+                               NapravaDto.EkipnoNaMizah ekipnoNaMizah) {}
 
     /* zaseden = kdo od udelezencev zdaj igra ali sodi (tekma ni predlagana, sme pa
        se poklicati); razlogi so kratke opombe za organizatorja. */

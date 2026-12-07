@@ -3616,6 +3616,24 @@ export interface TekmaMizeDto {
   potek: PotekDto | null
   potekOb: string | null
   zacetekOb: string | null
+  /* ekipno srečanje v igri (V82): dobljene tekme in tekme, ki jih vodijo naprave miz */
+  ekipnoNaMizah: EkipnoNaMizahDto | null
+}
+
+export interface IgraNaMiziDto {
+  miza: number
+  /* »A-X«, »dvojice« */
+  oznaka: string
+  priimek1: string
+  priimek2: string
+  potek: PotekDto | null
+  potekOb: string | null
+}
+
+export interface EkipnoNaMizahDto {
+  dobljene1: number
+  dobljene2: number
+  igre: IgraNaMiziDto[]
 }
 
 export interface MizaDto {
@@ -3769,6 +3787,62 @@ export interface TekmaNapraveDto {
   /* zadnje stanje na strežniku (null = sodnik še ni začel) in njegova različica */
   potek: PotekDto | null
   razlicica: number
+  /* samo vmesnik: tekma ekipnega srečanja (V82); id je tedaj ekipna tekma turnirja */
+  idIgre?: number | null
+}
+
+export interface ClanNapraveDto {
+  id: number
+  ime: string
+  priimek: string
+}
+
+/* Mesta postave po formatu in kader obeh ekip (izbira postave na napravi). */
+export interface PostavaIzbiraDto {
+  mesta1: string[]
+  mesta2: string[]
+  imaDvojice: boolean
+  /* par za dvojice je treba izbrati (sicer igrata oba igralca strani) */
+  izbiraDvojice: boolean
+  kader1: ClanNapraveDto[]
+  kader2: ClanNapraveDto[]
+}
+
+export interface IgraNapraveDto {
+  id: number
+  zaporedje: number
+  oznaka: string
+  dvojice: boolean
+  igralec1: IgralecNapraveDto
+  igralec2: IgralecNapraveDto
+  stanje: 'CAKA' | 'KONCANA' | 'NEODIGRANA'
+  nizi1: number
+  nizi2: number
+  /* miza, ki tekmo vodi (null = še ni začeta) */
+  miza: number | null
+  potek: PotekDto | null
+  razlicica: number
+}
+
+/* Ekipno srečanje na mizi (V82). Stran 1 je domača ekipa. */
+export interface SrecanjeNapraveDto {
+  idTekme: number
+  idSrecanja: number
+  kategorija: string
+  del: string
+  ekipa1: string
+  ekipa2: string
+  /* zmag za konec srečanja (null = odigrajo se vse) */
+  prag: number | null
+  dobljene1: number
+  dobljene2: number
+  steviloNizov: number
+  nizovZaZmago: number
+  miza: number | null
+  miza2: number | null
+  /* izbira postave; null = postava že je */
+  postava: PostavaIzbiraDto | null
+  igre: IgraNapraveDto[]
 }
 
 export interface ZadnjaTekmaNapraveDto {
@@ -3777,6 +3851,8 @@ export interface ZadnjaTekmaNapraveDto {
   igralec2: string | null
   nizi1: number
   nizi2: number
+  /* ekipno srečanje: števila so dobljene tekme */
+  ekipno: boolean
 }
 
 export interface NapravaStanjeDto {
@@ -3787,6 +3863,8 @@ export interface NapravaStanjeDto {
   casStreznika: number
   /* tekma na mizi; null = miza je prosta */
   tekma: TekmaNapraveDto | null
+  /* ekipno srečanje na mizi (V82) */
+  srecanje: SrecanjeNapraveDto | null
   /* zakaj tekme na mizi naprava ne vodi */
   opomba: string | null
   zadnja: ZadnjaTekmaNapraveDto | null
@@ -3800,6 +3878,9 @@ export interface NapravaMizeDto {
   povezanaOb: string | null
   zadnjiStikOb: string | null
   kodaVeljaDo: string | null
+  /* kako je Turnirko odprt (V82) in od kdaj ni na zaslonu (null = na zaslonu) */
+  prikaz: 'CEL_ZASLON' | 'APLIKACIJA' | 'BRSKALNIK' | null
+  skritaOb: string | null
 }
 
 /* Tekma v igri za gledalce (javno). */
@@ -3818,6 +3899,20 @@ export interface TekmaVZivoDto {
   /* sodnik je začel (ogrevanje ali prvi vpis) */
   igraSe: boolean
   poklicanaOb: string | null
+  /* ekipno srečanje (V82): dobljene tekme in tekme, ki se zdaj igrajo (sicer null) */
+  dobljene1: number | null
+  dobljene2: number | null
+  igre: IgraVZivoDto[] | null
+}
+
+export interface IgraVZivoDto {
+  miza: number
+  oznaka: string
+  ime1: string
+  ime2: string
+  nizi: NizVnos[]
+  tocke: NizVnos | null
+  servis: 1 | 2 | null
 }
 
 export interface KlicTekmeVnos {

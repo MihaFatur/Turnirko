@@ -17,6 +17,8 @@
    SporociloNapake; ta ujame samo izjeme izrisa. */
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 
+import { jePotNaprave } from '../pomozno/zaklepNaprave'
+
 interface Lastnosti {
   children: ReactNode
   /* Ko se vrednost spremeni (pot strani), meja napako pozabi in poskusi
@@ -65,9 +67,16 @@ export class MejaNapak extends Component<Lastnosti, Stanje> {
           <button type="button" className="gumb gumb--majhen" onClick={() => window.location.reload()}>
             Naloži znova
           </button>
-          <a href="/" className="gumb gumb--majhen">
-            Na domačo stran
-          </a>
+          {/* naprava mize (zaklep tablice, V82): sodnik ne sme iz naprave na javno stran */}
+          {jePotNaprave(window.location.pathname) ? (
+            <a href="/naprava" className="gumb gumb--majhen">
+              Nazaj na napravo mize
+            </a>
+          ) : (
+            <a href="/" className="gumb gumb--majhen">
+              Na domačo stran
+            </a>
+          )}
         </div>
       </div>
     )

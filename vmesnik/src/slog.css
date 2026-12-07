@@ -39465,3 +39465,296 @@ a.mize-okno__gumb {
     font-size: 16px;
   }
 }
+
+/* ---------- Naprava mize: zaklep tablice (V82, 7. 12. 2026) ----------
+   Na strani naprave poteg navzdol ne osveži strani (overscroll na korenu), dvojni dotik
+   ne poveča (touch-action), dolg pritisk ne odpre menija in ne označi besedila. Vnosno
+   polje kode obdrži označevanje. */
+html.np-zaklenjeno,
+html.np-zaklenjeno body {
+  overscroll-behavior: none;
+  overflow: hidden;
+}
+
+.np-okvir {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.np-okvir input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* ---------- Naprava mize: ekipno srečanje in priprava tablice (V82, 7. 12. 2026) ---------- */
+
+.np-glava__srecanje {
+  font: 600 16px / 1.2 var(--pisava-telo);
+}
+
+.np-glava__srecanje strong {
+  font: 700 18px / 1 var(--pisava-mono);
+  padding: 0 6px;
+}
+
+.np-pred__opomini,
+.np-caka__priprava {
+  padding: 12px 16px;
+  border-left: 4px solid var(--barva-poudarek);
+  background: var(--barva-poudarek-mehko);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.np-caka__priprava {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 16px;
+}
+
+.np-caka__priprava span {
+  flex: 1 1 260px;
+}
+
+/* Pregled srečanja med tekmama. */
+.np-srecanje {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px 48px;
+  overflow-y: auto;
+}
+
+.np-srecanje__izid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: 24px;
+  padding-bottom: 14px;
+  border-bottom: 3px solid var(--barva-crnilo);
+}
+
+.np-srecanje__ekipa {
+  font: 800 28px / 1.1 var(--pisava-display);
+  letter-spacing: -0.02em;
+}
+
+.np-srecanje__ekipa--desno {
+  text-align: right;
+}
+
+.np-srecanje__stevec {
+  font: 700 56px / 1 var(--pisava-mono);
+}
+
+.np-srecanje__tekme {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.np-srecanje__tekma {
+  display: grid;
+  grid-template-columns: 110px 1fr auto;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--barva-crta);
+  font-size: 18px;
+}
+
+.np-srecanje__tekma--odigrana {
+  color: var(--barva-crnilo-3);
+}
+
+.np-srecanje__tekma--naslednja {
+  font-weight: 700;
+}
+
+.np-srecanje__opis {
+  font: 600 16px / 1 var(--pisava-mono);
+}
+
+/* Postava srečanja. */
+.np-postava {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 48px;
+  overflow-y: auto;
+}
+
+.np-postava__naslov {
+  font: 800 32px / 1.1 var(--pisava-display);
+  letter-spacing: -0.02em;
+}
+
+.np-postava__strani {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+}
+
+.np-postava__stran {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 3px solid var(--barva-crnilo);
+}
+
+.np-postava__ekipa {
+  font: 800 22px / 1.1 var(--pisava-display);
+}
+
+.np-postava__mesto {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.np-postava__crka {
+  font: 700 28px / 1 var(--pisava-mono);
+}
+
+.np-postava__crka--dvojice {
+  font: 500 12px / 1.3 var(--pisava-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.np-postava__igralci {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.np-izbira {
+  min-height: 52px;
+  padding: 0 14px;
+  border: 2px solid var(--barva-crnilo);
+  border-radius: 0;
+  background: var(--barva-bela);
+  color: var(--barva-crnilo);
+  font: 600 17px / 1 var(--pisava-telo);
+  cursor: pointer;
+}
+
+.np-izbira--izbrana {
+  background: var(--barva-crnilo);
+  color: var(--barva-papir);
+}
+
+.np-izbira:disabled {
+  border-color: var(--barva-crta);
+  color: var(--barva-crnilo-4);
+  cursor: default;
+}
+
+/* Priprava tablice. */
+.np-priprava {
+  width: min(640px, 100%);
+}
+
+.np-priprava__koraki {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding-left: 24px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.np-priprava__koraki .np-gumb {
+  margin-top: 8px;
+}
+
+.np-priprava__korak--narejeno {
+  color: var(--barva-poudarek-tekst);
+}
+
+@container naprava (max-width: 700px) {
+  .np-srecanje,
+  .np-postava {
+    padding: 16px;
+  }
+
+  .np-postava__strani {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .np-srecanje__stevec {
+    font-size: 40px;
+  }
+
+  .np-srecanje__ekipa {
+    font-size: 20px;
+  }
+
+  .np-srecanje__tekma {
+    grid-template-columns: 80px 1fr auto;
+    font-size: 16px;
+  }
+}
+
+/* ---------- Mize: zaklep naprav in ekipno srečanje (V82, 7. 12. 2026) ---------- */
+
+/* Sodnik je zapustil Turnirko: organizator mora k mizi takoj. */
+.mize__miza-naprava--skrita {
+  padding: 2px 6px;
+  background: var(--barva-negativna);
+  color: var(--barva-na-negativni);
+  font-weight: 700;
+}
+
+/* Tablica ni zaklenjena (Turnirko v zavihku brskalnika). */
+.mize__miza-naprava--brskalnik {
+  padding: 2px 6px;
+  background: var(--barva-negativna-mehko);
+  color: var(--barva-negativna-tekst);
+}
+
+.mize-naprave__vrstica--skrita .mize-naprave__stanje {
+  color: var(--barva-negativna-tekst);
+  font-weight: 700;
+}
+
+.mize__ekipno-potek {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.mize__ekipno-igra {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 8px;
+  border-left: 3px solid var(--barva-glavna);
+}
+
+.mize__ekipno-igra-oznaka {
+  font: 500 12px / 1.3 var(--pisava-mono);
+  color: var(--barva-crnilo-3);
+}
+
+/* Gledalec: ekipno srečanje v bloku »Zdaj na mizah« (V82): dobljene tekme, pod njimi
+   tekme, ki se igrajo, vsaka v svoji vrstici. */
+.zdaj-na-mizah__izid--ekipno {
+  grid-template-columns: auto;
+}

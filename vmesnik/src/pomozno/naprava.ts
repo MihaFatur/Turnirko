@@ -8,7 +8,14 @@
    vrnitvi pošlje samo zadnje stanje.
 
    Strani sta 1 (prijava1, levo) in 2 (prijava2, desno). */
-import type { NizVnos, PotekDto, TekmaNapraveDto, VrstaCasovnika } from '../api/tipi'
+import type {
+  IgraNapraveDto,
+  NizVnos,
+  PotekDto,
+  SrecanjeNapraveDto,
+  TekmaNapraveDto,
+  VrstaCasovnika,
+} from '../api/tipi'
 
 export type Stran = 1 | 2
 
@@ -170,6 +177,57 @@ export function odstraniZadnjiNiz(p: PotekDto): { potek: PotekDto; niz: NizVnos 
 export function nastaviNacin(p: PotekDto, nacin: PotekDto['nacin']): PotekDto {
   if (p.nacin === nacin) return p
   return { ...p, nacin, tocke: nacin === 'TOCKE' ? { tocke1: 0, tocke2: 0 } : null }
+}
+
+/* ---------- ekipno srečanje (V82) ---------- */
+
+/* Ključ tekme na napravi: tekma turnirja ali tekma ekipnega srečanja (id-ja sta iz
+   različnih tabel, zato ne smeta trčiti). */
+export const kljucTekme = (t: TekmaNapraveDto) => (t.idIgre ? `i${t.idIgre}` : `t${t.id}`)
+
+/* Tekma srečanja v obliki tekme na napravi: isti koraki kot pri posamični tekmi. */
+export function tekmaIgre(s: SrecanjeNapraveDto, igra: IgraNapraveDto): TekmaNapraveDto {
+  return {
+    id: s.idTekme,
+    idIgre: igra.id,
+    kategorija: s.kategorija,
+    del: `${s.del} · ${igra.zaporedje}. tekma (${igra.oznaka === 'dvojice' ? 'dvojice' : igra.oznaka})`,
+    steviloNizov: s.steviloNizov,
+    nizovZaZmago: s.nizovZaZmago,
+    dvojice: igra.dvojice,
+    igralec1: igra.igralec1,
+    igralec2: igra.igralec2,
+    sodnik: null,
+    poklicanaOb: null,
+    potek: igra.potek,
+    razlicica: igra.razlicica,
+  }
+}
+
+/* Tekma srečanja, ki jo ta miza lahko vodi zdaj: prva po vrsti, ki čaka in je ne vodi
+   druga miza (pri srečanju na dveh mizah vsaka vzame naslednjo prosto). Tekma, ki jo
+   že vodi ta miza (zamenjana naprava), ima prednost. */
+export function naslednjaIgra(s: SrecanjeNapraveDto, miza: number): IgraNapraveDto | null {
+  const cakajo = s.igre.filter((i) => i.stanje === 'CAKA')
+  return cakajo.find((i) => i.miza === miza) ?? cakajo.find((i) => i.miza === null) ?? null
+}
+
+/* Kartoni, dani v srečanju (po ITTF opomin velja za celo ekipno srečanje: naslednji
+   prekršek istega igralca je rdeči karton). */
+export function kartoniSrecanja(s: SrecanjeNapraveDto, lokalni: Map<number, PotekDto>):
+  { igra: string; priimek: string; barva: 'rumen' | 'rdec'; stevilo: number }[] {
+  const kartoni: { igra: string; priimek: string; barva: 'rumen' | 'rdec'; stevilo: number }[] = []
+  for (const igra of s.igre) {
+    const p = lokalni.get(igra.id) ?? igra.potek
+    if (!p) continue
+    for (const st of STRANI) {
+      const i = st === 1 ? igra.igralec1 : igra.igralec2
+      const r = rdeci(p, st)
+      if (r > 0) kartoni.push({ igra: igra.oznaka, priimek: i.priimek, barva: 'rdec', stevilo: r })
+      else if (rumeni(p, st)) kartoni.push({ igra: igra.oznaka, priimek: i.priimek, barva: 'rumen', stevilo: 1 })
+    }
+  }
+  return kartoni
 }
 
 /* ---------- prikaz ---------- */

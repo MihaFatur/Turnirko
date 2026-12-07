@@ -417,6 +417,7 @@ export function tekmaDto(t: Tk, dodatno: { miza?: number | null; miza2?: number 
     potek: null,
     potekOb: null,
     zacetekOb: null,
+    ekipnoNaMizah: null,
   }
 }
 

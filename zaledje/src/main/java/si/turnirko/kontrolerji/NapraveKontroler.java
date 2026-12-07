@@ -80,6 +80,14 @@ public class NapraveKontroler {
                 .body(storitev.konec(vnos, zahteva.getRemoteAddr()));
     }
 
+    /* Postava ekipnega srecanja (V82). */
+    @PostMapping("/api/v1/naprava/postava")
+    public ResponseEntity<NapravaDto.Stanje> postava(@Valid @RequestBody NapravaVnosi.Postava vnos,
+                                                     HttpServletRequest zahteva) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(storitev.postava(vnos, zahteva.getRemoteAddr()));
+    }
+
     // ---------- gledalci ----------
 
     /* Kratko predpomnjenje: gledalci osvezujejo na nekaj sekund, isti odgovor sme

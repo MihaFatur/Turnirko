@@ -17,7 +17,19 @@
    listek te mize. Na mizo je povezana ena naprava naenkrat: nova povezava prejsnjo
    odklopi, sicer bi si dve napravi prepisovali stanje iste tekme.
 
-   Odgovori na napacen zeton ne razkrijejo, ali naprava obstaja: vedno isti 404. */
+   Odgovori na napacen zeton ne razkrijejo, ali naprava obstaja: vedno isti 404.
+
+   Ekipno srecanje (V82, lastnik 7. 12. 2026): naprava mize, na katero je poklicana
+   ekipna tekma turnirja, vodi njeno srecanje. Ce postave se ni, jo sodnik vpise z
+   vodjema ekip (samo enkrat: organizatorjeve ne prepise). Nato vodi tekme srecanja po
+   vrsti, vsako kot posamicno tekmo (potek s svojo razlicico, izid velja takoj po poti
+   SrecanjeStoritev.vnesiRezultatNaprave: prag zmag, konec ekipne tekme v mrezi). Pri
+   srecanju na dveh mizah tekmo vodi miza, katere naprava jo je zacela; druga miza je ne
+   more prevzeti, vzame naslednjo prosto.
+
+   Zaklep tablice (V82): naprava ob vsakem vprasanju pove, kako je Turnirko odprt
+   (namescena aplikacija cez cel zaslon, z vrstico stanja, zavihek) in ali je na
+   zaslonu; ob odhodu sodnika v drugo aplikacijo to sporoci takoj. Stran Mize opozori. */
 package si.turnirko.storitve;
 
 import java.security.SecureRandom;
@@ -45,24 +57,39 @@ import org.springframework.transaction.support.TransactionTemplate;
 import si.turnirko.dto.NapravaDto;
 import si.turnirko.dto.NapravaVnosi;
 import si.turnirko.dto.NizVnos;
+import si.turnirko.dto.PostavaVnos;
 import si.turnirko.dto.PotekDto;
 import si.turnirko.dto.VnosRezultata;
+import si.turnirko.dto.VnosRezultataSrecanja;
 import si.turnirko.izjeme.DomenskaIzjema;
 import si.turnirko.izjeme.NeveljavenVnosIzjema;
 import si.turnirko.izjeme.NiNajdenoIzjema;
 import si.turnirko.izjeme.PrevecZahtevIzjema;
+import si.turnirko.modeli.Ekipa;
 import si.turnirko.modeli.FazaTekme;
+import si.turnirko.modeli.FormatSrecanja;
 import si.turnirko.modeli.IzidTekme;
 import si.turnirko.modeli.NapravaMize;
 import si.turnirko.modeli.PotekTekme;
+import si.turnirko.modeli.PotekTekmeSrecanja;
 import si.turnirko.modeli.Prijava;
+import si.turnirko.modeli.Srecanje;
 import si.turnirko.modeli.StatusTekme;
+import si.turnirko.modeli.StatusTekmeSrecanja;
+import si.turnirko.modeli.StranEkipe;
 import si.turnirko.modeli.Tekma;
+import si.turnirko.modeli.TekmaSrecanja;
+import si.turnirko.modeli.TipTekmeSrecanja;
 import si.turnirko.modeli.Turnir;
+import si.turnirko.repozitoriji.KaderEkipeRepozitorij;
 import si.turnirko.repozitoriji.NapravaMizeRepozitorij;
+import si.turnirko.repozitoriji.PostavaSrecanjaRepozitorij;
 import si.turnirko.repozitoriji.PotekTekmeRepozitorij;
+import si.turnirko.repozitoriji.PotekTekmeSrecanjaRepozitorij;
 import si.turnirko.repozitoriji.SkupinaRepozitorij;
+import si.turnirko.repozitoriji.SrecanjeRepozitorij;
 import si.turnirko.repozitoriji.TekmaRepozitorij;
+import si.turnirko.repozitoriji.TekmaSrecanjaRepozitorij;
 import si.turnirko.repozitoriji.TurnirRepozitorij;
 
 @Service
@@ -87,13 +114,20 @@ public class NapraveStoritev {
     static final String NI_KODE = "Koda ne velja ali je potekla. Organizator naj pokaže novo.";
     static final String NI_NA_MIZI = "Tekma ni več na tej mizi. Pokliči organizatorja.";
     static final String IZKLOPLJENO = "Organizator je izklopil naprave na mizah. Pokliči ga.";
+    static final String NI_SRECANJA = "Ekipna tekma še nima zapisnika srečanja. Pokliči organizatorja.";
 
     private final NapravaMizeRepozitorij napravaRepozitorij;
     private final PotekTekmeRepozitorij potekRepozitorij;
+    private final PotekTekmeSrecanjaRepozitorij potekIgreRepozitorij;
     private final TekmaRepozitorij tekmaRepozitorij;
     private final TurnirRepozitorij turnirRepozitorij;
     private final SkupinaRepozitorij skupinaRepozitorij;
+    private final SrecanjeRepozitorij srecanjeRepozitorij;
+    private final TekmaSrecanjaRepozitorij igraRepozitorij;
+    private final PostavaSrecanjaRepozitorij postavaRepozitorij;
+    private final KaderEkipeRepozitorij kaderRepozitorij;
     private final TekmaStoritev tekmaStoritev;
+    private final SrecanjeStoritev srecanjeStoritev;
     private final LastnistvoStoritev lastnistvo;
     private final Zaklepi zaklepi;
     private final OmejevalnikPoskusov omejevalnik;
@@ -101,16 +135,26 @@ public class NapraveStoritev {
     private final SecureRandom nakljucje = new SecureRandom();
 
     public NapraveStoritev(NapravaMizeRepozitorij napravaRepozitorij, PotekTekmeRepozitorij potekRepozitorij,
+                           PotekTekmeSrecanjaRepozitorij potekIgreRepozitorij,
                            TekmaRepozitorij tekmaRepozitorij, TurnirRepozitorij turnirRepozitorij,
-                           SkupinaRepozitorij skupinaRepozitorij, TekmaStoritev tekmaStoritev,
+                           SkupinaRepozitorij skupinaRepozitorij, SrecanjeRepozitorij srecanjeRepozitorij,
+                           TekmaSrecanjaRepozitorij igraRepozitorij, PostavaSrecanjaRepozitorij postavaRepozitorij,
+                           KaderEkipeRepozitorij kaderRepozitorij, TekmaStoritev tekmaStoritev,
+                           SrecanjeStoritev srecanjeStoritev,
                            LastnistvoStoritev lastnistvo, Zaklepi zaklepi, OmejevalnikPoskusov omejevalnik,
                            PlatformTransactionManager transakcije) {
         this.napravaRepozitorij = napravaRepozitorij;
         this.potekRepozitorij = potekRepozitorij;
+        this.potekIgreRepozitorij = potekIgreRepozitorij;
         this.tekmaRepozitorij = tekmaRepozitorij;
         this.turnirRepozitorij = turnirRepozitorij;
         this.skupinaRepozitorij = skupinaRepozitorij;
+        this.srecanjeRepozitorij = srecanjeRepozitorij;
+        this.igraRepozitorij = igraRepozitorij;
+        this.postavaRepozitorij = postavaRepozitorij;
+        this.kaderRepozitorij = kaderRepozitorij;
         this.tekmaStoritev = tekmaStoritev;
+        this.srecanjeStoritev = srecanjeStoritev;
         this.lastnistvo = lastnistvo;
         this.zaklepi = zaklepi;
         this.omejevalnik = omejevalnik;
@@ -168,16 +212,59 @@ public class NapraveStoritev {
             if (n.jeAktivna(zdaj)) {
                 NapravaDto.Mize prej = mize.get(n.getMiza());
                 mize.put(n.getMiza(), new NapravaDto.Mize(n.getMiza(), "POVEZANA", n.getOpis(), n.getPovezanaOb(),
-                        n.getZadnjiStikOb(), prej == null ? null : prej.kodaVeljaDo()));
+                        n.getZadnjiStikOb(), prej == null ? null : prej.kodaVeljaDo(), n.getPrikaz(), n.getSkritaOb()));
             } else if (n.cakaNaNapravo(zdaj)) {
                 NapravaDto.Mize prej = mize.get(n.getMiza());
                 mize.put(n.getMiza(), prej != null && "POVEZANA".equals(prej.stanje())
                         ? new NapravaDto.Mize(prej.miza(), prej.stanje(), prej.opis(), prej.povezanaOb(),
-                                prej.zadnjiStikOb(), n.getKodaVeljaDo())
-                        : new NapravaDto.Mize(n.getMiza(), "KODA", null, null, null, n.getKodaVeljaDo()));
+                                prej.zadnjiStikOb(), n.getKodaVeljaDo(), prej.prikaz(), prej.skritaOb())
+                        : new NapravaDto.Mize(n.getMiza(), "KODA", null, null, null, n.getKodaVeljaDo(), null, null));
             }
         }
         return mize;
+    }
+
+    /* Ekipna srecanja v igri za stran Mize (V82): dobljene tekme in tekme, ki jih zdaj
+       vodijo naprave miz. Klice MizeStoritev v svoji transakciji. */
+    Map<Long, NapravaDto.EkipnoNaMizah> ekipnoNaMizah(List<Long> idjiEkipnihTekem) {
+        Map<Long, NapravaDto.EkipnoNaMizah> rezultat = new HashMap<>();
+        for (Long idTekme : idjiEkipnihTekem) {
+            Srecanje s = srecanjeRepozitorij.najdiZaTekmo(idTekme).orElse(null);
+            if (s == null) {
+                continue;
+            }
+            List<NapravaDto.IgraNaMizi> igre = new ArrayList<>();
+            for (IgraVTeku v : igreVTeku(s)) {
+                igre.add(new NapravaDto.IgraNaMizi(v.potek().getMiza(), v.igra().getOznaka(),
+                        priimki(v.igra().getIgralecDomaci(), v.igra().getIgralecDomaci2()),
+                        priimki(v.igra().getIgralecGost(), v.igra().getIgralecGost2()),
+                        izJson(v.potek().getStanje()), v.potek().getSpremenjenoOb()));
+            }
+            rezultat.put(idTekme, new NapravaDto.EkipnoNaMizah(s.getDobljeneDomaci(), s.getDobljeneGost(), igre));
+        }
+        return rezultat;
+    }
+
+    private record IgraVTeku(TekmaSrecanja igra, PotekTekmeSrecanja potek) {}
+
+    /* Tekme srecanja, ki jih vodi naprava in se niso koncane (po mizi). */
+    private List<IgraVTeku> igreVTeku(Srecanje s) {
+        List<TekmaSrecanja> igre = igraRepozitorij.najdiZaSrecanje(s.getId());
+        if (igre.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, PotekTekmeSrecanja> poteki = potekIgreRepozitorij
+                .findAllById(igre.stream().map(TekmaSrecanja::getId).toList()).stream()
+                .collect(Collectors.toMap(PotekTekmeSrecanja::getIdTekmaSrecanja, p -> p));
+        List<IgraVTeku> vTeku = new ArrayList<>();
+        for (TekmaSrecanja ig : igre) {
+            PotekTekmeSrecanja z = poteki.get(ig.getId());
+            if (z != null && z.getKoncanoOb() == null && ig.getStatus() == StatusTekmeSrecanja.CAKA) {
+                vTeku.add(new IgraVTeku(ig, z));
+            }
+        }
+        vTeku.sort(Comparator.comparingInt((IgraVTeku v) -> v.potek().getMiza()));
+        return vTeku;
     }
 
     /* Poteki tekem (stran Mize, gledalci); tekma brez poteka manjka. */
@@ -228,15 +315,22 @@ public class NapraveStoritev {
     public NapravaDto.Stanje stanje(NapravaVnosi.Zeton vnos, String naslovIp) {
         NapravaMize n = naprava(vnos.zeton(), naslovIp);
         zabeleziStik(n);
+        zabeleziPrikaz(n, vnos.prikaz(), vnos.vidna(), zdaj());
         return stanjeNaprave(n);
     }
 
-    /* Novo stanje tekme. Starejsa ali ponovljena razlicica se ne zapise (odgovor pove,
-       katero ima streznik). */
+    /* Novo stanje tekme (ali tekme ekipnega srecanja). Starejsa ali ponovljena razlicica
+       se ne zapise (odgovor pove, katero ima streznik). */
     @Transactional
     public NapravaDto.Sprejeto potek(NapravaVnosi.Potek vnos, String naslovIp) {
         NapravaMize n = naprava(vnos.zeton(), naslovIp);
         zabeleziStik(n);
+        if (vnos.idTekmeSrecanja() != null) {
+            TekmaSrecanja igra = igraNaMizi(n, vnos.idTekme(), vnos.idTekmeSrecanja());
+            PotekDto potek = preveriPotek(vnos.potek(), igra.getSteviloNizov(), igra.nizovZaZmago());
+            return new NapravaDto.Sprejeto(
+                    zapisiPotekIgre(vnos.idTekme(), igra.getId(), n, vnos.razlicica(), vnos.casNaprave(), potek));
+        }
         Tekma tekma = tekmaNaMizi(n, vnos.idTekme());
         PotekDto potek = preveriPotek(vnos.potek(), tekma);
         return new NapravaDto.Sprejeto(zapisiPotek(tekma.getId(), n, vnos.razlicica(), vnos.casNaprave(), potek));
@@ -248,7 +342,75 @@ public class NapraveStoritev {
         // zeton se preveri PRED zaklepom turnirja: poplava smeti ne sme cakati na
         // istem zaklepu kot vnosi izidov
         transakcija.executeWithoutResult(s -> naprava(vnos.zeton(), naslovIp));
-        return transakcija.execute(s -> koncajPodZaklepom(vnos, naslovIp));
+        return transakcija.execute(s -> vnos.idTekmeSrecanja() != null
+                ? koncajIgroPodZaklepom(vnos, naslovIp)
+                : koncajPodZaklepom(vnos, naslovIp));
+    }
+
+    /* Postava ekipnega srecanja z naprave (V82): samo, ce je se ni (organizatorjeve ali
+       druge mize srecanja naprava ne prepise). Brez povezave ne gre: postava ustvari
+       tekme srecanja, ki jih naprava potem vodi. */
+    public NapravaDto.Stanje postava(NapravaVnosi.Postava vnos, String naslovIp) {
+        transakcija.executeWithoutResult(s -> naprava(vnos.zeton(), naslovIp));
+        return transakcija.execute(s -> {
+            zaklepi.zakleniTurnirPoTekmi(vnos.idTekme());
+            NapravaMize n = naprava(vnos.zeton(), naslovIp);
+            zabeleziStik(n);
+            Long idNaprava = n.getId();
+            Tekma tekma = tekmaVIgriNaMizi(n, vnos.idTekme());
+            if (!tekma.getDogodek().jeEkipno()) {
+                throw new DomenskaIzjema(NI_NA_MIZI);
+            }
+            Srecanje srecanje = srecanjeRepozitorij.najdiZaTekmo(tekma.getId())
+                    .orElseThrow(() -> new DomenskaIzjema(NI_SRECANJA));
+            if (postavaRepozitorij.countBySrecanjeId(srecanje.getId()) > 0) {
+                throw new DomenskaIzjema("Postava je že vpisana (organizator ali druga miza srečanja).");
+            }
+            srecanjeStoritev.nastaviPostavoNaprave(srecanje.getId(), new PostavaVnos(vnos.mesta()));
+            return stanjeNaprave(napravaRepozitorij.findById(idNaprava).orElseThrow());
+        });
+    }
+
+    /* Prikaz in vidnost naprave (V82). Odhod z zaslona se zapise takoj (opozorilo na
+       strani Mize), vrnitev ob prvem vprasanju z vidna = true. */
+    static void zabeleziPrikaz(NapravaMize n, String prikaz, Boolean vidna, LocalDateTime zdaj) {
+        if (prikaz != null) {
+            n.setPrikaz(prikaz);
+        }
+        if (Boolean.FALSE.equals(vidna)) {
+            if (n.getSkritaOb() == null) {
+                n.setSkritaOb(zdaj);
+            }
+        } else if (Boolean.TRUE.equals(vidna)) {
+            n.setSkritaOb(null);
+        }
+    }
+
+    /* Konec tekme ekipnega srecanja: izid gre po poti organizatorja (prag zmag, konec
+       ekipne tekme v mrezi, ko je srecanje odloceno; tedaj se miza sprosti). */
+    private NapravaDto.Stanje koncajIgroPodZaklepom(NapravaVnosi.Konec vnos, String naslovIp) {
+        zaklepi.zakleniTurnirPoTekmi(vnos.idTekme());
+        NapravaMize n = naprava(vnos.zeton(), naslovIp);
+        Long idNaprava = n.getId();
+        Long idIgre = vnos.idTekmeSrecanja();
+        TekmaSrecanja igra = igraRepozitorij.findById(idIgre).orElse(null);
+        if (igra != null && igra.getStatus() == StatusTekmeSrecanja.KONCANA) {
+            PotekTekmeSrecanja z = potekIgreRepozitorij.findById(idIgre).orElse(null);
+            if (z != null && z.getKoncanoOb() != null && idNaprava.equals(z.getIdNaprava())) {
+                return stanjeNaprave(n);
+            }
+            throw new DomenskaIzjema("Izid te tekme je že vpisan na pultu. Pokliči organizatorja, če se ne ujema.");
+        }
+        igra = igraNaMizi(n, vnos.idTekme(), idIgre);
+        PotekDto potek = preveriPotek(vnos.potek(), igra.getSteviloNizov(), igra.nizovZaZmago());
+        zapisiPotekIgre(vnos.idTekme(), idIgre, n, vnos.razlicica(), vnos.casNaprave(), potek);
+        srecanjeStoritev.vnesiRezultatNaprave(idIgre,
+                izidIgre(igra.nizovZaZmago(), potek, vnos.vrsta(), vnos.predal()));
+        // konec ekipne tekme v mrezi lahko izprazni sejo
+        PotekTekmeSrecanja z = potekIgreRepozitorij.findById(idIgre).orElseThrow();
+        z.setKoncanoOb(zdaj());
+        z.setIdNaprava(idNaprava);
+        return stanjeNaprave(napravaRepozitorij.findById(idNaprava).orElseThrow());
     }
 
     private NapravaDto.Stanje koncajPodZaklepom(NapravaVnosi.Konec vnos, String naslovIp) {
@@ -294,15 +456,40 @@ public class NapraveStoritev {
         Map<Long, String> skupine = oznakeSkupin(tekme);
         List<NapravaDto.VZivo> rezultat = new ArrayList<>();
         for (Tekma t : tekme) {
+            if (t.getDogodek().jeEkipno()) {
+                rezultat.add(vZivoEkipno(t, skupine.get(t.getIdSkupina())));
+                continue;
+            }
             PotekTekme z = poteki.get(t.getId());
             PotekDto p = z == null ? null : izJson(z.getStanje());
             rezultat.add(new NapravaDto.VZivo(t.getId(), t.getDogodek().getId(), t.getDogodek().getIme(),
                     del(t, skupine.get(t.getIdSkupina())), t.getMiza(),
                     ime(t.getPrijava1()), ime(t.getPrijava2()),
                     p == null ? List.of() : p.nizi(), p == null ? null : p.tocke(),
-                    p == null ? null : kdoServira(p), z != null && z.getZacetekOb() != null, t.getPoklicanaOb()));
+                    p == null ? null : kdoServira(p), z != null && z.getZacetekOb() != null, t.getPoklicanaOb(),
+                    null, null, null));
         }
         return rezultat;
+    }
+
+    /* Ekipna tekma za gledalce: dobljene tekme srecanja in tekme, ki se zdaj igrajo na
+       napravah miz (imena igralcev so javna kot v zapisniku srecanja). */
+    private NapravaDto.VZivo vZivoEkipno(Tekma t, String oznakaSkupine) {
+        Srecanje s = srecanjeRepozitorij.najdiZaTekmo(t.getId()).orElse(null);
+        List<NapravaDto.IgraVZivo> igre = new ArrayList<>();
+        if (s != null) {
+            for (IgraVTeku v : igreVTeku(s)) {
+                PotekDto p = izJson(v.potek().getStanje());
+                igre.add(new NapravaDto.IgraVZivo(v.potek().getMiza(), v.igra().getOznaka(),
+                        priimki(v.igra().getIgralecDomaci(), v.igra().getIgralecDomaci2()),
+                        priimki(v.igra().getIgralecGost(), v.igra().getIgralecGost2()),
+                        p.nizi(), p.tocke(), kdoServira(p)));
+            }
+        }
+        return new NapravaDto.VZivo(t.getId(), t.getDogodek().getId(), t.getDogodek().getIme(),
+                del(t, oznakaSkupine), t.getMiza(), ime(t.getPrijava1()), ime(t.getPrijava2()),
+                List.of(), null, null, s != null && postavaRepozitorij.countBySrecanjeId(s.getId()) > 0,
+                t.getPoklicanaOb(), s == null ? 0 : s.getDobljeneDomaci(), s == null ? 0 : s.getDobljeneGost(), igre);
     }
 
     // ---------- pravila poteka ----------
@@ -312,10 +499,13 @@ public class NapraveStoritev {
        (NiziPravila), tocke trenutnega niza so v mejah in jih ni, ko je tekma odlocena
        ali ko sodnik vpisuje cele nize. */
     static PotekDto preveriPotek(PotekDto p, Tekma tekma) {
-        int zaZmago = tekma.nizovZaZmago();
+        return preveriPotek(p, tekma.getSteviloNizov(), tekma.nizovZaZmago());
+    }
+
+    static PotekDto preveriPotek(PotekDto p, int steviloNizov, int zaZmago) {
         List<NizVnos> nizi = p.nizi() == null ? List.of() : List.copyOf(p.nizi());
-        if (nizi.size() > tekma.getSteviloNizov()) {
-            throw new NeveljavenVnosIzjema("Tekma ima največ " + tekma.getSteviloNizov() + " nizov.");
+        if (nizi.size() > steviloNizov) {
+            throw new NeveljavenVnosIzjema("Tekma ima največ " + steviloNizov + " nizov.");
         }
         int d1 = 0;
         int d2 = 0;
@@ -357,6 +547,29 @@ public class NapraveStoritev {
             throw new NeveljavenVnosIzjema("Tekma še ni odločena: zmagovalec potrebuje " + zaZmago + " dobljene nize.");
         }
         return new VnosRezultata(IzidTekme.IGRANO, d1, d2, null, potek.nizi());
+    }
+
+    /* Izid tekme ekipnega srecanja. Stran 1 je domaca ekipa srecanja. Pri predaji
+       srecanje (kot pri w.o.) zmagovalcu pripise nize brez tock (SrecanjeStoritev). */
+    static VnosRezultataSrecanja izidIgre(int zaZmago, PotekDto potek, NapravaVnosi.VrstaKonca vrsta,
+                                          Integer predal) {
+        if (vrsta == NapravaVnosi.VrstaKonca.PREDAJA) {
+            if (predal == null) {
+                throw new NeveljavenVnosIzjema("Povej, kdo je predal tekmo.");
+            }
+            return new VnosRezultataSrecanja(IzidTekme.PREDAJA, null, null,
+                    predal == 1 ? StranEkipe.GOST : StranEkipe.DOMACI, List.of());
+        }
+        int d1 = 0;
+        int d2 = 0;
+        for (NizVnos n : potek.nizi()) {
+            if (n.tocke1() > n.tocke2()) d1++;
+            else d2++;
+        }
+        if (Math.max(d1, d2) != zaZmago) {
+            throw new NeveljavenVnosIzjema("Tekma še ni odločena: zmagovalec potrebuje " + zaZmago + " dobljene nize.");
+        }
+        return new VnosRezultataSrecanja(null, d1, d2, null, potek.nizi());
     }
 
     /* Kdo servira zdaj (samo pri stetju tock z znanim prvim serviserjem): menjava na dve
@@ -440,19 +653,82 @@ public class NapraveStoritev {
         }
     }
 
-    /* Tekma, ki je zdaj v igri na mizi naprave in jo naprava sme voditi. */
+    /* Tekma posameznikov ali dvojic, ki je zdaj v igri na mizi naprave. */
     private Tekma tekmaNaMizi(NapravaMize n, Long idTekme) {
+        Tekma tekma = tekmaVIgriNaMizi(n, idTekme);
+        if (tekma.getDogodek().jeEkipno()) {
+            throw new DomenskaIzjema(NI_NA_MIZI);
+        }
+        return tekma;
+    }
+
+    /* Tekma, ki je zdaj v igri na mizi naprave (pri ekipni tudi na drugi mizi srecanja),
+       v turnirju z vklopljenimi napravami. */
+    private Tekma tekmaVIgriNaMizi(NapravaMize n, Long idTekme) {
         Skupina skupina = skupinaNaprave(n);
         if (!skupina.glavni().isNapraveNaMizah() || skupina.glavni().jeUvozen()) {
             throw new DomenskaIzjema(IZKLOPLJENO);
         }
         Tekma tekma = idTekme == null ? null : tekmaRepozitorij.najdiZVsem(idTekme).orElse(null);
         if (tekma == null || !skupina.idji().contains(tekma.getDogodek().getTurnir().getId())
-                || tekma.getStatus() != StatusTekme.V_IGRI || !tekma.naMizi(n.getMiza())
-                || tekma.getDogodek().jeEkipno()) {
+                || tekma.getStatus() != StatusTekme.V_IGRI || !tekma.naMizi(n.getMiza())) {
             throw new DomenskaIzjema(NI_NA_MIZI);
         }
         return tekma;
+    }
+
+    /* Tekma ekipnega srecanja, ki jo naprava sme voditi: srecanje je na mizi naprave,
+       tekma se caka na izid in je ne vodi druga miza srecanja. */
+    private TekmaSrecanja igraNaMizi(NapravaMize n, Long idTekme, Long idIgre) {
+        Tekma tekma = tekmaVIgriNaMizi(n, idTekme);
+        TekmaSrecanja igra = tekma.getDogodek().jeEkipno() ? igraRepozitorij.findById(idIgre).orElse(null) : null;
+        if (igra == null || igra.getSrecanje().getTekma() == null
+                || !tekma.getId().equals(igra.getSrecanje().getTekma().getId())) {
+            throw new DomenskaIzjema(NI_NA_MIZI);
+        }
+        if (igra.getStatus() == StatusTekmeSrecanja.NEODIGRANA) {
+            throw new DomenskaIzjema("Srečanje je že odločeno, ta tekma se ne igra.");
+        }
+        if (igra.getStatus() != StatusTekmeSrecanja.CAKA) {
+            throw new DomenskaIzjema("Izid te tekme je že vpisan na pultu. Pokliči organizatorja, če se ne ujema.");
+        }
+        PotekTekmeSrecanja z = potekIgreRepozitorij.findById(idIgre).orElse(null);
+        if (z != null && z.getMiza() != n.getMiza()) {
+            throw new DomenskaIzjema("To tekmo vodi miza " + z.getMiza() + ".");
+        }
+        return igra;
+    }
+
+    /* Zapise novejso razlicico poteka tekme srecanja. Prvi zapis tekmo dodeli mizi
+       naprave: tece pod zaklepom turnirja, da je dve mizi ne zacneta hkrati. */
+    private int zapisiPotekIgre(Long idTekme, Long idIgre, NapravaMize n, int razlicica, long casNaprave,
+                                PotekDto potek) {
+        long zamik = System.currentTimeMillis() - casNaprave;
+        PotekDto p = vCasStreznika(potek, zamik);
+        PotekTekmeSrecanja z = potekIgreRepozitorij.zaZapis(idIgre).orElse(null);
+        if (z == null) {
+            zaklepi.zakleniTurnirPoTekmi(idTekme);
+            z = potekIgreRepozitorij.zaZapis(idIgre).orElse(null);
+            if (z != null && z.getMiza() != n.getMiza()) {
+                throw new DomenskaIzjema("To tekmo vodi miza " + z.getMiza() + ".");
+            }
+            if (z == null) {
+                z = new PotekTekmeSrecanja(idIgre, n.getMiza());
+            }
+        }
+        if (z.getRazlicica() > 0 && razlicica <= z.getRazlicica()) {
+            return z.getRazlicica();
+        }
+        z.setStanje(JsonBranja.zapisi(p));
+        z.setRazlicica(razlicica);
+        z.setIdNaprava(n.getId());
+        z.setSpremenjenoOb(zdaj());
+        if (z.getZacetekOb() == null && p.zacetekOb() != null) {
+            z.setZacetekOb(LocalDateTime.ofInstant(Instant.ofEpochMilli(p.zacetekOb()), ZoneId.systemDefault())
+                    .truncatedTo(ChronoUnit.MILLIS));
+        }
+        potekIgreRepozitorij.save(z);
+        return razlicica;
     }
 
     /* Zapise novejso razlicico poteka; casi gredo iz ure naprave v uro streznika. */
@@ -495,35 +771,108 @@ public class NapraveStoritev {
         Tekma naMizi = tekmaRepozitorij.naMizahTurnirjev(skupina.idji()).stream()
                 .filter(t -> t.naMizi(n.getMiza())).findFirst().orElse(null);
         if (naMizi == null) {
-            return new NapravaDto.Stanje(n.getMiza(), ime, vklopljeno, cas, null,
+            return new NapravaDto.Stanje(n.getMiza(), ime, vklopljeno, cas, null, null,
                     vklopljeno ? null : IZKLOPLJENO, zadnja);
         }
-        if (naMizi.getDogodek().jeEkipno()) {
-            return new NapravaDto.Stanje(n.getMiza(), ime, vklopljeno, cas, null,
-                    "Na mizi je ekipno srečanje. Vodi se z zapisnikom.", zadnja);
-        }
         if (!vklopljeno) {
-            return new NapravaDto.Stanje(n.getMiza(), ime, false, cas, null, IZKLOPLJENO, zadnja);
+            return new NapravaDto.Stanje(n.getMiza(), ime, false, cas, null, null, IZKLOPLJENO, zadnja);
         }
         Tekma t = tekmaRepozitorij.najdiZVsem(naMizi.getId()).orElseThrow();
-        PotekTekme z = potekRepozitorij.findById(t.getId()).orElse(null);
         String oznakaSkupine = t.getIdSkupina() == null ? null
                 : skupinaRepozitorij.findById(t.getIdSkupina()).map(s -> s.getOznaka()).orElse(null);
         String del = del(t, oznakaSkupine);
         if (t.getFaza() == FazaTekme.SKUPINA) {
             del = del + " · " + t.getKolo() + ". kolo";
         }
+        if (t.getDogodek().jeEkipno()) {
+            Srecanje s = srecanjeRepozitorij.najdiZaTekmo(t.getId()).orElse(null);
+            return s == null
+                    ? new NapravaDto.Stanje(n.getMiza(), ime, true, cas, null, null, NI_SRECANJA, zadnja)
+                    : new NapravaDto.Stanje(n.getMiza(), ime, true, cas, null, srecanje(t, s, del), null, zadnja);
+        }
+        PotekTekme z = potekRepozitorij.findById(t.getId()).orElse(null);
         NapravaDto.Tekma tekma = new NapravaDto.Tekma(t.getId(), t.getDogodek().getIme(), del,
                 t.getSteviloNizov(), t.nizovZaZmago(), t.getDogodek().jeDvojice(),
                 igralec(t.getPrijava1()), igralec(t.getPrijava2()),
                 t.getSodnik() == null ? null : t.getSodnik().polnoIme(), t.getPoklicanaOb(),
                 z == null ? null : izJson(z.getStanje()), z == null ? 0 : z.getRazlicica());
-        return new NapravaDto.Stanje(n.getMiza(), ime, true, cas, tekma, null, zadnja);
+        return new NapravaDto.Stanje(n.getMiza(), ime, true, cas, tekma, null, null, zadnja);
     }
 
+    /* Ekipno srecanje za napravo: izbira postave (ce je se ni) ali tekme po vrsti s
+       poteki (tudi tiste, ki jih vodi druga miza: naprava jih pokaze, ne vodi). */
+    private NapravaDto.Srecanje srecanje(Tekma t, Srecanje s, String del) {
+        Srecanje.Pravila pravila = s.pravila();
+        FormatSrecanja format = pravila.format();
+        String ekipa1 = s.getEkipaDomaci().prikazanoIme();
+        String ekipa2 = s.getEkipaGost().prikazanoIme();
+        boolean brezPostave = postavaRepozitorij.countBySrecanjeId(s.getId()) == 0;
+        NapravaDto.PostavaIzbira izbira = brezPostave
+                ? new NapravaDto.PostavaIzbira(format.pozicijeDomaci(), format.pozicijeGost(), format.imaDvojice(),
+                        format.izbiraDvojice(), clani(s.getEkipaDomaci()), clani(s.getEkipaGost()))
+                : null;
+        List<TekmaSrecanja> igre = brezPostave ? List.of() : igraRepozitorij.najdiZaSrecanje(s.getId());
+        Map<Long, PotekTekmeSrecanja> poteki = igre.isEmpty() ? Map.of()
+                : potekIgreRepozitorij.findAllById(igre.stream().map(TekmaSrecanja::getId).toList()).stream()
+                        .collect(Collectors.toMap(PotekTekmeSrecanja::getIdTekmaSrecanja, p -> p));
+        List<NapravaDto.Igra> igreDto = new ArrayList<>();
+        for (TekmaSrecanja ig : igre) {
+            PotekTekmeSrecanja z = poteki.get(ig.getId());
+            igreDto.add(new NapravaDto.Igra(ig.getId(), ig.getZaporedje(), ig.getOznaka(),
+                    ig.getTip() == TipTekmeSrecanja.DVOJICE,
+                    igralecIgre(ig.getIgralecDomaci(), ig.getIgralecDomaci2(), ekipa1),
+                    igralecIgre(ig.getIgralecGost(), ig.getIgralecGost2(), ekipa2),
+                    ig.getStatus().name(), ig.getDobljeniNiziDomaci(), ig.getDobljeniNiziGost(),
+                    z == null ? null : z.getMiza(), z == null ? null : izJson(z.getStanje()),
+                    z == null ? 0 : z.getRazlicica()));
+        }
+        int nizov = pravila.steviloNizov();
+        return new NapravaDto.Srecanje(t.getId(), s.getId(), t.getDogodek().getIme(), del, ekipa1, ekipa2,
+                pravila.zmagZaSrecanje(), s.getDobljeneDomaci(), s.getDobljeneGost(), nizov, nizov / 2 + 1,
+                t.getMiza(), t.getMiza2(), izbira, igreDto);
+    }
+
+    private List<NapravaDto.Clan> clani(Ekipa e) {
+        return kaderRepozitorij.najdiZaEkipo(e.getId()).stream()
+                .map(k -> new NapravaDto.Clan(k.getIgralec().getId(), k.getIgralec().getIme(), k.getIgralec().getPriimek()))
+                .toList();
+    }
+
+    private static NapravaDto.Igralec igralecIgre(si.turnirko.modeli.Igralec a, si.turnirko.modeli.Igralec b,
+                                                   String ekipa) {
+        if (a == null) {
+            return new NapravaDto.Igralec(null, "?", ekipa);
+        }
+        if (b == null) {
+            return new NapravaDto.Igralec(a.getIme(), a.getPriimek(), ekipa);
+        }
+        return new NapravaDto.Igralec(null, a.getPriimek() + " / " + b.getPriimek(), ekipa);
+    }
+
+    private static String priimki(si.turnirko.modeli.Igralec a, si.turnirko.modeli.Igralec b) {
+        if (a == null) {
+            return "?";
+        }
+        return b == null ? a.getPriimek() : a.getPriimek() + " / " + b.getPriimek();
+    }
+
+    /* Zadnja tekma, ki jo je naprava koncala; pri ekipni tekmi celo srecanje, ko je
+       koncano (dokler tece, je na zaslonu srecanje samo). */
     private NapravaDto.Zadnja zadnja(NapravaMize n) {
         PotekTekme z = potekRepozitorij.findFirstByIdNapravaAndKoncanoObNotNullOrderByKoncanoObDesc(n.getId())
                 .orElse(null);
+        PotekTekmeSrecanja zs = potekIgreRepozitorij
+                .findFirstByIdNapravaAndKoncanoObNotNullOrderByKoncanoObDesc(n.getId()).orElse(null);
+        if (zs != null && (z == null || zs.getKoncanoOb().isAfter(z.getKoncanoOb()))) {
+            TekmaSrecanja igra = igraRepozitorij.findById(zs.getIdTekmaSrecanja()).orElse(null);
+            Tekma t = igra == null || igra.getSrecanje().getTekma() == null ? null
+                    : tekmaRepozitorij.najdiZVsem(igra.getSrecanje().getTekma().getId()).orElse(null);
+            if (t == null || t.getStatus() != StatusTekme.KONCANA) {
+                return null;
+            }
+            return new NapravaDto.Zadnja(t.getId(), ime(t.getPrijava1()), ime(t.getPrijava2()),
+                    t.getDobljeniNizi1(), t.getDobljeniNizi2(), true);
+        }
         if (z == null) {
             return null;
         }
@@ -532,7 +881,7 @@ public class NapraveStoritev {
             return null;
         }
         return new NapravaDto.Zadnja(t.getId(), ime(t.getPrijava1()), ime(t.getPrijava2()),
-                t.getDobljeniNizi1(), t.getDobljeniNizi2());
+                t.getDobljeniNizi1(), t.getDobljeniNizi2(), false);
     }
 
     /* Ime za del tekmovanja kot na strani Mize; zadnje kolo veje za izlocilni del. */

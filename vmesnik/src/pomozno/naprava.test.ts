@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
+import type { IgraNapraveDto, SrecanjeNapraveDto } from '../api/tipi'
 import {
   dajRdeci,
+  dajRumeni,
+  kartoniSrecanja,
+  kljucTekme,
+  naslednjaIgra,
+  tekmaIgre,
   dodajNiz,
   dodajTocko,
   kdoServira,
@@ -103,5 +109,53 @@ describe('opis naprave', () => {
       .toBe('Android tablica · Chrome')
     expect(opisNaprave('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'))
       .toBe('iPhone · Safari')
+  })
+})
+
+/* ---------- ekipno srečanje (V82) ---------- */
+
+function igra(id: number, oznaka: string, stanje: IgraNapraveDto['stanje'], miza: number | null = null): IgraNapraveDto {
+  const [a, b] = oznaka.split('-')
+  return {
+    id, zaporedje: id, oznaka, dvojice: oznaka === 'dvojice',
+    igralec1: { ime: 'I', priimek: `Dom${a}`, klub: 'Ekipa 1' },
+    igralec2: { ime: 'I', priimek: `Gost${b}`, klub: 'Ekipa 2' },
+    stanje, nizi1: 0, nizi2: 0, miza, potek: null, razlicica: 0,
+  }
+}
+
+function srecanje(igre: IgraNapraveDto[]): SrecanjeNapraveDto {
+  return {
+    idTekme: 50, idSrecanja: 7, kategorija: 'U15 ekipno', del: 'polfinale', ekipa1: 'Ekipa 1', ekipa2: 'Ekipa 2',
+    prag: 3, dobljene1: 0, dobljene2: 0, steviloNizov: 5, nizovZaZmago: 3, miza: 1, miza2: 2, postava: null, igre,
+  }
+}
+
+describe('ekipno srečanje na napravi', () => {
+  it('ključ tekme loči tekmo turnirja od tekme srečanja z istim id', () => {
+    const s = srecanje([igra(50, 'A-X', 'CAKA')])
+    const t = tekmaIgre(s, s.igre[0])
+    expect(t.id).toBe(50)
+    expect(kljucTekme(t)).toBe('i50')
+    expect(kljucTekme({ ...t, idIgre: null })).toBe('t50')
+    expect(t.del).toBe('polfinale · 50. tekma (A-X)')
+  })
+
+  it('naslednja tekma: najprej, kar vodi ta miza, nato prva prosta', () => {
+    const s = srecanje([igra(1, 'A-X', 'KONCANA'), igra(2, 'B-Y', 'CAKA', 2), igra(3, 'C-Z', 'CAKA'), igra(4, 'A-Y', 'CAKA')])
+    expect(naslednjaIgra(s, 1)?.id).toBe(3)
+    expect(naslednjaIgra(s, 2)?.id).toBe(2)
+    const vse = srecanje([igra(1, 'A-X', 'KONCANA'), igra(2, 'B-Y', 'CAKA', 2), igra(3, 'C-Z', 'NEODIGRANA')])
+    expect(naslednjaIgra(vse, 1)).toBeNull()
+  })
+
+  it('kartoni srečanja iz potekov na napravi in strežniku', () => {
+    const s = srecanje([igra(1, 'A-X', 'KONCANA'), igra(2, 'B-Y', 'CAKA')])
+    s.igre[0].potek = dajRumeni(prazenPotek(), 1)
+    const lokalni = new Map([[2, dajRdeci(dajRdeci(prazenPotek(), 2), 2)]])
+    expect(kartoniSrecanja(s, lokalni)).toEqual([
+      { igra: 'A-X', priimek: 'DomA', barva: 'rumen', stevilo: 1 },
+      { igra: 'B-Y', priimek: 'GostY', barva: 'rdec', stevilo: 2 },
+    ])
   })
 })

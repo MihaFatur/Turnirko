@@ -38,6 +38,15 @@ Organizator na strani Mize izbere, kako vodi tekme:
 | Videz | Trije predlogi (`/dev/naprava-predlogi`), lastnik je izbral **C · Koraki** v vseh štirih delih: zaslon med igro, vpis niza čez cel zaslon, časovnik čez cel zaslon, štetje točk z dvema števcema. |
 | Rok | Ni roka. |
 
+### Drugi krog (7. 12. 2026): »speljeva do konca«
+
+| Vprašanje | Odločitev |
+|---|---|
+| Zaklep tablice | Zelo pomembno: sodniku mora biti oteženo, da bi po pomoti zaprl aplikacijo ali šel med tekmo drugam. |
+| Tablice | **Android.** |
+| Kako močan zaklep | **Aplikacija + sistem**: nameščena aplikacija »Turnirko sodnik« čez cel zaslon, Nazaj/poteg/povečava ne zapustijo tekme, organizator tablico pripne s PIN-om (Turnirko ga vodi z navodili). |
+| Obseg tega kroga | **Ekipna srečanja na napravi** (+ zaklep, varnostni pregled, opozorilo na pultu, ko tablica zapusti Turnirko). Telefonska stran Mize, listki ob vlečenju in lokalni strežnik ostanejo za pozneje. |
+
 ## 3. Zasnova
 
 ### 3.1 Naprava mize (`naprava_mize`, V81)
@@ -106,11 +115,15 @@ Stran Mize (`GET …/mize`) dobi pri vsaki mizi stanje naprave in pri tekmi v ig
 - [x] **D2 stran naprave** (`/n/:koda`, `/naprava`): predlog C, `localStorage` + pošiljanje, Wake Lock, pisk.
 - [x] **D3 pult**: izbira načina vodenja, povezava naprav (QR), stanje naprave, izid in časovnik na tlorisu, opozorila (kartoni, ni prišel), listek ob klicu na mizo brez naprave.
 - [x] **D4 gledalec**: »Zdaj na mizah« in izid v živo pri tekmi.
-- [ ] **D5** pravila (narejeno), pomoč (narejeno), varnostni pregled, preverba na pravih tablicah na testu.
-- [ ] Pozneje: ekipna srečanja na napravi; lokalni strežnik v dvorani brez interneta.
+- [x] **D5** pravila, pomoč, varnostni pregled poti naprave (V81 in V82).
+- [x] **D6 zaklep tablice** (V82): manifest aplikacije sodnika, past za Nazaj, brez osvežitve in povečave, poročanje prikaza in odhoda z zaslona, »Priprava tablice«, opozorila na tlorisu.
+- [x] **D7 ekipna srečanja na napravi** (V82): postava, tekme srečanja po vrsti, dve mizi, kartoni srečanja, pult in gledalci.
+- [ ] Preverba na pravih tablicah (Android, pripenjanje, mobilni usmerjevalnik) na testu.
+- [ ] Pozneje: telefonska stran Mize s potekom; listek ob vlečenju in »Pokliči vse« za mize brez naprave; lokalni strežnik v dvorani brez interneta.
 
 ## 5. Dnevnik
 
 - 29. 11. 2026: izpraševanje lastnika, trije predlogi (`vmesnik/src/dev/NapravaPredlogi.tsx`), izbran C.
 - 29. 11. 2026 zvečer: D1–D4 zgrajeni lokalno (V81, NapraveStoritev + 13 testov, NapravaStran, OknoNaprav, PotekNaMizi, ZdajNaMizah, VZivoKontekst; logika naprave 10 testov vitest). Preverjeno na lokalnem zaledju (pg18, baza turnirko_naprave): povezava s kodo, klic na mizo, cela tekma z vpisom nizov, rdečim kartonom in potrditvijo, štetje točk s servisom, tekma brez povezave + osvežitev strani + samodejno pošiljanje ob vrnitvi strežnika, tloris organizatorja, okno naprav s QR, gledalec (Zdaj na mizah, mreža). Razvojna stran predlogov odstranjena (posnetki v `Desktop\Turnirko\naprava-predlogi`). Ni commitano.
 - 30. 11. 2026: vsi testi zaledja (1616 + 3 nove varnostne poti, NapraveDostopTest) in vmesnika (423) zeleni, gradnja vmesnika uspe. Commit na vejo `test` in objava na testno okolje (naslednji korak: preizkus s pravimi tablicami in mobilnim usmerjevalnikom).
+- 7. 12. 2026: drugi krog po odločitvah lastnika (Android, aplikacija + pripenjanje, ekipna srečanja). V82 (`naprava_mize.prikaz`, `skrita_ob`, `potek_tekme_srecanja`), `NapraveStoritev` za ekipno srečanje (postava, potek in konec tekme srečanja, dve mizi), `pomozno/zaklepNaprave.ts`, `/manifest-naprava.json`, zasloni `SrecanjeZaslon`, `PostavaZaslon`, `PripravaTablice`, `EkipnoNaMizi` na tlorisu, ekipno v »Zdaj na mizah« in mreži. Testi: `NapraveEkipnoTest` (4), `NapraveDostopTest` (postava, prikaz), vitest (3 nove). Preverjeno lokalno (baza `turnirko_naprave2`): postava z dvojicami, štiri tekme srečanja do 3 : 1, opomin iz 2. tekme pred 4., pult v živo, »Turnirko ni na zaslonu«, past za Nazaj, sprostitev mize, posamična tekma po predelavi. Zaledje 1620 testov, vmesnik 426. Commit na vejo `test` in objava na testno okolje.

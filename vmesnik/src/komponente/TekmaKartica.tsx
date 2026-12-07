@@ -194,7 +194,9 @@ function Stran({
             : vZivo
               ? (
                   <>
-                    {dobljeni(vZivo.nizi)[stran]}
+                    {vZivo.dobljene1 !== null
+                      ? (stran === 1 ? vZivo.dobljene1 : vZivo.dobljene2)
+                      : dobljeni(vZivo.nizi)[stran]}
                     {vZivo.tocke && (
                       <span className="tekma__tocke-v-zivo">
                         {stran === 1 ? vZivo.tocke.tocke1 : vZivo.tocke.tocke2}

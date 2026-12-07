@@ -32,7 +32,20 @@ export function ZdajNaMizah({ idTurnirja, vTeku }: { idTurnirja: number; vTeku: 
                   {t.kategorija} · {t.del}
                 </Link>
               </span>
-              {t.igraSe ? (
+              {t.igraSe && t.igre ? (
+                <span className="zdaj-na-mizah__izid zdaj-na-mizah__izid--ekipno">
+                  <span className="zdaj-na-mizah__nizi">{t.dobljene1} : {t.dobljene2}</span>
+                  {t.igre.map((i) => {
+                    const di = dobljeni(i.nizi)
+                    return (
+                      <span key={`${i.miza}-${i.oznaka}`} className="zdaj-na-mizah__potek">
+                        Miza {i.miza} · {i.ime1} – {i.ime2} {di[1]} : {di[2]}
+                        {i.tocke ? ` · ${i.tocke.tocke1} : ${i.tocke.tocke2}` : ''}
+                      </span>
+                    )
+                  })}
+                </span>
+              ) : t.igraSe ? (
                 <span className="zdaj-na-mizah__izid">
                   <span className="zdaj-na-mizah__nizi">{d[1]} : {d[2]}</span>
                   {t.tocke && (
