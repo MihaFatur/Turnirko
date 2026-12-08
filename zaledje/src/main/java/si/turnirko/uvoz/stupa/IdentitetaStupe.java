@@ -53,7 +53,9 @@ import si.turnirko.repozitoriji.IgralecRepozitorij;
 import si.turnirko.repozitoriji.KaderEkipeRepozitorij;
 import si.turnirko.repozitoriji.KlubRepozitorij;
 import si.turnirko.repozitoriji.PrijavaRepozitorij;
+import si.turnirko.pomozno.OdtisOsebe;
 import si.turnirko.repozitoriji.ZunanjaPovezavaRepozitorij;
+import si.turnirko.storitve.AnonimizacijaIgralcevStoritev;
 import si.turnirko.uvoz.RazdelitevImena;
 import si.turnirko.uvoz.UvozOblike;
 
@@ -100,6 +102,7 @@ public class IdentitetaStupe {
     private final ZunanjaPovezavaRepozitorij povezave;
     private final PorociloUvoza porocilo;
     private Map<Long, Oseba> znaneOsebe = Map.of();
+    private AnonimizacijaIgralcevStoritev anonimizacije;
 
     private final Map<Long, Igralec> poOsebi = new HashMap<>();
     private final Map<String, Klub> klubi = new HashMap<>();
@@ -124,6 +127,14 @@ public class IdentitetaStupe {
     /* Podatki o osebah iz vseh posnetkov (zgodovinski uvoz), glej uvod. */
     public void upostevajZnaneOsebe(Map<Long, Oseba> znane) {
         this.znaneOsebe = znane == null ? Map.of() : znane;
+    }
+
+    /* Odtisi anonimiziranih igralcev (V83): oseba, ki je zahtevala
+       anonimizacijo, se ne sme vrniti z imenom, ko jo vir prinese pod novim
+       identifikatorjem. Brez klica (testi, ki sestavijo identiteto sami) se
+       odtisi ne preverjajo; povezava po identifikatorju vira deluje vedno. */
+    public void upostevajAnonimizacije(AnonimizacijaIgralcevStoritev anonimizacije) {
+        this.anonimizacije = anonimizacije;
     }
 
     // ---------- Branje oseb iz Stupe ----------
@@ -231,6 +242,25 @@ public class IdentitetaStupe {
             if (povezan.isPresent()) {
                 osvezi(povezan.get(), o, datum);
                 return povezan.get();
+            }
+        }
+
+        /* Oseba, ki je zahtevala anonimizacijo, pod novim identifikatorjem vira:
+           zanesljiv odtis (ime ali licenca z letnikom) jo usmeri na
+           anonimiziranega, samo ime pa je pri strogem nacinu odlocitev admina. */
+        if (anonimizacije != null) {
+            Optional<Igralec> anonimiziran = anonimizacije.zanesljivZadetek(o.polnoIme(), o.rojstvo(), o.licenca());
+            if (anonimiziran.isPresent()) {
+                povezi(o, anonimiziran.get());
+                porocilo.prestej("oseb, zapisanih pod anonimiziranim igralcem");
+                return anonimiziran.get();
+            }
+            Optional<Igralec> poImenu = o.polnoIme() == null || nacin != Nacin.STROGO
+                    ? Optional.empty() : anonimizacije.zadetekPoImenu(o.polnoIme());
+            if (poImenu.isPresent()) {
+                odlocitev(o, List.of(poImenu.get()), "Ime se ujema z igralcem, ki je zahteval anonimizacijo,"
+                        + " letnik ali licenca pa ne (ali ju vir nima). Če je ista oseba, poveži z njim.");
+                return ustvari(o, datum, null);
             }
         }
 
@@ -486,6 +516,10 @@ public class IdentitetaStupe {
        namesto letnika, licenco (ce je prosta) in klub iz najnovejsega nastopa.
        Imena ne prepisuje - v registru je lahko rocno popravljeno. */
     private void osvezi(Igralec i, Oseba o, LocalDate datum) {
+        if (i.isAnonimiziran()) {
+            // vir ne vrne, kar je bilo na zahtevo osebe izbrisano (datum, licenca, klub)
+            return;
+        }
         boolean spremenjen = false;
         if (o.rojstvo() != null && i.getDatumRojstva() != null && !i.getDatumRojstva().equals(o.rojstvo())
                 && i.getDatumRojstva().getDayOfYear() == 1 && i.getDatumRojstva().getYear() == o.rojstvo().getYear()) {
@@ -572,6 +606,16 @@ public class IdentitetaStupe {
 
     // ---------- Klub ----------
 
+    /* Klub ob prijavi: iz vira, sicer igralcev. Anonimiziran igralec ga nima -
+       ob anonimnem imenu bi klub ozil krog oseb (AnonimizacijaIgralcevStoritev). */
+    public Klub klubObPrijavi(Oseba o, Igralec i) {
+        if (i.isAnonimiziran()) {
+            return null;
+        }
+        Klub klub = klub(o.klub());
+        return klub != null ? klub : i.getKlub();
+    }
+
     public Klub klub(KlubStupe k) {
         if (k == null) {
             return null;
@@ -638,11 +682,7 @@ public class IdentitetaStupe {
     /* Ime kot neurejen nabor besed brez sumnikov: "Brezovnik Aljaz" in
        "Aljaz Brezovnik" sta isto ime. */
     static String kljucImena(String polno) {
-        String[] besede = Normalizer.normalize(polno.toLowerCase(), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .replace("đ", "d")
-                .split("[^a-z]+");
-        return String.join(" ", Arrays.stream(besede).filter(b -> !b.isEmpty()).sorted().toList());
+        return OdtisOsebe.kljucImena(polno);
     }
 
     private static String opis(Oseba o) {

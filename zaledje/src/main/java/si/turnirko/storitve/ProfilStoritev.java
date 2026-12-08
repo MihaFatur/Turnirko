@@ -127,7 +127,7 @@ public class ProfilStoritev {
 
     @Transactional(readOnly = true)
     public ProfilDto profil(Long idIgralec) {
-        Igralec igralec = najdiIgralca(idIgralec);
+        Igralec igralec = najdiJavnega(idIgralec);
         List<Nastop> nastopi = nastopi(idIgralec);
         Integer rating = stanjeRepozitorij
                 .findByIgralecIdAndSistem(idIgralec, RatingStanje.SISTEM_TURNIRKO)
@@ -187,7 +187,7 @@ public class ProfilStoritev {
     @Transactional(readOnly = true)
     public ProfilZasebnoDto zasebno(Long idIgralec, String prijavnoIme) {
         dostop.preveriLastnistvo(idIgralec, prijavnoIme);
-        najdiIgralca(idIgralec);
+        najdiJavnega(idIgralec);
         List<Nastop> nastopi = nastopi(idIgralec);
         return new ProfilZasebnoDto(
                 nasprotniki(nastopi),
@@ -977,5 +977,15 @@ public class ProfilStoritev {
     private Igralec najdiIgralca(Long id) {
         return igralecRepozitorij.najdiZVsem(id)
                 .orElseThrow(() -> new NiNajdenoIzjema("Igralec z id " + id + " ne obstaja."));
+    }
+
+    /* Profil je pregled OSEBE: anonimiziran igralec (V83) ga nima. Njegove
+       tekme ostanejo v tekmovanjih, zbrane po osebi pa ne. */
+    private Igralec najdiJavnega(Long id) {
+        Igralec igralec = najdiIgralca(id);
+        if (igralec.isAnonimiziran()) {
+            throw new NiNajdenoIzjema("Profil tega igralca ni javen.");
+        }
+        return igralec;
     }
 }

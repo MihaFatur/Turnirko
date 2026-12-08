@@ -99,6 +99,18 @@ export interface IgralecDto {
   /* Število že odigranih ratinških tekem. 0 → mogoče je postaviti začetni
      rating; nizko število → rating je še provizoričen. */
   steviloTekem: number
+  /* Igralec je na svojo zahtevo anonimiziran (GDPR, V83): ime je »Anonimni
+     igralec N«, profila nima. Iskanje in primerjave ga ne ponudijo, izbirniki
+     prijav pa ga (organizator ga lahko še vedno prijavi). */
+  anonimiziran: boolean
+}
+
+/* Izid anonimizacije igralca (POST /igralci/{id}/anonimiziraj, samo admin). */
+export interface AnonimizacijaIgralcaDto {
+  igralec: IgralecPodrobenDto
+  /* Z igralcem je povezan račun osebe. Ostane povezan in nosi njeno e-pošto:
+     če oseba želi izbris vsega, ga admin izbriše na strani Dostopi. */
+  imaRacun: boolean
 }
 
 /* Šifrant z osebnimi podatki (/igralci/podrobno). Strežnik ga vrne samo

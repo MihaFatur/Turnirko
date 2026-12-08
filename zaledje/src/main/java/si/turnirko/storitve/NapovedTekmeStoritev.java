@@ -162,8 +162,13 @@ public class NapovedTekmeStoritev {
                 stran.opozorila());
     }
 
+    /* Anonimiziran igralec (V83) nima profila in zato ne napovedi. */
     private Igralec najdiIgralca(Long id) {
-        return igralecRepozitorij.najdiZVsem(id)
+        Igralec igralec = igralecRepozitorij.najdiZVsem(id)
                 .orElseThrow(() -> new NiNajdenoIzjema("Igralec z id " + id + " ne obstaja."));
+        if (igralec.isAnonimiziran()) {
+            throw new NiNajdenoIzjema("Ta igralec ni javen.");
+        }
+        return igralec;
     }
 }

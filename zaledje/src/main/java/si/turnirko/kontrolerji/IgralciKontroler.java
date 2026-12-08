@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 
+import si.turnirko.dto.AnonimizacijaIgralcaDto;
 import si.turnirko.dto.DvojnikIgralcaDto;
 import si.turnirko.dto.IgralecDto;
 import si.turnirko.dto.IgralecJavniDto;
@@ -28,6 +29,7 @@ import si.turnirko.dto.ZacetniRatingVnos;
 import si.turnirko.dto.ZdruzitevIgralcevDto;
 import si.turnirko.dto.ZdruzitevIgralcevVnos;
 import si.turnirko.dto.ZunanjaUvrstitevVnos;
+import si.turnirko.storitve.AnonimizacijaIgralcevStoritev;
 import si.turnirko.storitve.DvojnikiIgralcevStoritev;
 import si.turnirko.storitve.IgralciStoritev;
 import si.turnirko.storitve.IgralciZdruzitevStoritev;
@@ -39,13 +41,16 @@ public class IgralciKontroler {
     private final IgralciStoritev igralciStoritev;
     private final DvojnikiIgralcevStoritev dvojnikiStoritev;
     private final IgralciZdruzitevStoritev zdruzitevStoritev;
+    private final AnonimizacijaIgralcevStoritev anonimizacijaStoritev;
 
     public IgralciKontroler(IgralciStoritev igralciStoritev,
                             DvojnikiIgralcevStoritev dvojnikiStoritev,
-                            IgralciZdruzitevStoritev zdruzitevStoritev) {
+                            IgralciZdruzitevStoritev zdruzitevStoritev,
+                            AnonimizacijaIgralcevStoritev anonimizacijaStoritev) {
         this.igralciStoritev = igralciStoritev;
         this.dvojnikiStoritev = dvojnikiStoritev;
         this.zdruzitevStoritev = zdruzitevStoritev;
+        this.anonimizacijaStoritev = anonimizacijaStoritev;
     }
 
     /* Javni seznam brez osebnih podatkov - bere ga tudi gost (izbirniki
@@ -134,6 +139,14 @@ public class IgralciKontroler {
     public IgralecJavniDto zunanjaUvrstitev(@PathVariable Long id,
                                             @Valid @RequestBody ZunanjaUvrstitevVnos vnos) {
         return igralciStoritev.zunanjaUvrstitev(id, vnos);
+    }
+
+    /* Anonimizacija na zahtevo igralca (GDPR, V83): osebni podatki se izbrisejo,
+       tekme ostanejo pod »Anonimni igralec N«. Nepovratno. Samo ADMIN (veriga:
+       splosno pravilo /api/**). */
+    @PostMapping("/{id}/anonimiziraj")
+    public AnonimizacijaIgralcaDto anonimiziraj(@PathVariable Long id) {
+        return anonimizacijaStoritev.anonimiziraj(id);
     }
 
     /* Brisanje je v resnici arhiviranje - zgodovina tekem ostane. */

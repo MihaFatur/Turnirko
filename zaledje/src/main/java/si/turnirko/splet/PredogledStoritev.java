@@ -158,7 +158,8 @@ public class PredogledStoritev {
        vsakemu gostu. */
     @Transactional(readOnly = true)
     public Optional<Predogled> igralec(Long id) {
-        return igralecRepozitorij.findById(id).map(i -> {
+        // anonimiziran (V83) profila nima: povezava dobi splosen predogled
+        return igralecRepozitorij.findById(id).filter(i -> !i.isAnonimiziran()).map(i -> {
             String pot = "/igralci/" + id + "/profil";
             List<String> deli = new ArrayList<>();
             stanjeRepozitorij.findByIgralecIdAndSistem(id, RatingStanje.SISTEM_TURNIRKO)

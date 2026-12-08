@@ -37,7 +37,7 @@ public interface RatingStanjeRepozitorij extends JpaRepository<RatingStanje, Lon
     @Query("""
             SELECT i.id, k.id, r.vrednost, i.spol, r.zadnjaTekmaOb, r.zunanjaUvrstitevOb
             FROM RatingStanje r JOIN r.igralec i LEFT JOIN i.klub k
-            WHERE r.sistem = :sistem AND i.arhiviran = false
+            WHERE r.sistem = :sistem AND i.arhiviran = false AND i.anonimiziranOb IS NULL
             """)
     List<Object[]> vsiRatingi(@Param("sistem") String sistem);
 

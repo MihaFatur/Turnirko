@@ -60,7 +60,10 @@ public class DvojnikiIgralcevStoritev {
     /* Vsi nerazreseni pari, najverjetnejsi najprej (isto ime in enak datum). */
     @Transactional(readOnly = true)
     public List<DvojnikIgralcaDto> pari() {
-        List<Igralec> igralci = igralecRepozitorij.najdiAktivne();
+        // anonimizirani imajo oznako namesto imena (»Anonimni igralec 1« in »… 2« nista dvojnika)
+        List<Igralec> igralci = igralecRepozitorij.najdiAktivne().stream()
+                .filter(i -> !i.isAnonimiziran())
+                .toList();
         Set<String> zavrnjeni = zavrnjeniPari();
 
         List<PodobnostImen.Ime> imena = new ArrayList<>(igralci.size());

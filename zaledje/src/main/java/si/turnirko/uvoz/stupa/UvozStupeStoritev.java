@@ -61,6 +61,7 @@ import si.turnirko.modeli.VirTekmovanja;
 import si.turnirko.modeli.ZunanjaPovezava;
 import si.turnirko.pomozno.SlovenskaAbeceda;
 import si.turnirko.repozitoriji.UvozZagonRepozitorij;
+import si.turnirko.storitve.AnonimizacijaIgralcevStoritev;
 import si.turnirko.storitve.LestvicaLigeStoritev;
 import si.turnirko.storitve.PreracunRatingaStoritev;
 import si.turnirko.storitve.RazvrstitevStoritev;
@@ -87,6 +88,7 @@ public class UvozStupeStoritev {
     private final LestvicaLigeStoritev lestvice;
     private final PreracunRatingaStoritev preracun;
     private final UvozZagonRepozitorij zagoni;
+    private final AnonimizacijaIgralcevStoritev anonimizacije;
     private final TransactionTemplate transakcija;
     private final TransactionTemplate dnevnikTransakcija;
     private final ObjectMapper json = new ObjectMapper();
@@ -96,13 +98,15 @@ public class UvozStupeStoritev {
 
     public UvozStupeStoritev(StupaOdjemalec odjemalec, RepozitorijiUvoza repo, RazvrstitevStoritev razvrstitev,
                              LestvicaLigeStoritev lestvice, PreracunRatingaStoritev preracun,
-                             UvozZagonRepozitorij zagoni, PlatformTransactionManager upravitelj) {
+                             UvozZagonRepozitorij zagoni, AnonimizacijaIgralcevStoritev anonimizacije,
+                             PlatformTransactionManager upravitelj) {
         this.odjemalec = odjemalec;
         this.repo = repo;
         this.razvrstitev = razvrstitev;
         this.lestvice = lestvice;
         this.preracun = preracun;
         this.zagoni = zagoni;
+        this.anonimizacije = anonimizacije;
         this.transakcija = new TransactionTemplate(upravitelj);
         this.dnevnikTransakcija = new TransactionTemplate(upravitelj);
         this.dnevnikTransakcija.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -374,6 +378,7 @@ public class UvozStupeStoritev {
         IdentitetaStupe identiteta = new IdentitetaStupe(nacin, odlocitve, repo.igralci(), repo.klubi(),
                 repo.prijave(), repo.kadri(), repo.povezave(), r);
         identiteta.upostevajZnaneOsebe(znaneOsebe);
+        identiteta.upostevajAnonimizacije(anonimizacije);
         SrecanjaStupe srecanja = new SrecanjaStupe(identiteta, repo.postave(), repo.tekmeSrecanj(),
                 repo.niziSrecanj(), r);
         UskladitevStupe uskladitev = new UskladitevStupe(repo, razvrstitev, lestvice, r);

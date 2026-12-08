@@ -20,6 +20,7 @@ import si.turnirko.dto.PodobenIgralecDto;
 import si.turnirko.dto.PodobenIgralecJavniDto;
 import si.turnirko.dto.PodobniIgralciVnos;
 import si.turnirko.dto.ZunanjaUvrstitevVnos;
+import si.turnirko.izjeme.DomenskaIzjema;
 import si.turnirko.izjeme.NeveljavenVnosIzjema;
 import si.turnirko.izjeme.NiNajdenoIzjema;
 import si.turnirko.modeli.Igralec;
@@ -44,17 +45,20 @@ public class IgralciStoritev {
     private final KlubRepozitorij klubRepozitorij;
     private final RatingStanjeRepozitorij ratingStanjeRepozitorij;
     private final RatingStoritev ratingStoritev;
+    private final AnonimizacijaIgralcevStoritev anonimizacija;
 
     public IgralciStoritev(IgralecRepozitorij igralecRepozitorij,
                            KrajRepozitorij krajRepozitorij,
                            KlubRepozitorij klubRepozitorij,
                            RatingStanjeRepozitorij ratingStanjeRepozitorij,
-                           RatingStoritev ratingStoritev) {
+                           RatingStoritev ratingStoritev,
+                           AnonimizacijaIgralcevStoritev anonimizacija) {
         this.igralecRepozitorij = igralecRepozitorij;
         this.krajRepozitorij = krajRepozitorij;
         this.klubRepozitorij = klubRepozitorij;
         this.ratingStanjeRepozitorij = ratingStanjeRepozitorij;
         this.ratingStoritev = ratingStoritev;
+        this.anonimizacija = anonimizacija;
     }
 
     /* Seznam aktivnih igralcev s trenutnim Turnirko ratingom, brez
@@ -205,14 +209,24 @@ public class IgralciStoritev {
 
     @Transactional
     public IgralecJavniDto ustvari(IgralecVnos vnos) {
+        anonimizacija.preveriVpis(vnos.ime().trim(), vnos.priimek().trim(), vnos.datumRojstva(),
+                vnos.ntzsLicenca(), null);
         Igralec igralec = new Igralec();
         prepisi(igralec, vnos);
         return javniDto(igralecRepozitorij.save(igralec), null);
     }
 
+    /* Anonimiziranega igralca se ne ureja: vsak vpis imena ali datuma bi
+       vrnil, kar je bilo na zahtevo osebe izbrisano. */
     @Transactional
     public IgralecJavniDto posodobi(Long id, IgralecVnos vnos) {
         Igralec igralec = najdiIgralca(id);
+        if (igralec.isAnonimiziran()) {
+            throw new DomenskaIzjema("Igralec je anonimiziran na svojo zahtevo; njegovih podatkov ni mogoče"
+                    + " spreminjati.");
+        }
+        anonimizacija.preveriVpis(vnos.ime().trim(), vnos.priimek().trim(), vnos.datumRojstva(),
+                vnos.ntzsLicenca(), id);
         prepisi(igralec, vnos);
         return javniDto(igralec, stanje(id));
     }

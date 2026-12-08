@@ -24988,6 +24988,14 @@ button.kartoteka__meta {
   color: var(--barva-crnilo-3);
 }
 
+/* Anonimiziran na zahtevo (GDPR, V83): poln temen pravokotnik, ker zapisa ni več
+   mogoče urejati; organizator ga še vedno lahko prijavi pod oznako. */
+.kartoteka__znacka--anon {
+  padding: 3px 6px;
+  background: var(--barva-crnilo-2);
+  color: var(--barva-papir);
+}
+
 .kartoteka__znacka--prov {
   letter-spacing: normal;
   padding: 3px 6px;
@@ -25363,7 +25371,8 @@ button.kartoteka__meta {
 }
 
 .kartoteka__mobi-vrstica .kartoteka__znacka--rekr,
-.kartoteka__mobi-vrstica .kartoteka__znacka--ugib {
+.kartoteka__mobi-vrstica .kartoteka__znacka--ugib,
+.kartoteka__mobi-vrstica .kartoteka__znacka--anon {
   padding: 2px 5px;
 }
 
@@ -25588,6 +25597,14 @@ button.kartoteka__meta {
   background: var(--barva-negativna-tekst);
   border-color: var(--barva-negativna-tekst);
   color: var(--barva-na-negativni);
+}
+
+/* Onemogočen (še ni potrditve ali poteka) kot onemogočen primarni gumb: rjasta
+   ploskev bi se brala kot pripravljen gumb. */
+.zapisnik__noga .gumb--nevarno-polno:disabled {
+  background: var(--barva-polnilo);
+  border-color: var(--barva-polnilo);
+  color: var(--barva-crnilo-4);
 }
 
 .zapisnik__napaka .napaka {

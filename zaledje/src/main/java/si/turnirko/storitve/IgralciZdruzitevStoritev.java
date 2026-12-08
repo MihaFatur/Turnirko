@@ -53,6 +53,7 @@ public class IgralciZdruzitevStoritev {
     private final IgralecRepozitorij igralecRepozitorij;
     private final IgralciStoritev igralciStoritev;
     private final PreracunRatingaStoritev preracunRatingaStoritev;
+    private final AnonimizacijaIgralcevStoritev anonimizacija;
     private final TransactionTemplate transakcija;
 
     @PersistenceContext
@@ -61,10 +62,12 @@ public class IgralciZdruzitevStoritev {
     public IgralciZdruzitevStoritev(IgralecRepozitorij igralecRepozitorij,
                                     IgralciStoritev igralciStoritev,
                                     PreracunRatingaStoritev preracunRatingaStoritev,
+                                    AnonimizacijaIgralcevStoritev anonimizacija,
                                     PlatformTransactionManager upravitelj) {
         this.igralecRepozitorij = igralecRepozitorij;
         this.igralciStoritev = igralciStoritev;
         this.preracunRatingaStoritev = preracunRatingaStoritev;
+        this.anonimizacija = anonimizacija;
         this.transakcija = new TransactionTemplate(upravitelj);
     }
 
@@ -84,8 +87,12 @@ public class IgralciZdruzitevStoritev {
 
     /* Vrne dan, od katerega je treba rating sestaviti znova, ali null. */
     private LocalDate preusmeri(Long obdrzan, Long odvec) {
-        najdi(obdrzan);
-        najdi(odvec);
+        boolean anonimiziranObdrzan = najdi(obdrzan).isAnonimiziran();
+        if (najdi(odvec).isAnonimiziran() && !anonimiziranObdrzan) {
+            // zgodovina osebe, ki je zahtevala anonimizacijo, bi spet dobila ime
+            throw new DomenskaIzjema("Anonimiziranega igralca ni mogoče združiti v igralca z imenom."
+                    + " Obdrži anonimiziranega.");
+        }
         preveriTrke(obdrzan, odvec);
 
         // isti kader: odvecnikova vrstica odpade (obdrzani je ze v ekipi)
@@ -122,6 +129,23 @@ public class IgralciZdruzitevStoritev {
         // ponovno nalozena zapisa: unikatna polja odvecnega se najprej sprostijo
         Igralec ohranjen = najdi(obdrzan);
         Igralec odvecen = najdi(odvec);
+        if (anonimiziranObdrzan) {
+            /* Dvojnik iste osebe pod imenom (npr. vpisan pred anonimizacijo):
+               njegovi podatki se obdrzanemu NE prepisejo, postanejo odtisi, sam
+               pa izgubi osebne podatke. Prijave, ki so prisle z njim, izgubijo
+               klub ob prijavi kot ob anonimizaciji. */
+            anonimizacija.prevzemiDvojnika(odvecen, ohranjen);
+            odvecen.setArhiviran(true);
+            igralecRepozitorij.saveAndFlush(odvecen);
+            posodobi("UPDATE prijava SET id_klub_ob_prijavi = NULL WHERE id_igralec = ?1", obdrzan);
+            posodobi("UPDATE prijava SET id_klub_ob_prijavi_2 = NULL WHERE id_igralec_2 = ?1", obdrzan);
+            /* spremljanja, ki so prisla z dvojnikom, odpadejo kot ob anonimizaciji;
+               racun osebe (ce ga je imel dvojnik) ostane povezan - glej
+               AnonimizacijaIgralcevStoritev */
+            posodobi("DELETE FROM spremljan_igralec WHERE id_igralec = ?1", obdrzan);
+            posodobi("DELETE FROM druzina_povezava WHERE id_igralec IN (?1, ?2)", obdrzan, odvec);
+            return preracunajOd;
+        }
         String email = odvecen.getEmail();
         String telefon = odvecen.getTelefonskaSt();
         String licenca = odvecen.getNtzsLicenca();

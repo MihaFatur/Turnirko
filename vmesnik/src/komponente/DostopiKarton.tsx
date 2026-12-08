@@ -197,7 +197,8 @@ export function DostopiKarton({
   const zadetki: Izbira[] = useMemo(() => {
     if (besede.length === 0 || !zahteva || !jeIgralec) return []
     return (igralci.data ?? [])
-      .filter((i) => !idjiPredlogov.has(i.id))
+      // anonimiziranega (GDPR) ne poveži z računom: račun bi mu vrnil ime
+      .filter((i) => !idjiPredlogov.has(i.id) && !i.anonimiziran)
       .map((i) => ({ i, ime: `${i.ime} ${i.priimek}` }))
       .filter(({ ime: polno }) => ustrezaBesedam(polno, besede))
       // zadetki na začetku besede naprej (»ana« najprej Ana, nato Jana), sicer vrstni red seznama

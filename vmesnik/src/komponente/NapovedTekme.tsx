@@ -46,6 +46,8 @@ export function NapovedTekme({ idIgralec }: { idIgralec: number }) {
   /* Šifrant igralcev je za izbirnik in praviloma že v predpomnilniku (isti
      ključ kot na strani igralcev in v semaforju »Ena na ena«). */
   const igralci = useQuery({ queryKey: ['igralci'], queryFn: igralciApi.seznam })
+  // Anonimizirani (GDPR) nimajo napovedi: strežnik zanje vrne 404.
+  const javni = useMemo(() => (igralci.data ?? []).filter((i) => !i.anonimiziran), [igralci.data])
 
   const napoved = useQuery({
     queryKey: ['napoved', idIgralec, nasprotnik],
@@ -78,7 +80,7 @@ export function NapovedTekme({ idIgralec }: { idIgralec: number }) {
           oznaka="Nasprotnik"
           vidnaOznaka
           namig="Vpiši ime nasprotnika"
-          igralci={igralci.data ?? []}
+          igralci={javni}
           izkljuci={idIgralec}
           naSpremembo={nastaviNasprotnika}
         />

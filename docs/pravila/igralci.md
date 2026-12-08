@@ -83,6 +83,50 @@
     odkljuka značko, ko pravi datum izve. Testi: `DatumRojstvaUgibanTest`,
     `RegistracijaTest` (ugibanDatumRojstvaNePovezeSamodejnoInNiVPredogledu),
     `IgralciZdruzitevTest`.
+- **Anonimizacija na zahtevo osebe** (GDPR čl. 17 in 21; V83, dec 2026;
+  `AnonimizacijaIgralcevStoritev`, `POST /igralci/{id}/anonimiziraj`, samo ADMIN,
+  v kartoteki meni vrstice »Anonimiziraj (zahteva GDPR)«). Odgovor na zahtevo po
+  izbrisu, kadar tekem ni mogoče zbrisati, ker so tudi zapis nasprotnikov.
+  Nepovratna; drugič vrne 409, zapisa potem ni mogoče urejati.
+  - **Izbriše:** ime postane »Anonimni igralec N« / »Anonimna igralka N« (N =
+    največja obstoječa + 1), datum rojstva 1. 1. istega letnika z značko ugiban
+    (1. 1. 1900 ostane neznan), e-pošta, telefon, naslov, kraj, licenca, igralna
+    roka in klub na prazno, državljanstvo SLO; klub ob prijavi na vseh njegovih
+    prijavah; spremljanja, družinske povezave, oznake »ni duplikat«; ime v
+    povzetkih zagonov uvoza (`uvoz_zagon.povzetek`).
+  - **Ostane:** spol, tekme, prijave, rating in dnevnik ratinga (sidro in
+    starostni pas bereta samo letnik, zato preračun da isto), `zunanja_povezava`
+    (da sinhronizacija s Stupo nadaljuje pod anonimnim zapisom) in povezava z
+    računom (`uporabnik_check` zahteva igralca pri potrjenem računu IGRALEC).
+    **Račun izbriše admin posebej na strani Dostopi**; okno to pove, kadar račun
+    obstaja (`AnonimizacijaIgralcaDto.imaRacun`).
+  - **Javno ga ni:** profil, zasebni profil, napoved, dvoboj in predogled
+    povezave vrnejo 404 (»ni javen«); ni ga na lestvicah, v žrebu Ena na ena, v
+    parih duplikatov, v iskalnikih vmesnika (Ena na ena, napoved, lestvica,
+    povezava računa). Na seznamih tekem in prijav stoji pod oznako.
+  - **Organizator ga še vedno prijavi**: `GET /igralci` ga vrne z zastavico
+    `anonimiziran`, izbirniki organizatorja (dogodek, liga, ekipe) ga kažejo.
+  - **Ne vrne se pod imenom:** ob anonimizaciji se v `igralec_odtis` zapišejo
+    zgoščene vrednosti (SHA-256, `OdtisOsebe`) — »ime + letnik« (imena urejena
+    po besedah, brez šumnikov), »licenca + letnik« (zanesljivi) in »ime« (šibek).
+    Imena v bazi ne ostane. Ročni vpis ali popravek drugega igralca z
+    zanesljivim odtisom vrne 409 z napotkom, naj se oseba prijavi kot
+    »Anonimni igralec N«. Uvoz Stupe: zanesljiv odtis novega ID-ja ga poveže z
+    anonimnim zapisom; samo ime v načinu STROGO ustvari odločitev za admina;
+    `osvezi` anonimnega ne prepiše z virom; klub ob prijavi ostane prazen.
+  - **Združitev:** anonimnega v poimenovanega zavrne (409). Poimenovan dvojnik
+    v anonimnega: odtisi se dopolnijo iz dvojnika, dvojnik se izbriše kot
+    anonimni in arhivira, klub ob prijavi in spremljanja na obdržanem gredo
+    stran.
+  - **Česa ne pokrije:** gradnja baze od nič (`UvozUkaz` v prazno bazo) ga
+    ustvari znova — anonimizacijo je treba ponoviti. Varnostne kopije in surovi
+    posnetki Stupe na disku ga hranijo, dokler ne zastarajo. Brez letnika
+    (1900) ostane samo šibek odtis po imenu. Povezave na profil na seznamih
+    tekem vodijo na »Tega zapisa ni«.
+  - Postopek ob zahtevi: anonimiziraj v kartoteki, po potrebi izbriši račun na
+    Dostopih, osebi odgovori z info@ v enem mesecu (čl. 12(3)) in ji povej, da
+    rezultati ostajajo pri NTZS in v Stupi. Testi: `AnonimizacijaIgralcaTest`,
+    `AnonimizacijaUvozTest`, `AnonimizacijaDostopTest`.
 - **Ime pred priimkom, povsod.** Slovensko se oseba imenuje »Ana Novak« in tak
   je *vsak* izpis igralca — v zaledju ga sestavi `Igralec.polnoIme()`, v
   vmesniku pa vsako mesto, ki ime in priimek izpiše ločeno (izbirniki,

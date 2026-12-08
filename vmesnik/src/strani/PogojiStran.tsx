@@ -71,7 +71,7 @@ const V_STEVILKAH: [string, string][] = [
     'Izrezane številke s točkami za učenje in merjenje branja, brez imen; število je omejeno, odvečne se sproti brišejo.',
   ],
   ['Kratek čas', 'Dnevnik zahtev z naslovi IP, nato se prepiše.'],
-  ['Ostane', 'Rezultati tekmovanj kot zapis zgodovine tekmovanja.'],
+  ['Ostane', 'Rezultati tekmovanj kot zapis zgodovine tekmovanja; na zahtevo brez imena.'],
 ]
 
 const POGOJI: Tocka[] = [
@@ -315,8 +315,10 @@ const ZASEBNOST: Tocka[] = [
     vsebina: (
       <>
         Imaš pravico do vpogleda v svoje podatke, popravka, izbrisa, omejitve obdelave in
-        ugovora. Zahtevo pošlji na kontakt spodaj; pri rezultatih tekmovanj jo presodimo
-        posebej, ker so del javne zgodovine tekmovanja. Pritožbo lahko vložiš pri
+        ugovora. Zahtevo pošlji na kontakt spodaj; odgovorimo v enem mesecu. Rezultatov
+        tekmovanj ne brišemo, ker so tudi zapis tvojih nasprotnikov; na zahtevo pa tvoje
+        ime nadomestimo z oznako »Anonimni igralec«, izbrišemo osebne podatke in profil ter
+        te umaknemo z lestvic. Pritožbo lahko vložiš pri
         Informacijskem pooblaščencu (<a href="https://www.ip-rs.si">www.ip-rs.si</a>).
       </>
     ),

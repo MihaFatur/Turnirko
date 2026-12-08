@@ -97,6 +97,12 @@ public class Igralec {
     @Column(name = "rekreativni_vstop", nullable = false)
     private boolean rekreativniVstop = false;
 
+    /* Igralec je na svojo zahtevo anonimiziran (V83, AnonimizacijaIgralcevStoritev):
+       osebni podatki so izbrisani, tekme ostanejo pod imenom »Anonimni igralec N«.
+       Takega zapisa ni mogoce urejati in nima javnega profila. */
+    @Column(name = "anonimiziran_ob")
+    private LocalDateTime anonimiziranOb;
+
     @Column(name = "ustvarjen_ob", nullable = false, updatable = false)
     private LocalDateTime ustvarjenOb;
 
@@ -168,6 +174,10 @@ public class Igralec {
 
     public boolean isRekreativniVstop() { return rekreativniVstop; }
     public void setRekreativniVstop(boolean rekreativniVstop) { this.rekreativniVstop = rekreativniVstop; }
+
+    public LocalDateTime getAnonimiziranOb() { return anonimiziranOb; }
+    public void setAnonimiziranOb(LocalDateTime anonimiziranOb) { this.anonimiziranOb = anonimiziranOb; }
+    public boolean isAnonimiziran() { return anonimiziranOb != null; }
 
     public LocalDateTime getUstvarjenOb() { return ustvarjenOb; }
     public LocalDateTime getPosodobljenOb() { return posodobljenOb; }

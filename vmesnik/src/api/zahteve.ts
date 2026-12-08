@@ -3,6 +3,7 @@
 
 import { api } from './odjemalec'
 import type {
+  AnonimizacijaIgralcaDto,
   BranjaTurnirjaDto,
   BranjeListkaDto,
   BranjeZapisnikaDto,
@@ -484,6 +485,10 @@ export const igralciApi = {
     api.posodobi<IgralecDto>(`/igralci/${id}`, vnos),
   /* Brisanje je v resnici arhiviranje - zgodovina tekem ostane. */
   arhiviraj: (id: number) => api.izbrisi(`/igralci/${id}`),
+  /* Anonimizacija na zahtevo igralca (GDPR, samo admin, nepovratno): osebni
+     podatki se izbrišejo, tekme ostanejo pod »Anonimni igralec N«. */
+  anonimiziraj: (id: number) =>
+    api.objavi<AnonimizacijaIgralcaDto>(`/igralci/${id}/anonimiziraj`),
   /* Postavitveni (začetni) Turnirko rating za novinca; dovoljen le pred prvo
      odigrano tekmo. */
   nastaviZacetniRating: (id: number, vrednost: number) =>

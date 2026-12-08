@@ -364,8 +364,7 @@ final class PreslikavaTurnirjaStupe {
                             continue;
                         }
                         pr = new Prijava(d, igralec);
-                        Klub klub = identiteta.klub(o.klub());
-                        pr.setKlubObPrijavi(klub != null ? klub : igralec.getKlub());
+                        pr.setKlubObPrijavi(identiteta.klubObPrijavi(o, igralec));
                         poIgralcu.put(igralec.getId(), pr);
                     }
                     case DVOJICE -> {
@@ -388,10 +387,8 @@ final class PreslikavaTurnirjaStupe {
                         }
                         pr = new Prijava(d, i1);
                         pr.nastaviSoigralca(i2);
-                        Klub k1 = identiteta.klub(o1.klub());
-                        Klub k2 = identiteta.klub(o2.klub());
-                        pr.setKlubObPrijavi(k1 != null ? k1 : i1.getKlub());
-                        pr.setKlubObPrijavi2(k2 != null ? k2 : i2.getKlub());
+                        pr.setKlubObPrijavi(identiteta.klubObPrijavi(o1, i1));
+                        pr.setKlubObPrijavi2(identiteta.klubObPrijavi(o2, i2));
                         poIgralcu.put(i1.getId(), pr);
                         poIgralcu.put(i2.getId(), pr);
                     }

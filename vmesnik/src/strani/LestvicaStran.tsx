@@ -291,6 +291,7 @@ export function LestvicaStran() {
       .filter(
         (i) =>
           !naLestvici.has(i.id) &&
+          !i.anonimiziran &&
           ustrezaBesedam(`${i.ime} ${i.priimek} ${i.klub?.ime ?? ''}`, besede),
       )
       .slice(0, NAJVEC_DRUGJE)

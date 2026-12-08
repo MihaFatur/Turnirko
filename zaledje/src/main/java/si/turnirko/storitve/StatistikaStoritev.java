@@ -140,8 +140,10 @@ public class StatistikaStoritev {
            lestvice IZPADE in ne pristane med igralci brez ratinga: igralec s
            stiristo tekmami ni novinec, cetudi danes ne igra vec. */
         Set<Long> skriti = skritiZLestvice(vsi.stream().map(Igralec::getId).toList(), zdaj);
+        // anonimiziran na svojo zahtevo (V83) na javni lestvici ne stoji
         List<Igralec> igralci = vsi.stream()
                 .filter(i -> !skriti.contains(i.getId()))
+                .filter(i -> !i.isAnonimiziran())
                 .toList();
         Map<Long, Integer> ratingi = ratingiPoIgralcu(
                 igralci.stream().map(Igralec::getId).toList(), zdaj);
@@ -365,8 +367,8 @@ public class StatistikaStoritev {
         if (idPrvega.equals(idDrugega)) {
             throw new NeveljavenVnosIzjema("Za dvoboj izberi dva razlicna igralca.");
         }
-        Igralec prvi = najdiIgralca(idPrvega);
-        Igralec drugi = najdiIgralca(idDrugega);
+        Igralec prvi = najdiJavnega(idPrvega);
+        Igralec drugi = najdiJavnega(idDrugega);
         Map<Long, Integer> ratingi = ratingiPoIgralcu(List.of(idPrvega, idDrugega));
 
         int zmagePrvega = 0;
@@ -467,13 +469,17 @@ public class StatistikaStoritev {
         /* Kdo ima odigrano tekmo, je za vse zahtevke isto in stane dva prehoda
            cez vse tekme (~240 ms na kopiji produkcije), zato pride iz
            predpomnilnika. Zreb sam ostane ob vsakem klicu: mesa se kopija. */
+        // anonimiziran (V83) nima dvoboja, zato ne pride v zreb ne kot nasprotnik
+        Set<Long> anonimizirani = new HashSet<>(igralecRepozitorij.idjiAnonimiziranih());
         List<Long> kandidati = new ArrayList<>(kandidatiZaPar());
+        kandidati.removeAll(anonimizirani);
         Collections.shuffle(kandidati, nakljucje);
 
         for (int i = 0; i < kandidati.size() && i < POSKUSOV_ZREBA; i++) {
             Long id = kandidati.get(i);
             Set<Long> nasprotniki = new LinkedHashSet<>(tekmaRepozitorij.nasprotniki(id));
             nasprotniki.addAll(tekmaSrecanjaRepozitorij.nasprotniki(id));
+            nasprotniki.removeAll(anonimizirani);
             if (!nasprotniki.isEmpty()) {
                 List<Long> izbira = new ArrayList<>(nasprotniki);
                 return new NakljucniParDto(id, izbira.get(nakljucje.nextInt(izbira.size())));
@@ -501,7 +507,9 @@ public class StatistikaStoritev {
        igrala. Doleti novo namestitev in bazo, kjer so vsi nasprotniki
        izzrebanih igralcev arhivirani. */
     private NakljucniParDto parBrezMedsebojnih() {
-        List<Igralec> aktivni = igralecRepozitorij.najdiAktivne();
+        List<Igralec> aktivni = igralecRepozitorij.najdiAktivne().stream()
+                .filter(i -> !i.isAnonimiziran())
+                .toList();
         if (aktivni.size() < 2) {
             throw new NiNajdenoIzjema("Za nakljucni par sta potrebna vsaj dva igralca.");
         }
@@ -630,5 +638,15 @@ public class StatistikaStoritev {
     private Igralec najdiIgralca(Long id) {
         return igralecRepozitorij.najdiZVsem(id)
                 .orElseThrow(() -> new NiNajdenoIzjema("Igralec z id " + id + " ne obstaja."));
+    }
+
+    /* Igralec za pregled osebe (dvoboj): anonimiziran na svojo zahtevo (V83) ga
+       nima - tekme so na voljo le v tekmovanjih, ne zbrane po osebi. */
+    private Igralec najdiJavnega(Long id) {
+        Igralec igralec = najdiIgralca(id);
+        if (igralec.isAnonimiziran()) {
+            throw new NiNajdenoIzjema("Ta igralec ni javen.");
+        }
+        return igralec;
     }
 }

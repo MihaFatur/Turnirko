@@ -19,6 +19,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { igralciApi, klubiApi, krajiApi } from '../api/zahteve'
 import type {
+  AnonimizacijaIgralcaDto,
   DvojnikIgralcaDto,
   IgralecDto,
   IgralecPodrobenDto,
@@ -121,6 +122,8 @@ export function IgralciStran() {
   const [urejanje, nastaviUrejanje] = useState<'nov' | IgralecPodrobenDto | null>(null)
   /* Igralec, za katerega cakamo potrditev arhiviranja. */
   const [arhiviranec, nastaviArhiviranca] = useState<IgralecDto | null>(null)
+  /* Igralec, ki ga admin anonimizira na njegovo zahtevo (GDPR). */
+  const [anonimiziranec, nastaviAnonimiziranca] = useState<IgralecDto | null>(null)
   /* Igralec, ki mu postavljamo začetni rating (le pred prvo tekmo). */
   const [postavljanec, nastaviPostavljanca] = useState<IgralecDto | null>(null)
   /* Igralec, ki mu vpisujemo rating z zunanje lestvice (dovoljeno tudi po
@@ -556,6 +559,7 @@ export function IgralciStran() {
                     onZacetni={nastaviPostavljanca}
                     onZunanja={nastaviZunanjegaGosta}
                     onArhiviraj={nastaviArhiviranca}
+                    onAnonimiziraj={nastaviAnonimiziranca}
                   />
                 ) : (
                   <SeznamNamizje
@@ -574,6 +578,7 @@ export function IgralciStran() {
                     onZacetni={nastaviPostavljanca}
                     onZunanja={nastaviZunanjegaGosta}
                     onArhiviraj={nastaviArhiviranca}
+                    onAnonimiziraj={nastaviAnonimiziranca}
                   />
                 )}
 
@@ -625,6 +630,14 @@ export function IgralciStran() {
           igralec={arhiviranec}
           onPotrdi={() => arhiviranje.mutate(arhiviranec.id)}
           onZapri={() => nastaviArhiviranca(null)}
+        />
+      )}
+
+      {anonimiziranec && (
+        <AnonimizirajOkno
+          igralec={anonimiziranec}
+          onZapri={() => nastaviAnonimiziranca(null)}
+          onAnonimiziran={() => odjemalec.invalidateQueries({ queryKey: ['igralci'] })}
         />
       )}
 
@@ -705,6 +718,7 @@ interface DejanjaSeznama {
   onZacetni: (igralec: IgralecDto) => void
   onZunanja: (igralec: IgralecDto) => void
   onArhiviraj: (igralec: IgralecDto) => void
+  onAnonimiziraj: (igralec: IgralecDto) => void
 }
 
 /* Gumb »⋯« in njegov meni (Uredi, Postavi/Popravi začetni rating, Zunanja
@@ -740,14 +754,17 @@ function MeniIgralca({
           className={'kartoteka__meni' + (navzgor ? ' kartoteka__meni--gor' : '')}
           role="menu"
         >
-          <button
-            type="button"
-            role="menuitem"
-            className="kartoteka__meni-postavka"
-            onClick={() => d.izMenija(() => d.onUredi(igralec as IgralecPodrobenDto))}
-          >
-            Uredi
-          </button>
+          {/* anonimiziranega strežnik ne pusti urejati (podatki so izbrisani) */}
+          {!igralec.anonimiziran && (
+            <button
+              type="button"
+              role="menuitem"
+              className="kartoteka__meni-postavka"
+              onClick={() => d.izMenija(() => d.onUredi(igralec as IgralecPodrobenDto))}
+            >
+              Uredi
+            </button>
+          )}
           {igralec.steviloTekem === 0 && (
             <button
               type="button"
@@ -774,6 +791,16 @@ function MeniIgralca({
           >
             Arhiviraj
           </button>
+          {!igralec.anonimiziran && (
+            <button
+              type="button"
+              role="menuitem"
+              className="kartoteka__meni-postavka kartoteka__meni-postavka--nevarno"
+              onClick={() => d.izMenija(() => d.onAnonimiziraj(igralec))}
+            >
+              Anonimiziraj (zahteva GDPR)
+            </button>
+          )}
         </div>
       )}
     </>
@@ -821,6 +848,7 @@ function ImeVrstice({
     <div className="kartoteka__igralec">
       <span className="kartoteka__ime">{igralec.ime}</span>
       <span className="kartoteka__priimek">{igralec.priimek}</span>
+      {igralec.anonimiziran && <ZnackaAnonimiziran />}
       {rekreativec && (
         <span
           className="kartoteka__znacka kartoteka__znacka--rekr"
@@ -829,7 +857,7 @@ function ImeVrstice({
           Rekr.
         </span>
       )}
-      {datumUgiban && (
+      {datumUgiban && !igralec.anonimiziran && (
         <span
           className="kartoteka__znacka kartoteka__znacka--ugib"
           title="Datum rojstva je ugiban (približek, ne točen podatek)"
@@ -841,6 +869,19 @@ function ImeVrstice({
         <span className="kartoteka__znacka kartoteka__znacka--dup">Duplikat?</span>
       )}
     </div>
+  )
+}
+
+/* Anonimiziran na svojo zahtevo: letnik je 1. 1. (ugiban), zato značka
+   »Ugib.« ob njej ne pove ničesar in se ne kaže. */
+function ZnackaAnonimiziran() {
+  return (
+    <span
+      className="kartoteka__znacka kartoteka__znacka--anon"
+      title="Anonimiziran na svojo zahtevo (GDPR): osebni podatki so izbrisani, profila ni"
+    >
+      Anon.
+    </span>
   )
 }
 
@@ -1109,6 +1150,7 @@ function SeznamTelefon({ vrstice, ...d }: DejanjaSeznama & { vrstice: IgralecDto
               <span className="kartoteka__mobi-ime-vrsta">
                 <span className="kartoteka__ime">{igralec.ime}</span>
                 <span className="kartoteka__priimek">{igralec.priimek}</span>
+                {igralec.anonimiziran && <ZnackaAnonimiziran />}
                 {podroben?.rekreativniVstop && (
                   <span
                     className="kartoteka__znacka kartoteka__znacka--rekr"
@@ -1117,7 +1159,7 @@ function SeznamTelefon({ vrstice, ...d }: DejanjaSeznama & { vrstice: IgralecDto
                     Rekr.
                   </span>
                 )}
-                {podroben?.datumRojstvaUgiban && (
+                {podroben?.datumRojstvaUgiban && !igralec.anonimiziran && (
                   <span
                     className="kartoteka__znacka kartoteka__znacka--ugib"
                     title="Datum rojstva je ugiban (približek, ne točen podatek)"
@@ -1323,6 +1365,106 @@ function ZdruzitevOkno({
           disabled={pending}
         >
           {pending ? 'Združujem …' : 'Združi'}
+        </button>
+      </div>
+    </ModalnoOkno>
+  )
+}
+
+/* Anonimizacija na zahtevo igralca (GDPR, čl. 17 in 21). Nepovratna, zato jo
+   admin potrdi z vpisom imena, kot ga pozna oseba. Po njej okno pove, pod
+   katero oznako igralec zdaj nastopa in ali je treba izbrisati še račun. */
+function AnonimizirajOkno({
+  igralec,
+  onZapri,
+  onAnonimiziran,
+}: {
+  igralec: IgralecDto
+  onZapri: () => void
+  onAnonimiziran: () => void
+}) {
+  const ime = polnoIme(igralec)
+  const [potrditev, nastaviPotrditev] = useState('')
+  const anonimizacija = useMutation({
+    mutationFn: () => igralciApi.anonimiziraj(igralec.id),
+    onSuccess: onAnonimiziran,
+  })
+  const izid: AnonimizacijaIgralcaDto | undefined = anonimizacija.data
+  const ujema = potrditev.trim().toLocaleLowerCase('sl') === ime.toLocaleLowerCase('sl')
+
+  if (izid) {
+    return (
+      <ModalnoOkno zapisnik brezObrazca naslov="Igralec je anonimiziran" onZapri={onZapri}>
+        <p className="zapisnik__besedilo">
+          {ime} zdaj nastopa kot <strong>{polnoIme(izid.igralec)}</strong>. Profil, mesto na
+          lestvici in osebni podatki so izbrisani, tekme ostanejo pod novo oznako. Sinhronizacija
+          s Stupo in vpis organizatorja ga ne bosta ustvarila znova.
+        </p>
+        {izid.imaRacun && (
+          <p className="zapisnik__besedilo">
+            Z igralcem je povezan uporabniški račun, ki nosi e-pošto osebe. Če oseba želi izbris
+            vseh podatkov, račun izbriši na strani Dostopi.
+          </p>
+        )}
+        <p className="zapisnik__besedilo">
+          Osebi odgovori v enem mesecu od prejema zahteve in ji povej, da so rezultati še vedno
+          objavljeni pri NTZS in v Stupi.
+        </p>
+        <div className="zapisnik__noga">
+          <button type="button" className="gumb gumb--glavni" onClick={onZapri}>
+            Zapri
+          </button>
+        </div>
+      </ModalnoOkno>
+    )
+  }
+
+  return (
+    <ModalnoOkno
+      zapisnik
+      brezObrazca
+      naslov="Anonimizacija igralca"
+      onZapri={() => {
+        if (!anonimizacija.isPending) onZapri()
+      }}
+    >
+      <p className="zapisnik__besedilo">
+        Za zahtevo osebe po izbrisu podatkov (GDPR). <strong>{ime}</strong> bo nastopal kot
+        »Anonimni igralec«: ime, datum rojstva (ostane letnik), e-pošta, telefon, naslov, licenca
+        in klub se izbrišejo, profila in mesta na lestvici ni več. Tekme ostanejo, ker so tudi
+        zapis nasprotnikov, rating vseh se ne spremeni.
+      </p>
+      <p className="zapisnik__besedilo">
+        <strong>Tega ni mogoče razveljaviti.</strong>
+      </p>
+      <label className="zapisnik__polje">
+        <span className="zapisnik__oznaka">Za potrditev vpiši ime in priimek</span>
+        <input
+          value={potrditev}
+          autoComplete="off"
+          autoFocus
+          onChange={(dogodek) => nastaviPotrditev(dogodek.target.value)}
+        />
+      </label>
+      <div className="zapisnik__napaka">
+        <SporociloNapake napaka={anonimizacija.error} />
+      </div>
+      <div className="zapisnik__noga">
+        <button
+          type="button"
+          className="gumb"
+          onClick={onZapri}
+          disabled={anonimizacija.isPending}
+        >
+          Prekliči
+        </button>
+        <button
+          type="button"
+          className="gumb gumb--nevarno-polno"
+          onClick={() => anonimizacija.mutate()}
+          disabled={!ujema || anonimizacija.isPending}
+        >
+          {anonimizacija.isPending ? 'Anonimiziram …' : 'Anonimiziraj'}
         </button>
       </div>
     </ModalnoOkno>

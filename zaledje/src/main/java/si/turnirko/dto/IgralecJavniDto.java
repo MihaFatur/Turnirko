@@ -34,7 +34,11 @@ public record IgralecJavniDto(
         Integer rating, // trenutni Turnirko rating; null, ce igralec se ni igral
         // stevilo ze odigranih ratinskih tekem; nizko stevilo -> rating je
         // se provizoricen (isti pomen kot v IgralecDto)
-        int steviloTekem
+        int steviloTekem,
+        /* Igralec je na svojo zahtevo anonimiziran (V83): ime je »Anonimni
+           igralec N«, profila ni. Vmesnik ga zato ne ponudi v iskanju ali
+           primerjavi, organizator pa ga lahko se vedno prijavi na tekmovanje. */
+        boolean anonimiziran
 ) {
 
     /* Dan, na katerega se izpelje starostni pas, je parameter in ne
@@ -51,7 +55,8 @@ public record IgralecJavniDto(
                 StarostniPas.izpelji(igralec.getDatumRojstva(), danes),
                 KlubDto.iz(igralec.getKlub()),
                 rating,
-                steviloTekem
+                steviloTekem,
+                igralec.isAnonimiziran()
         );
     }
 }

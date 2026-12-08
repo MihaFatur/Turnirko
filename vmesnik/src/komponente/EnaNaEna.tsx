@@ -109,7 +109,8 @@ export function EnaNaEna({ pokaziZgodovino = false }: Lastnosti) {
 
   const premalo = (igralci.data?.length ?? 0) < 2
   const d = veljavniPar ? dvoboj.data : undefined
-  const seznam = igralci.data ?? []
+  // Anonimizirani (GDPR) nimajo profila ne dvoboja: v izbirniku jih ni.
+  const seznam = useMemo(() => (igralci.data ?? []).filter((i) => !i.anonimiziran), [igralci.data])
 
   return (
     <div className={'enanaena' + (pokaziZgodovino ? '' : ' enanaena--strnjen')}>

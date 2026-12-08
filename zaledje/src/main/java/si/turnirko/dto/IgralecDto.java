@@ -32,7 +32,9 @@ public record IgralecDto(
         boolean datumRojstvaUgiban,
         /* Isti izpeljani pas kot v IgralecJavniDto: stran Igralci filtrira po
            njem, datum rojstva pa mora ostati le tu, pri adminu. */
-        StarostniPas starostniPas
+        StarostniPas starostniPas,
+        // igralec je na svojo zahtevo anonimiziran (V83): zapisa ni mogoce urejati
+        boolean anonimiziran
 ) {
 
     public static IgralecDto iz(Igralec igralec, Integer rating) {
@@ -58,7 +60,8 @@ public record IgralecDto(
                 steviloTekem,
                 igralec.isRekreativniVstop(),
                 igralec.isDatumRojstvaUgiban(),
-                StarostniPas.izpelji(igralec.getDatumRojstva(), LocalDate.now())
+                StarostniPas.izpelji(igralec.getDatumRojstva(), LocalDate.now()),
+                igralec.isAnonimiziran()
         );
     }
 }

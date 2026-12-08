@@ -61,7 +61,12 @@ public interface IgralecRepozitorij extends JpaRepository<Igralec, Long> {
     @Query("SELECT i FROM Igralec i LEFT JOIN FETCH i.klub")
     List<Igralec> najdiVseSKlubom();
 
-    /* Razdeljena imena registra - slovar za razdelitev novih imen. */
-    @Query("SELECT i.ime, i.priimek FROM Igralec i")
+    /* Razdeljena imena registra - slovar za razdelitev novih imen. Oznaka
+       anonimiziranega (»Anonimni igralec 1«) ni ime. */
+    @Query("SELECT i.ime, i.priimek FROM Igralec i WHERE i.anonimiziranOb IS NULL")
     List<Object[]> imenaInPriimki();
+
+    /* Id-ji anonimiziranih igralcev (V83) - javni agregati jih izpustijo. */
+    @Query("SELECT i.id FROM Igralec i WHERE i.anonimiziranOb IS NOT NULL")
+    List<Long> idjiAnonimiziranih();
 }
