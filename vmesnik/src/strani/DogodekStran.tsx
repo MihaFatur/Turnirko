@@ -30,7 +30,7 @@
    Končana tekma z vpisanimi točkami pa vsakemu gledalcu odpre okno z nizi. */
 import { VZivoKontekst, useMapaVZivo } from '../pomozno/vZivo'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { branjeListkovApi, dogodkiApi, igralciApi, turnirjiApi } from '../api/zahteve'
@@ -90,7 +90,7 @@ import { RocniSkupineOkno } from '../komponente/RocniSkupineOkno'
 import { IzlocilniZrebDel, RocnaMrezaZaDogodek } from '../komponente/IzlocilniZreb'
 import { SvPriprava } from '../komponente/SvPriprava'
 import { SvRegijaDel } from '../komponente/SvRegija'
-import { VsebinaSkupine, opisSkupine } from '../komponente/VsebinaSkupine'
+import { SkupinePregled, type SekcijaSkupin } from '../komponente/SkupinePregled'
 import { ListekTekmeOkno } from '../komponente/ListekTekmeOkno'
 import { NiziTekmeOkno, type StranTekme } from '../komponente/NiziTekmeOkno'
 import { SporociloNapake } from '../komponente/SporociloNapake'
@@ -2042,8 +2042,11 @@ function Tekmovanje({
   )
 }
 
-/* ---------- Pogled: skupine kot zložljive vrstice ---------- */
+/* ---------- Pogled: skupine (ploščice + matrika) ---------- */
 
+/* Prenova 8. 12. 2026 (design_handoff_skupine_matrika, DESIGN.md 5l): ploščice z mini
+   lestvico, izbrana se razpre v matriko ali tekme po kolih (SkupinePregled). SV regija
+   ima svoj pogled (SvRegijaDel) in ostaja pri zložljivih vrsticah. */
 function Skupine({
   podatki,
   klik,
@@ -2051,11 +2054,15 @@ function Skupine({
   podatki: MrezaDto
   klik?: KlikTekme
 }) {
-  /* Odprta je vedno največ ena skupina; klik na isto jo zapre. */
-  const [odprta, nastaviOdprto] = useState<number | null>(null)
   const ekipno = podatki.dogodek.disciplina === 'EKIPNO'
   /* Format TOP nima izločilnega dela, zato tam nihče ne "napreduje". */
   const napreduje = podatki.dogodek.sistemTekmovanja === 'SKUPINE_IZLOCILNI' ? 2 : undefined
+  /* Povezava na skupino (?skupina=A) jo odpre ob prihodu; sicer je na namizju zaprta. */
+  const [parametri] = useSearchParams()
+  const zeljena = parametri.get('skupina')?.trim().toUpperCase() ?? null
+  const zacetna = zeljena
+    ? podatki.skupine.find((s) => s.oznaka.toUpperCase() === zeljena || String(s.id) === zeljena)?.id ?? null
+    : null
 
   if (podatki.skupine.length === 0) {
     return <p className="obvestilo">Skupine še niso ustvarjene.</p>
@@ -2072,7 +2079,7 @@ function Skupine({
     .sort((a, b) => (a.prvoMesto ?? 0) - (b.prvoMesto ?? 0))
   const ostale = podatki.skupine.filter((s) => !zaMesta.includes(s))
   const stopnje = [...new Set(ostale.map((s) => s.stopnja))].sort((a, b) => a - b)
-  const sekcije = stopnje.map((stopnja) => ({
+  const sekcije: SekcijaSkupin[] = stopnje.map((stopnja) => ({
     kljuc: String(stopnja),
     naslov: stopnja === 1 ? 'Predtekmovanje' : `${stopnja}. stopnja`,
     skupine: ostale.filter((s) => s.stopnja === stopnja),
@@ -2082,43 +2089,17 @@ function Skupine({
   } else if (sekcije.length > 1) {
     sekcije[sekcije.length - 1].naslov = 'Finalne skupine'
   }
+  if (sekcije.length === 1) sekcije[0].naslov = null
 
   return (
-    <div>
-      <div className="seznam-glava seznam-glava--skupine">
-        <span>Skupina</span>
-        <span>{ekipno ? 'Ekipe' : 'Igralci'}</span>
-        <span className="seznam-glava__desno">Podrobno</span>
-      </div>
-      {sekcije.map((sekcija) => (
-        <div key={sekcija.kljuc}>
-          {sekcije.length > 1 && <p className="podnaslov-sekcije">{sekcija.naslov}</p>}
-          <div className="skupine-seznam">
-            {sekcija.skupine.map((skupina) => (
-              <SkupinaVrstica
-                key={skupina.id}
-                oznaka={skupina.oznaka}
-                opis={opisSkupine(skupina, ekipno)}
-                odprta={odprta === skupina.id}
-                naPreklop={() =>
-                  nastaviOdprto((prej) => (prej === skupina.id ? null : skupina.id))
-                }
-              >
-                <VsebinaSkupine
-                  skupina={skupina}
-                  tekme={podatki.tekme.filter(
-                    (t) => t.faza === 'SKUPINA' && t.idSkupina === skupina.id,
-                  )}
-                  klik={klik}
-                  napreduje={napreduje}
-                  ekipno={ekipno}
-                />
-              </SkupinaVrstica>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
+    <SkupinePregled
+      podatki={podatki}
+      sekcije={sekcije}
+      klik={klik}
+      napreduje={napreduje}
+      ekipno={ekipno}
+      zacetnaIzbrana={zacetna}
+    />
   )
 }
 

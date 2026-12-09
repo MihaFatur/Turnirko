@@ -43,6 +43,10 @@ interface Lastnosti {
   /* Delovna ploskev čez cel zaslon (»Popravi mrežo«): črna glava, brez okvira,
      vlečenje z miško. Lupina kot pri zeloSiroko. */
   celZaslon?: boolean
+  /* Okno izračuna kroga (prenova skupin, 8. 12. 2026): 640 px, črna glava, na telefonu
+     spodnji list do 90 % višine. Lupina kot pri razdeljeno; vsebino izriše KrogOkno.
+     Klik na zastor okno zapre (samo branje, nič se ne izgubi). */
+  krog?: boolean
   /* Dodaten razred okna (stran Mize, prenova 24. 11. 2026: okno stoji 140 px pod vrhom in
      ima na telefonu lastno glavo). Samo kljuka za CSS, vsebine okna ne spreminja. */
   razred?: string
@@ -65,6 +69,7 @@ export function ModalnoOkno({
   spodaj,
   zeloSiroko,
   celZaslon,
+  krog,
   razred,
   skritNaslov,
   onZapri,
@@ -129,6 +134,7 @@ export function ModalnoOkno({
     + (spodaj ? ' modal--spodaj' : '')
     + (zeloSiroko ? ' modal--zelo-siroko' : '')
     + (celZaslon ? ' modal--cel-zaslon' : '')
+    + (krog ? ' modal--krog' : '')
     + (razred ? ' ' + razred : '')
 
   const delovna = zeloSiroko || celZaslon
@@ -140,6 +146,7 @@ export function ModalnoOkno({
         + (spodaj ? ' modal__zastor--spodaj' : '')
         + (zeloSiroko ? ' modal__zastor--zelo-siroko' : '')
         + (celZaslon ? ' modal__zastor--cel-zaslon' : '')
+        + (krog ? ' modal__zastor--krog' : '')
       }
       onClick={delovna ? undefined : onZapri}
     >
@@ -152,7 +159,7 @@ export function ModalnoOkno({
         aria-label={naslov}
         onClick={(dogodek) => dogodek.stopPropagation()}
       >
-        {razdeljeno || delovna ? (
+        {razdeljeno || delovna || krog ? (
           children
         ) : zapisnik ? (
           <>

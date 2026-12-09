@@ -177,6 +177,7 @@ const MizeZaslonPosnetki = import.meta.env.DEV
   : null
 const DiagnozaBranjaPosnetek = import.meta.env.DEV ? lazy(() => import('./dev/DiagnozaBranjaPosnetek')) : null
 const NapravaListekPosnetki = import.meta.env.DEV ? lazy(() => import('./dev/NapravaListekPosnetki')) : null
+const SkupinePosnetki = import.meta.env.DEV ? lazy(() => import('./dev/SkupinePosnetki')) : null
 
 export function App() {
   return (
@@ -293,6 +294,7 @@ export function App() {
       />
       <Route element={<Postavitev />}>
         {MizePosnetki && <Route path="/dev/mize/:id" element={<Suspense fallback={null}><MizePosnetki /></Suspense>} />}
+        {SkupinePosnetki && <Route path="/dev/skupine" element={<Suspense fallback={null}><SkupinePosnetki /></Suspense>} />}
         <Route index element={<DomacaStran />} />
         <Route path="/turnirji" element={<TurnirjiStran />} />
         <Route path="/turnirji/:id" element={<TurnirStran />} />

@@ -891,6 +891,45 @@ Prototip nima vrstične višine: besedilo brez nje je `normal`, ne 1,5 iz telesa
 ploskvi `line-height: normal`; škatle z izrecno širino v prototipu so `content-box`
 (okno skupin 1180 + 2 px, desni stolpci 340/300 + 3 px, tekma 2. kola 270 + 2 px).
 
+### 5l. Izjema: Skupine — ploščice in matrika (december 2026)
+
+Odločitev lastnika (8. 12. 2026, predaja `design_handoff_skupine_matrika`, varianta 1b): zavihek
+Skupine turnirja s skupinskim sistemom ni več seznam lestvic, ampak **ploščice** (mini lestvica
+vsake skupine) in **ena odprta skupina** pod vrsto, v kateri je ploščica. Odprta skupina ima dva
+pogleda: **Matrika** (križna tabela, privzeto) in **Po kolih**. Na telefonu so ploščice vodoraven
+trak, matrika ima stolpce s številkami mest. Komponente `SkupinePregled`, `KrogOkno`,
+`ModalnoOkno krog`, logika v `pomozno/skupine.ts`; razredi `.skupine-pogled*`, `.ploscica-skupine*`,
+`.ploskev-skupine*`, `.izbirnik-pogleda*`, `.matrika*`, `.matrika-tel*`, `.kola-skupine*`,
+`.skupine-trak*`, `.krog-okno*` v zadnjem razdelku `slog.css`. Sistem SV regija in krožni sistem
+ostaneta pri lestvici z gumbom »Kako je bil izračunan krog?«.
+
+Izjeme, ki jih je lastnik izrecno izbral:
+
+1. **Ploščice v mreži po tri** (5.1 prepoveduje vrsto enakih kartic): ploščica je podatek
+   (mini lestvica, stanje, palica napredka), ne okras. Brez radija in sence. Stolpcev je 3, 2 ali 1
+   po širini (`steviloStolpcev`), zareza ploskve kaže na odprto ploščico.
+2. **Polne črne ploskve**: izbrana ploščica, glava okna kroga in diagonala matrike.
+3. **Barvne podlage celic** (mehka zelena = zmaga, rjasta = poraz, modra = v igri) kot nosilec
+   izida. Izid je vedno izpisan, legenda je pod tabelo, zato barva ni edini nosilec.
+4. **Oklepaj kroga**: 3 px modra črta ob mestih izenačenih; je gumb (namizje) oz. mesto je gumb
+   (telefon) in odpre okno kroga **za ta krog**: končna mesta, merila po vrsti, dokaz (tekme med
+   izenačenimi) in »Zakaj ne šteje cela skupina?«. Okno ima 640 px, črno glavo, na telefonu je
+   spodnji list do 90 % višine.
+
+Odstopanja od prototipa (po izbiri lastnika ali predaje):
+
+- **Rating v matriki je poravnan desno** v svojem stolpcu 72 px (tudi glava), da stoji bližje
+  celicam; prototip ga ima levo takoj za imenom. Lastnik, 8. 12. 2026.
+- **Po kolih** barva izid po zmagovalcu (zmaga zelena, poraz rjasta), kot pravi README predaje;
+  prototip barva po vrstici.
+- Matrika, ki ne gre v širino (5 igralcev pri 900 px), se drsi vodoravno v sebi, stran ne.
+
+Preverjanje: razvojna pot `/dev/skupine?stanje=…&naprava=namizje|telefon` (`dev/SkupinePosnetki`,
+podatki iz `skupine-podatki.js` predaje, okno se odpre s pravim klikom na oklepaj). Merilo je
+prototip `Posnetki 1b.dc.html` v istem brezglavem Chromu; z izvzeto glavo strani in stolpcem
+ratinga se vseh 12 stanj ujema na 0,00–0,05 % pikslov (največ Po kolih zaradi barv po
+zmagovalcu). Ostanek so oblike črk iz različnih virov pisav (Google Fonts proti fontsource).
+
 ---
 
 ## 6. Tisk (listki, zapisnik NTZS)

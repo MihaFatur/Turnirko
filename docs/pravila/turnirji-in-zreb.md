@@ -26,10 +26,17 @@
   `SKUPINE_IZLOCILNI`). Izlocilno mrezo gradi ena metoda
   (`ZrebStoritev.zgradiIzlocilnoMrezo`), da jo delita oba sistema.
 - **Izračun kroga je viden gledalcu** (nov. 2026; `KrogDto`, `SkupinaDto.krogi`,
-  `MrezaDto.krogi`, `IzracunKrogaOkno`; odločitve lastnika). Pod lestvico vseh
-  turnirskih sistemov s skupinami in krožnega sistema je gumb »Kako je bil
-  izračunan krog?«, samo kadar je v lestvici krog; odpre okno (ne razpira se pod
-  tabelo). Lestvica lige ima svoje pravilo in tega nima.
+  `MrezaDto.krogi`, `IzracunKrogaOkno`; odločitve lastnika). Pod lestvico
+  krožnega sistema in SV regije je gumb »Kako je bil izračunan krog?«, samo
+  kadar je v lestvici krog; odpre okno (ne razpira se pod tabelo). Lestvica lige
+  ima svoje pravilo in tega nima.
+  - **Turnirski sistemi s skupinami** (prenova 8. 12. 2026, matrika skupine,
+    DESIGN.md 5l): gumba ni; izenačene poveže moder oklepaj ob mestih (telefon:
+    tap na modro mesto z znakom °). Odpre `KrogOkno` **samo za ta krog** (skupina
+    ima lahko dva kroga): končna mesta, merila po vrsti z oznako, katero je
+    odločilo, dokaz (mini matrika tekem med izenačenimi) in »Zakaj ne šteje cela
+    skupina?«. Vir je isti `KrogDto`; besedila sestavi `pomozno/skupine.ts`
+    (testi `skupine.test.ts`), pravil razvrščanja vmesnik še vedno ne računa.
   - **Nastane sproti med razvrščanjem** (`RazvrstitevStoritev.ZapisKroga`) in se ne
     računa znova: vmesnik pravil ne pozna, zato razlaga ne more trditi nečesa,
     česar razvrstitev ni storila.

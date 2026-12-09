@@ -589,7 +589,7 @@ export const REZULTATI: Clanek[] = [
       {
         tip: 'nasvet',
         besedilo:
-          'Pod lestvico skupine je gumb **Kako je bil izračunan krog?**, kadar je bil krog. Pokaže tabelo meril, ki so odločila — uporabno, ko te igralec vpraša, zakaj je tretji.',
+          'V matriki skupine izenačene poveže **moder oklepaj** ob mestih; klik nanj (na telefonu tap na modro mesto z °) odpre izračun kroga: merila po vrsti, katero je odločilo, in tekme med izenačenimi — uporabno, ko te igralec vpraša, zakaj je tretji. Pri krožnem sistemu in SV regiji je pod lestvico gumb **Kako je bil izračunan krog?**.',
       },
       {
         tip: 'odstavek',

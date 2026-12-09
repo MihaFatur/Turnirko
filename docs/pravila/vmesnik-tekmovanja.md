@@ -175,6 +175,20 @@
   Skupine z več stopnjami (skupine za mesta) so razdeljene z naslovi
   stopenj; tekma za 3. mesto in tolažilna mreža stojita pod glavno mrežo
   (`TolazilniDel`).
+- **Zavihek Skupine je ploščice + ena odprta skupina** (`SkupinePregled`,
+  prenova 8. 12. 2026, DESIGN.md 5l; velja za turnirske sisteme s skupinami,
+  tudi ekipne in skupine za mesta; krožni sistem in SV regija ostaneta pri
+  `Lestvica`). Ploščica je mini lestvica s stanjem (»V teku« / »Končana« /
+  »Ni začeta«) in palico odigranih tekem; klik odpre skupino pod njeno vrsto, drug
+  klik jo zapre, odprta je največ ena. Pogled Matrika / Po kolih je skupen
+  vsem skupinam (preklop ne zapre skupine). `?skupina=A` (oznaka ali id) odpre
+  skupino ob prihodu, npr. iz povezave na tekmo. Celica matrike in tekma v
+  pogledu Po kolih upoštevata isti `KlikTekme` kot seznam tekem (organizatorju
+  vnos, gledalcu točke); tekma v igri kaže živi izid iz `VZivoKontekst`. Ime
+  v matriki vodi na profil igralca (pri dvojicah in ekipah ni povezave). Na
+  telefonu so ploščice vodoraven trak, zavihki podnavigacije pa so poravnani
+  levo (`justify-content: flex-start`; namizni `space-between` jih je pri
+  390 px raztegnil čez vso širino).
 - **Zapisnik srečanja na telefonu ni tabela** (`ZapisnikMobi` v
   `SrecanjeStran`, razdelek »Zapisnik na telefonu« v `slog.css`; oktober 2026).
   Tabela petih stolpcev je bila pri 375 px široka 500 px: stolpec gostov je
