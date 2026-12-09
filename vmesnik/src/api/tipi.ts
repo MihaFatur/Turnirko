@@ -3753,6 +3753,10 @@ export interface PotekDto {
   servisPrvi: 1 | 2 | null
   timeout1: boolean
   timeout2: boolean
+  /* niz, v katerem je bil time-out vzet (listek, 8. 12. 2026); pri starejših zapisih
+     na napravi manjka */
+  timeoutNiz1: number | null
+  timeoutNiz2: number | null
   rumeni1: boolean
   rumeni2: boolean
   rdeci1: number

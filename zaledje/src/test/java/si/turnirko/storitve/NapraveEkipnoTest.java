@@ -247,7 +247,7 @@ class NapraveEkipnoTest extends IntegracijskiTest {
 
     private static PotekDto potekNizov(List<NizVnos> nizi) {
         return new PotekDto(PotekDto.Nacin.NIZ, nizi, null, null, false, false, false, false, 0, 0, null, null,
-                System.currentTimeMillis());
+                System.currentTimeMillis(), null, null);
     }
 
     private static NapravaVnosi.Potek potek(String zeton, Tekma t, NapravaDto.Igra igra, int razlicica,

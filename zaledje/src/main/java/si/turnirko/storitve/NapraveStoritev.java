@@ -524,8 +524,10 @@ public class NapraveStoritev {
                 || tocke.tocke1() > NAJVEC_TOCK || tocke.tocke2() > NAJVEC_TOCK)) {
             throw new NeveljavenVnosIzjema("Točke niza morajo biti med 0 in " + NAJVEC_TOCK + ".");
         }
+        // niz time-outa ima pomen samo, ce je stran time-out vzela
         return new PotekDto(p.nacin(), nizi, tocke, p.servisPrvi(), p.timeout1(), p.timeout2(),
-                p.rumeni1(), p.rumeni2(), p.rdeci1(), p.rdeci2(), p.casovnik(), p.niPrisel(), p.zacetekOb());
+                p.rumeni1(), p.rumeni2(), p.rdeci1(), p.rdeci2(), p.casovnik(), p.niPrisel(), p.zacetekOb(),
+                p.timeout1() ? p.timeoutNiz1() : null, p.timeout2() ? p.timeoutNiz2() : null);
     }
 
     /* Izid iz poteka: odigrana tekma potrebuje odlocene nize, predaja delni izid. */
@@ -758,7 +760,7 @@ public class NapraveStoritev {
                 : new PotekDto.Casovnik(p.casovnik().vrsta(), p.casovnik().zacetekOb() + zamik, p.casovnik().trajanje());
         return new PotekDto(p.nacin(), p.nizi(), p.tocke(), p.servisPrvi(), p.timeout1(), p.timeout2(),
                 p.rumeni1(), p.rumeni2(), p.rdeci1(), p.rdeci2(), c, p.niPrisel(),
-                p.zacetekOb() == null ? null : p.zacetekOb() + zamik);
+                p.zacetekOb() == null ? null : p.zacetekOb() + zamik, p.timeoutNiz1(), p.timeoutNiz2());
     }
 
     private NapravaDto.Stanje stanjeNaprave(NapravaMize n) {

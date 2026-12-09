@@ -1,32 +1,37 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IgraNapraveDto, SrecanjeNapraveDto } from '../api/tipi'
+import type { IgraNapraveDto, PotekDto, SrecanjeNapraveDto } from '../api/tipi'
 import {
+  brisi,
   dajRdeci,
   dajRumeni,
   kartoniSrecanja,
   kljucTekme,
+  naprej,
   naslednjaIgra,
+  nastaviRdeci,
+  nastaviRumeni,
+  nizIzVnosa,
+  odpriOdmor,
+  prazenVnos,
+  preklopiRdeci,
+  prenesiKartone,
   tekmaIgre,
   dodajNiz,
   dodajTocko,
   kdoServira,
   konecNizaVeljaven,
-  nizIzPorazenca,
   odstraniZadnjiNiz,
   opisNaprave,
   prazenPotek,
+  tipka,
+  vpisiNiz,
   vzemiTimeout,
   zmagovalecTekme,
+  type VnosListka,
 } from './naprava'
 
 describe('pravila niza', () => {
-  it('izid iz zmagovalca in točk poraženca', () => {
-    expect(nizIzPorazenca(1, 7)).toEqual({ tocke1: 11, tocke2: 7 })
-    expect(nizIzPorazenca(2, 10)).toEqual({ tocke1: 10, tocke2: 12 })
-    expect(nizIzPorazenca(1, 14)).toEqual({ tocke1: 16, tocke2: 14 })
-  })
-
   it('konec niza', () => {
     expect(konecNizaVeljaven({ tocke1: 11, tocke2: 9 })).toBe(true)
     expect(konecNizaVeljaven({ tocke1: 11, tocke2: 10 })).toBe(false)
@@ -91,15 +96,88 @@ describe('kartoni in time-out', () => {
     expect(p.tocke).toBeNull()
   })
 
-  it('time-out enkrat na stran', () => {
-    const p = vzemiTimeout(prazenPotek(), 2, 500)
+  it('time-out enkrat na stran, z nizom, v katerem je bil vzet', () => {
+    const p = vzemiTimeout({ ...prazenPotek(), nizi: [{ tocke1: 11, tocke2: 8 }] }, 2, 500)
     expect(p.timeout2).toBe(true)
+    expect(p.timeoutNiz2).toBe(2)
+    expect(p.timeoutNiz1).toBeNull()
     expect(p.casovnik).toEqual({ vrsta: 'TIMEOUT_2', zacetekOb: 500, trajanje: 60 })
     expect(vzemiTimeout(p, 2, 900)).toBe(p)
   })
 
+  it('kartoni na listku: vklop in izklop brez kazni v točkah', () => {
+    let p = nastaviRumeni(prazenPotek(), 1, true)
+    expect(p.rumeni1).toBe(true)
+    p = nastaviRumeni(p, 1, false)
+    expect(p.rumeni1).toBe(false)
+    expect(preklopiRdeci(0, 1)).toBe(1)
+    expect(preklopiRdeci(1, 1)).toBe(0)
+    expect(preklopiRdeci(2, 1)).toBe(0)
+    expect(preklopiRdeci(0, 2)).toBe(2)
+    expect(preklopiRdeci(1, 2)).toBe(2)
+    expect(preklopiRdeci(2, 2)).toBe(1)
+    p = nastaviRdeci(p, 2, 2)
+    expect(p.rdeci2).toBe(2)
+    expect(p.tocke).toBeNull()
+  })
+
   it('prva točka zapiše začetek igre', () => {
     expect(dodajTocko(prazenPotek('TOCKE'), 1, 42).zacetekOb).toBe(42)
+  })
+})
+
+describe('listek: vpis niza s tipkovnico', () => {
+  const vnos = (x: Partial<VnosListka>): VnosListka => ({ ...prazenVnos(2), ...x })
+
+  it('dve števki ali števka 3–9 in 0 premakneta vpis na prazno drugo polje', () => {
+    let v = tipka(prazenVnos(2), '1')
+    expect(v).toMatchObject({ 1: '1', polje: 1, svez: false })
+    v = tipka(v, '1')
+    expect(v).toMatchObject({ 1: '11', 2: '', polje: 2, svez: true })
+    v = tipka(v, '7')
+    expect(v).toMatchObject({ 1: '11', 2: '7', polje: 2, svez: false })
+    expect(tipka(prazenVnos(0), '0')).toMatchObject({ 1: '0', polje: 2 })
+    expect(tipka(prazenVnos(0), '5')).toMatchObject({ 1: '5', polje: 2 })
+    expect(tipka(prazenVnos(0), '2')).toMatchObject({ 1: '2', polje: 1 })
+  })
+
+  it('polno drugo polje vpisa ne premakne; vodilna 0 in tretja števka', () => {
+    const v = tipka(tipka(vnos({ 1: '11', polje: 2, svez: true }), '1'), '0')
+    expect(v).toMatchObject({ 1: '11', 2: '10', polje: 2, svez: false })
+    expect(tipka(vnos({ 1: '0', svez: false }), '7')).toMatchObject({ 1: '7' })
+    expect(tipka(vnos({ 1: '11', svez: false, 2: '3' }), '4')).toMatchObject({ 1: '4', polje: 1 })
+    expect(tipka(vnos({ 1: '9', svez: true, 2: '11' }), '5')).toMatchObject({ 1: '5', polje: 1 })
+  })
+
+  it('brisanje in naprej', () => {
+    expect(brisi(vnos({ 1: '11', svez: false }))).toMatchObject({ 1: '1' })
+    expect(brisi(vnos({ 1: '11', svez: true }))).toMatchObject({ 1: '' })
+    expect(brisi(vnos({ 1: '11', 2: '', polje: 2 }))).toMatchObject({ polje: 1, svez: false })
+    expect(naprej(vnos({ polje: 1, svez: false }))).toMatchObject({ polje: 2, svez: true })
+    expect(nizIzVnosa(vnos({ 1: '11', 2: '' }))).toBeNull()
+    expect(nizIzVnosa(vnos({ 1: '12', 2: '10' }))).toEqual({ tocke1: 12, tocke2: 10 })
+  })
+
+  it('odmor brez niza, vpis zapre časovnik, popravek zamenja niz', () => {
+    let p: PotekDto = { ...prazenPotek(), zacetekOb: 1, nizi: [{ tocke1: 11, tocke2: 8 }] }
+    p = odpriOdmor(p, 1000)
+    expect(p.casovnik).toEqual({ vrsta: 'ODMOR', zacetekOb: 1000, trajanje: 60 })
+    expect(p.nizi).toHaveLength(1)
+    p = vpisiNiz(p, 1, { tocke1: 9, tocke2: 11 }, 3)
+    expect(p.casovnik).toBeNull()
+    expect(p.nizi).toEqual([{ tocke1: 11, tocke2: 8 }, { tocke1: 9, tocke2: 11 }])
+    p = vpisiNiz(p, 0, { tocke1: 7, tocke2: 11 }, 3)
+    expect(p.nizi[0]).toEqual({ tocke1: 7, tocke2: 11 })
+  })
+
+  it('popravek, ki tekmo odloči prej, odreže nize za odločilnim', () => {
+    const p = {
+      ...prazenPotek(),
+      nizi: [{ tocke1: 11, tocke2: 8 }, { tocke1: 9, tocke2: 11 }, { tocke1: 11, tocke2: 7 }, { tocke1: 12, tocke2: 10 }],
+    }
+    const q = vpisiNiz(p, 1, { tocke1: 11, tocke2: 9 }, 3)
+    expect(q.nizi).toHaveLength(3)
+    expect(zmagovalecTekme(q.nizi, 3)).toBe(1)
   })
 })
 
@@ -156,6 +234,20 @@ describe('ekipno srečanje na napravi', () => {
     expect(kartoniSrecanja(s, lokalni)).toEqual([
       { igra: 'A-X', priimek: 'DomA', barva: 'rumen', stevilo: 1 },
       { igra: 'B-Y', priimek: 'GostY', barva: 'rdec', stevilo: 2 },
+    ])
+  })
+
+  it('kartoni preidejo na listek naslednje tekme istih igralcev in se ne podvojijo', () => {
+    const s = srecanje([igra(1, 'A-X', 'KONCANA'), igra(2, 'A-Y', 'KONCANA'), igra(3, 'B-X', 'CAKA')])
+    s.igre[0].potek = dajRdeci(dajRumeni(prazenPotek(), 2), 2)
+    const t = tekmaIgre(s, s.igre[2])
+    const p = prenesiKartone(prazenPotek(), t, kartoniSrecanja(s, new Map()))
+    expect(p).toMatchObject({ rumeni1: false, rdeci1: 0, rumeni2: true, rdeci2: 1 })
+    s.igre[1].potek = { ...prazenPotek(), rumeni1: true }
+    s.igre[2].potek = p
+    expect(kartoniSrecanja(s, new Map())).toEqual([
+      { igra: 'A-X', priimek: 'GostX', barva: 'rdec', stevilo: 1 },
+      { igra: 'A-Y', priimek: 'DomA', barva: 'rumen', stevilo: 1 },
     ])
   })
 })

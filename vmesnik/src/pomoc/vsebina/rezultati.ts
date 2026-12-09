@@ -321,9 +321,9 @@ export const REZULTATI: Clanek[] = [
         postavke: [
           'V **Uredi dvorano** odkljukaj **Naprave na mizah**. V črni vrstici se pokaže gumb **Naprave**.',
           'V oknu **Naprave** pri mizi pritisni **Poveži napravo**. Na tablici odpri kamero in slikaj kodo QR, ali v brskalniku odpri stran **/naprava** in vpiši kodo pod njo. Koda velja 15 minut in samo enkrat; naprava ostane povezana do konca zadnjega dne turnirja.',
-          'Tekmo pokliči kot sicer. Naprava mize zapiska in pokaže igralca, klub in kategorijo. Sodnik začne z **Ogrevanje · 2 min** (to je začetek tekme) ali **Začni brez ogrevanja**.',
-          'Po vsakem nizu sodnik tapne **Konec niza**, izbere, kdo je dobil, in vpiše točke poraženca (11 ali več si naprava izračuna sama). Steče odmor 1 minuto. Namesto vpisa nizov lahko sodnik šteje točke v živo; takrat naprava kaže tudi servis.',
-          'Ob koncu sodnik pritisne **Potrdi konec tekme**. Izid je takoj vpisan, miza se sprosti in dobiš predlog naslednje tekme. Napako popraviš s popravkom rezultata kot sicer.',
+          'Tekmo pokliči kot sicer. Naprava mize zapiska in pokaže igralca, klub in kategorijo. Zaslon je narejen po papirnatem sodniškem listku. Sodnik začne z **Ogrevanje · 2:00** (to je začetek tekme) ali **Začni 1. niz**.',
+          'Po vsakem nizu sodnik tapne **Konec N. niza** in natipka točke obeh igralcev; odmor 1 minuta teče med vpisom. Že vpisan niz popravi s tapom nanj. Namesto vpisa nizov lahko sodnik v meniju **Več** izbere štetje točk v živo; takrat naprava kaže tudi servis.',
+          'Ob koncu sodnik pritisne **Podpiši in oddaj**. Izid je takoj vpisan, miza se sprosti in dobiš predlog naslednje tekme. Napako popraviš s popravkom rezultata kot sicer.',
         ],
       },
       {

@@ -39,6 +39,8 @@ export function prazenPotek(nacin: PotekDto['nacin'] = 'NIZ'): PotekDto {
     servisPrvi: null,
     timeout1: false,
     timeout2: false,
+    timeoutNiz1: null,
+    timeoutNiz2: null,
     rumeni1: false,
     rumeni2: false,
     rdeci1: 0,
@@ -56,13 +58,6 @@ export function konecNizaVeljaven(n: NizVnos): boolean {
   const vec = Math.max(n.tocke1, n.tocke2)
   const manj = Math.min(n.tocke1, n.tocke2)
   return manj >= 0 && ((vec === 11 && manj <= 9) || (vec > 11 && vec - manj === 2))
-}
-
-/* Izid niza je določen z zmagovalcem in točkami poraženca: do 9 točk je 11, od 10
-   naprej dve več. Sodnik zato vpiše samo dve stvari. */
-export function nizIzPorazenca(zmagovalec: Stran, tockePorazenca: number): NizVnos {
-  const vec = tockePorazenca <= 9 ? 11 : tockePorazenca + 2
-  return zmagovalec === 1 ? { tocke1: vec, tocke2: tockePorazenca } : { tocke1: tockePorazenca, tocke2: vec }
 }
 
 export function dobljeni(nizi: NizVnos[]): { 1: number; 2: number } {
@@ -97,6 +92,8 @@ export function kazenRdecega(n: number): number {
 export const rdeci = (p: PotekDto, s: Stran) => (s === 1 ? p.rdeci1 : p.rdeci2)
 export const rumeni = (p: PotekDto, s: Stran) => (s === 1 ? p.rumeni1 : p.rumeni2)
 export const timeout = (p: PotekDto, s: Stran) => (s === 1 ? p.timeout1 : p.timeout2)
+/* Niz, v katerem je bil time-out vzet (null tudi pri zapisih pred listkom, 8. 12. 2026). */
+export const timeoutNiz = (p: PotekDto, s: Stran): number | null => (s === 1 ? p.timeoutNiz1 : p.timeoutNiz2) ?? null
 
 /* ---------- spremembe (vsaka vrne nov potek) ---------- */
 
@@ -113,9 +110,10 @@ export function zacni(p: PotekDto, zdaj: number): PotekDto {
 export function vzemiTimeout(p: PotekDto, s: Stran, zdaj: number): PotekDto {
   if (timeout(p, s)) return p
   const vrsta: VrstaCasovnika = s === 1 ? 'TIMEOUT_1' : 'TIMEOUT_2'
+  const niz = p.nizi.length + 1
   return {
     ...p,
-    ...(s === 1 ? { timeout1: true } : { timeout2: true }),
+    ...(s === 1 ? { timeout1: true, timeoutNiz1: niz } : { timeout2: true, timeoutNiz2: niz }),
     casovnik: { vrsta, zacetekOb: zdaj, trajanje: TRAJANJE[vrsta] },
   }
 }
@@ -179,6 +177,96 @@ export function nastaviNacin(p: PotekDto, nacin: PotekDto['nacin']): PotekDto {
   return { ...p, nacin, tocke: nacin === 'TOCKE' ? { tocke1: 0, tocke2: 0 } : null }
 }
 
+/* ---------- listek: sodnik natipka točke obeh igralcev (predaja 3a, 8. 12. 2026) ----------
+   Zaslon je papirnati sodniški listek: vsak niz je vrstica, sodnik v polji niza natipka
+   točke obeh igralcev, kot bi jih napisal na papir. Vpis je lokalno stanje vmesnika
+   (VnosListka), v potek gre šele potrjen niz. */
+
+export interface VnosListka {
+  /* niz, ki se vpisuje (0 = 1. niz) */
+  i: number
+  1: string
+  2: string
+  polje: Stran
+  /* polje je pravkar izbrano: prva števka zamenja njegovo vsebino */
+  svez: boolean
+  /* popravek že vpisanega niza (brez odmora) */
+  popravek: boolean
+}
+
+export const prazenVnos = (i: number, polje: Stran = 1): VnosListka =>
+  ({ i, 1: '', 2: '', polje, svez: true, popravek: false })
+
+/* Konec niza: steče odmor, niz se še ne doda (sodnik ga vpisuje med odmorom). */
+export function odpriOdmor(p: PotekDto, zdaj: number): PotekDto {
+  return { ...p, zacetekOb: zacetek(p, zdaj), casovnik: { vrsta: 'ODMOR', zacetekOb: zdaj, trajanje: TRAJANJE.ODMOR } }
+}
+
+/* Vpiše niz i (doda ali zamenja) in zapre časovnik (odmor se s tem konča). Če popravek
+   odloči tekmo prej, nizi za odločilnim odpadejo: strežnik po odločenem nizu nobenega
+   ne sprejme (NiziPravila). */
+export function vpisiNiz(p: PotekDto, i: number, niz: NizVnos, zaZmago: number): PotekDto {
+  const nizi = [...p.nizi]
+  nizi[i] = niz
+  const d = { 1: 0, 2: 0 }
+  let konec = nizi.length
+  for (let k = 0; k < nizi.length; k++) {
+    d[nizi[k].tocke1 > nizi[k].tocke2 ? 1 : 2]++
+    if (d[1] >= zaZmago || d[2] >= zaZmago) {
+      konec = k + 1
+      break
+    }
+  }
+  return { ...p, nizi: nizi.slice(0, konec), casovnik: null }
+}
+
+/* Tipka s števko. Prva števka svežega polja zamenja vsebino, vodilna 0 se zamenja, tretja
+   števka začne znova. Ko polje ne more več rasti (dve števki ali števka, ki ne začne
+   10–29) in je drugo polje prazno, gre vpis na drugo polje. */
+export function tipka(v: VnosListka, stevka: string): VnosListka {
+  const p = v.polje
+  const o = druga(p)
+  let zdaj = v.svez ? '' : v[p]
+  if (zdaj.length >= 2) zdaj = ''
+  const nova = zdaj === '0' ? stevka : zdaj + stevka
+  const x: VnosListka = { ...v, [p]: nova, svez: false }
+  if ((nova.length === 2 || (stevka !== '1' && stevka !== '2')) && v[o] === '') {
+    x.polje = o
+    x.svez = true
+  }
+  return x
+}
+
+/* ⌫: zadnja števka; prazno polje B vrne vpis na A. */
+export function brisi(v: VnosListka): VnosListka {
+  const p = v.polje
+  if (v[p] === '') return { ...v, polje: p === 2 ? 1 : p, svez: false }
+  return { ...v, [p]: v.svez ? '' : v[p].slice(0, -1), svez: false }
+}
+
+/* →: na drugo polje. */
+export const naprej = (v: VnosListka): VnosListka => ({ ...v, polje: druga(v.polje), svez: true })
+
+/* Natipkan izid niza; null, dokler eno polje manjka. */
+export function nizIzVnosa(v: VnosListka): NizVnos | null {
+  if (v[1] === '' || v[2] === '') return null
+  return { tocke1: Number(v[1]), tocke2: Number(v[2]) }
+}
+
+/* Kartoni na listku se vklapljajo z dotikom, brez kazni v točkah: sodnik jih upošteva v
+   izidu, ki ga natipka. */
+export function nastaviRumeni(p: PotekDto, s: Stran, dan: boolean): PotekDto {
+  return { ...p, ...(s === 1 ? { rumeni1: dan } : { rumeni2: dan }) }
+}
+
+export function nastaviRdeci(p: PotekDto, s: Stran, n: number): PotekDto {
+  return { ...p, ...(s === 1 ? { rdeci1: n } : { rdeci2: n }) }
+}
+
+/* Okence rdečega »+n«: prižgano ga ugasne (ostanejo nižji), sicer prižge do n. Tretjega
+   (poziv vrhovnemu sodniku) v okencih ni. */
+export const preklopiRdeci = (trenutno: number, n: 1 | 2) => (trenutno >= n ? n - 1 : n)
+
 /* ---------- ekipno srečanje (V82) ---------- */
 
 /* Ključ tekme na napravi: tekma turnirja ali tekma ekipnega srečanja (id-ja sta iz
@@ -212,22 +300,44 @@ export function naslednjaIgra(s: SrecanjeNapraveDto, miza: number): IgraNapraveD
   return cakajo.find((i) => i.miza === miza) ?? cakajo.find((i) => i.miza === null) ?? null
 }
 
+export interface KartonSrecanja { igra: string; priimek: string; barva: 'rumen' | 'rdec'; stevilo: number }
+
 /* Kartoni, dani v srečanju (po ITTF opomin velja za celo ekipno srečanje: naslednji
-   prekršek istega igralca je rdeči karton). */
-export function kartoniSrecanja(s: SrecanjeNapraveDto, lokalni: Map<number, PotekDto>):
-  { igra: string; priimek: string; barva: 'rumen' | 'rdec'; stevilo: number }[] {
-  const kartoni: { igra: string; priimek: string; barva: 'rumen' | 'rdec'; stevilo: number }[] = []
+   prekršek istega igralca je rdeči karton). Igralec je naveden enkrat, z najtežjim
+   kartonom in tekmo, v kateri ga je dobil (prenos na listek naslednje tekme ga ne
+   podvoji). */
+export function kartoniSrecanja(s: SrecanjeNapraveDto, lokalni: Map<number, PotekDto>): KartonSrecanja[] {
+  const teza = (k: KartonSrecanja) => (k.barva === 'rumen' ? 0 : k.stevilo)
+  const kartoni = new Map<string, KartonSrecanja>()
   for (const igra of s.igre) {
     const p = lokalni.get(igra.id) ?? igra.potek
     if (!p) continue
     for (const st of STRANI) {
       const i = st === 1 ? igra.igralec1 : igra.igralec2
       const r = rdeci(p, st)
-      if (r > 0) kartoni.push({ igra: igra.oznaka, priimek: i.priimek, barva: 'rdec', stevilo: r })
-      else if (rumeni(p, st)) kartoni.push({ igra: igra.oznaka, priimek: i.priimek, barva: 'rumen', stevilo: 1 })
+      const k: KartonSrecanja | null = r > 0 ? { igra: igra.oznaka, priimek: i.priimek, barva: 'rdec', stevilo: r }
+        : rumeni(p, st) ? { igra: igra.oznaka, priimek: i.priimek, barva: 'rumen', stevilo: 1 }
+        : null
+      const prej = k && kartoni.get(k.priimek)
+      if (k && (!prej || teza(k) > teza(prej))) kartoni.set(k.priimek, k)
     }
   }
-  return kartoni
+  return [...kartoni.values()]
+}
+
+/* Listek nove tekme srečanja začne s kartoni, ki so jih njeni igralci dobili v prejšnjih
+   tekmah (rdeči pomeni tudi opomin). Par dvojic se ujema po kateremkoli priimku. */
+export function prenesiKartone(p: PotekDto, t: TekmaNapraveDto, kartoni: KartonSrecanja[]): PotekDto {
+  let x = p
+  for (const s of STRANI) {
+    const imena = (s === 1 ? t.igralec1 : t.igralec2).priimek.split(' / ')
+    for (const k of kartoni) {
+      if (!k.priimek.split(' / ').some((pr) => imena.includes(pr))) continue
+      x = nastaviRumeni(x, s, true)
+      if (k.barva === 'rdec') x = nastaviRdeci(x, s, Math.max(rdeci(x, s), Math.min(2, k.stevilo)))
+    }
+  }
+  return x
 }
 
 /* ---------- prikaz ---------- */

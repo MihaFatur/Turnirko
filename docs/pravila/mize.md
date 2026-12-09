@@ -319,14 +319,24 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   drug (pult), je odgovor 409 in podatki ostanejo na napravi za organizatorja.
 - »Ni prišel« je samo polje poteka: pult pokaže opozorilo, brez boja vpiše organizator.
 - Kartoni po ITTF: rumeni = opomin (enkrat), rdeči 1. = +1 točka nasprotniku, 2. = +2,
-  3. = poziv organizatorju. Pri štetju točk naprava kazen prišteje sama, pri vpisu niza
-  sodnika opomni. Kartoni so zapisani v poteku, na izid ne vplivajo drugače.
+  3. = poziv organizatorju. Pri štetju točk naprava kazen prišteje sama; pri vpisu niza
+  (Listek) kazenskih točk ne prišteje nihče, sodnik jih upošteva v izidu, ki ga natipka,
+  tretjega rdečega v okencih ni. Kartoni so zapisani v poteku, na izid ne vplivajo drugače.
 
 ### Vmesnik
 
 - **Naprava** (`strani/NapravaStran.tsx`, `/naprava`, `/n/:koda`): predlog C »Koraki«
-  (lastnik 29. 11. 2026). Igralec 1 vedno levo. Ogrevanje (2 min) je začetek igre, sicer
-  prvi vpis. Odmor 1 min steče sam po vsakem nizu, time-out 1 min enkrat na stran. Ob
+  (lastnik 29. 11. 2026) za povezavo, postavo in štetje točk. Tekma v načinu vpisa niza
+  (privzeto) teče na enem zaslonu **Listek** (`strani/NapravaListek.tsx`, predlog 3a,
+  8. 12. 2026): papirnat sodniški listek, vsak niz je vrstica, sodnik po **Konec N. niza**
+  natipka točke obeh igralcev (`tipka`/`brisi`/`naprej` v `pomozno/naprava.ts`), odmor
+  teče med vpisom (`odpriOdmor`, `vpisiNiz`), vpisan niz popravi s tapom nanj (popravek,
+  ki tekmo odloči prej, odreže kasnejše nize). Predaja, »ni prišel« in način vpisa so v
+  meniju **Več**. `PotekDto.timeoutNiz1/2` hrani niz, v katerem je stran vzela time-out
+  (pod T na listku; starejši zapisi ga nimajo, strežnik ga zavrže, če time-outa ni).
+  Videz je pikselno ujet s prototipom v harnessu `/dev/naprava-listek?stanje=…&naprava=…`
+  (`dev/NapravaListekPosnetki.tsx`, 15 stanj × tablica/telefon). Igralec 1 vedno levo.
+  Ogrevanje (2 min) je začetek igre, sicer prvi vpis. Time-out 1 min enkrat na stran. Ob
   izteku časovnika zvok in vibriranje (zvok se odklene ob prvem dotiku), ob novi tekmi
   dvojni pisk. Wake Lock drži zaslon prižgan. Slog: razdelek »Naprava mize« v
   `slog.css` (`np-*`; kartona v svoji barvi sta izjema od DESIGN.md, potrdil lastnik).
@@ -360,8 +370,10 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   turnirja); druga miza je ne more prevzeti (409 »To tekmo vodi miza N«), vzame naslednjo
   prosto (`naslednjaIgra`). Nadomestna naprava iste mize nadaljuje.
 - **Kartoni** po ITTF veljajo za celo ekipno srečanje: pregled srečanja in zaslon pred
-  tekmo pokažeta kartone iz prejšnjih tekem istih igralcev (po priimku, samo prikaz;
-  strežnik kartonov med tekmami ne prenaša).
+  tekmo pokažeta kartone iz prejšnjih tekem istih igralcev (po priimku, vsak igralec enkrat
+  z najtežjim kartonom). Ko naprava začne naslednjo tekmo istih igralcev, jih vpiše v
+  njen potek (`prenesiKartone`), zato so na Listku že označeni; strežnik kartonov med
+  tekmami ne prenaša.
 - Pult: pri ekipni tekmi `TekmaMizeDto.ekipnoNaMizah` (dobljene tekme, tekme v teku z
   mizo in potekom). Gledalec: `VZivo.dobljene1/2` in `igre` (priimki, nizi, točke).
 

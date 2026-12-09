@@ -35,7 +35,11 @@ public record PotekDto(
         /* sodnik je javil, da igralec te strani ni prisel (odloci organizator) */
         @Min(1) @Max(2) Integer niPrisel,
         /* zacetek igre: ogrevanje ali prvi vpis */
-        Long zacetekOb
+        Long zacetekOb,
+        /* niz (1..7), v katerem je stran vzela time-out; listek ga pokaze pod crko T.
+           Zapisi naprav pred prenovo listka (8. 12. 2026) ga nimajo: null. */
+        @Min(1) @Max(7) Integer timeoutNiz1,
+        @Min(1) @Max(7) Integer timeoutNiz2
 ) {
 
     public enum Nacin { NIZ, TOCKE }

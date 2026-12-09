@@ -184,6 +184,25 @@ class NapraveStoritevTest extends IntegracijskiTest {
     }
 
     @Test
+    void nizTimeoutaPrezivizapisInVrnitevNapravi() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+
+        // stran 1 je vzela time-out v 2. nizu; stran 2 ga ni, njen niz se zavrze
+        PotekDto p = new PotekDto(PotekDto.Nacin.NIZ, nizi(11, 7), null, null, true, false, false, false, 0, 0,
+                null, null, System.currentTimeMillis(), 2, 3);
+        naprave.potek(new NapravaVnosi.Potek(zeton, prvi.getId(), 1, System.currentTimeMillis(), p), IP);
+
+        PotekDto nazaj = naprave.stanje(new NapravaVnosi.Zeton(zeton), IP).tekma().potek();
+        assertEquals(2, nazaj.timeoutNiz1());
+        assertNull(nazaj.timeoutNiz2());
+        assertEquals(2, mize.pregled(idTurnir).mize().get(0).tekma().potek().timeoutNiz1());
+    }
+
+    @Test
     void potekZavrneNeveljavneNize() {
         Dogodek dogodek = izlocilni(4);
         Long idTurnir = vklopi(dogodek);
@@ -276,7 +295,7 @@ class NapraveStoritevTest extends IntegracijskiTest {
         assertFalse(naprave.vZivo(idTurnir).getFirst().igraSe());
 
         PotekDto p = new PotekDto(PotekDto.Nacin.TOCKE, nizi(11, 7), new NizVnos(6, 4), 1,
-                false, false, false, false, 0, 0, null, null, System.currentTimeMillis());
+                false, false, false, false, 0, 0, null, null, System.currentTimeMillis(), null, null);
         naprave.potek(new NapravaVnosi.Potek(zeton, prvi.getId(), 1, System.currentTimeMillis(), p), IP);
 
         NapravaDto.VZivo v = naprave.vZivo(idTurnir).getFirst();
@@ -299,7 +318,7 @@ class NapraveStoritevTest extends IntegracijskiTest {
         // v drugem nizu zacne drugi
         assertEquals(2, servis(1, 0, 0));
         assertNull(NapraveStoritev.kdoServira(new PotekDto(PotekDto.Nacin.NIZ, List.of(), null, 1,
-                false, false, false, false, 0, 0, null, null, null)));
+                false, false, false, false, 0, 0, null, null, null, null, null)));
     }
 
     @Test
@@ -321,7 +340,7 @@ class NapraveStoritevTest extends IntegracijskiTest {
     private static Integer servis(int odigranih, int t1, int t2) {
         List<NizVnos> nizi = odigranih == 0 ? List.of() : List.of(new NizVnos(11, 5));
         return NapraveStoritev.kdoServira(new PotekDto(PotekDto.Nacin.TOCKE, nizi, new NizVnos(t1, t2), 1,
-                false, false, false, false, 0, 0, null, null, null));
+                false, false, false, false, 0, 0, null, null, null, null, null));
     }
 
     private Long vklopi(Dogodek dogodek) {
@@ -345,7 +364,7 @@ class NapraveStoritevTest extends IntegracijskiTest {
 
     private static PotekDto potekNizov(List<NizVnos> nizi) {
         return new PotekDto(PotekDto.Nacin.NIZ, nizi, null, null, false, false, false, false, 0, 0, null, null,
-                System.currentTimeMillis());
+                System.currentTimeMillis(), null, null);
     }
 
     private static NapravaVnosi.Potek potek(String zeton, Tekma t, int razlicica, List<NizVnos> nizi) {

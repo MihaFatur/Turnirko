@@ -176,6 +176,7 @@ const MizeZaslonPosnetki = import.meta.env.DEV
   ? lazy(() => import('./dev/MizePosnetki').then((m) => ({ default: m.MizeZaslonPosnetki })))
   : null
 const DiagnozaBranjaPosnetek = import.meta.env.DEV ? lazy(() => import('./dev/DiagnozaBranjaPosnetek')) : null
+const NapravaListekPosnetki = import.meta.env.DEV ? lazy(() => import('./dev/NapravaListekPosnetki')) : null
 
 export function App() {
   return (
@@ -226,6 +227,10 @@ export function App() {
       {DiagnozaBranjaPosnetek && (
         <Route path="/dev/diagnoza-branja"
           element={<Suspense fallback={null}><DiagnozaBranjaPosnetek /></Suspense>} />
+      )}
+      {NapravaListekPosnetki && (
+        <Route path="/dev/naprava-listek"
+          element={<Suspense fallback={null}><NapravaListekPosnetki /></Suspense>} />
       )}
       {/* Zaslon za igralce (TV v dvorani): celozaslonska stran brez glave in spodnje vrstice,
           odpre se iz strani Mize v novem oknu. Podatke dobi isti klic kot stran Mize. */}
