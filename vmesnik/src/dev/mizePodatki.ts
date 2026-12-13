@@ -417,6 +417,7 @@ export function tekmaDto(t: Tk, dodatno: { miza?: number | null; miza2?: number 
     potek: null,
     potekOb: null,
     zacetekOb: null,
+    ponovniKlici: 0,
     ekipnoNaMizah: null,
   }
 }
@@ -453,6 +454,7 @@ export function vDto(s: Stanje): MizeTurnirjaDto {
     pocitekMin: s.pocitekMin,
     dogodkiVTeku: true,
     casStreznika: cas(s.ura),
+    casStreznikaMs: Date.parse(cas(s.ura)),
     mize,
     kandidati,
     rocniVrstniRed: kandidati.some((k) => red.includes(k.tekma.tekma.id)),

@@ -48,6 +48,8 @@ export function prazenPotek(nacin: PotekDto['nacin'] = 'NIZ'): PotekDto {
     casovnik: null,
     niPrisel: null,
     zacetekOb: null,
+    niPriselJavljen: null,
+    niPriselOb: null,
   }
 }
 
@@ -81,6 +83,29 @@ export function kdoServira(p: PotekDto): Stran | null {
   const tock = p.tocke.tocke1 + p.tocke.tocke2
   const menjav = tock >= 20 ? 10 + (tock - 20) : Math.floor(tock / 2)
   return menjav % 2 === 0 ? prvi : druga(prvi)
+}
+
+/* Kdo začne niz i (0 = 1. niz) s servisom: v vsakem naslednjem nizu začne drugi
+   (ITTF 2.13.3), zato zadošča prvi serviser tekme. Pri vpisu niza je to samo opomnik
+   sodniku; null = sodnik ga ni označil. */
+export function servisNiza(p: PotekDto, i: number): Stran | null {
+  if (!p.servisPrvi) return null
+  return i % 2 === 0 ? p.servisPrvi : druga(p.servisPrvi)
+}
+
+/* Sodnik označi (ali popravi), kdo je začel niz i s servisom: zapiše se prvi serviser
+   tekme, iz katerega sledijo vsi nizi. */
+export function nastaviServisNiza(p: PotekDto, i: number, s: Stran): PotekDto {
+  const prvi: Stran = i % 2 === 0 ? s : druga(s)
+  return p.servisPrvi === prvi ? p : { ...p, servisPrvi: prvi }
+}
+
+/* »na 3 dobljene nize« s pravo dvojino in rodilnikom (imen oseb ne sklanjamo, števnikov pa). */
+export function naDobljeneNize(n: number): string {
+  if (n === 1) return 'na 1 dobljen niz'
+  if (n === 2) return 'na 2 dobljena niza'
+  if (n === 3 || n === 4) return `na ${n} dobljene nize`
+  return `na ${n} dobljenih nizov`
 }
 
 /* Kazen rdečega kartona po ITTF: prvi = 1 točka nasprotniku, drugi = 2, tretji =
@@ -265,6 +290,32 @@ export function nastaviRdeci(p: PotekDto, s: Stran, n: number): PotekDto {
 
 /* Okence rdečega »+n«: prižgano ga ugasne (ostanejo nižji), sicer prižge do n. Tretjega
    (poziv vrhovnemu sodniku) v okencih ni. */
+/* ---------- igralec ni prišel (V84, lastnik 13. 12. 2026) ----------
+   Sodnik javi, da igralec ni prišel: organizator ga pokliče znova, sodnik čaka. Ko
+   igralec pride, se tekma začne; če ga tudi po klicu ni, sodnik to javi še enkrat in
+   odloči organizator (pokliče ga še enkrat ali vpiše tekmo brez boja). Javljanja šteje
+   naprava (potek), klice organizatorja strežnik (ponovniKlici): tako si ne prepisujeta. */
+
+/* Kolikokrat je sodnik javil »ni prišel« (0 = igralca ne pogrešajo). */
+export function javljenNiPrisel(p: PotekDto): number {
+  if (!p.niPrisel) return 0
+  return p.niPriselJavljen ?? 1
+}
+
+/* Igralca ni niti po ponovnem klicu: sodnik čaka na odločitev organizatorja. Vsak klic
+   organizatorja odgovori na eno javljanje po prvem. */
+export const cakaOdlocitev = (p: PotekDto, ponovniKlici: number) =>
+  javljenNiPrisel(p) >= 2 && ponovniKlici < javljenNiPrisel(p) - 1
+
+export const javiNiPrisel = (p: PotekDto, s: Stran, zdaj: number): PotekDto =>
+  ({ ...p, niPrisel: s, niPriselJavljen: 1, niPriselOb: zdaj, casovnik: null })
+
+export const seVednoNiPrisel = (p: PotekDto, zdaj: number): PotekDto =>
+  ({ ...p, niPriselJavljen: javljenNiPrisel(p) + 1, niPriselOb: zdaj })
+
+export const igralecPrisel = (p: PotekDto): PotekDto =>
+  ({ ...p, niPrisel: null, niPriselJavljen: null, niPriselOb: null })
+
 export const preklopiRdeci = (trenutno: number, n: 1 | 2) => (trenutno >= n ? n - 1 : n)
 
 /* ---------- ekipno srečanje (V82) ---------- */
@@ -444,5 +495,6 @@ export function vUroNaprave(p: PotekDto, zamikStreznika: number): PotekDto {
     ...p,
     zacetekOb: p.zacetekOb === null ? null : p.zacetekOb - zamikStreznika,
     casovnik: p.casovnik ? { ...p.casovnik, zacetekOb: p.casovnik.zacetekOb - zamikStreznika } : null,
+    niPriselOb: p.niPriselOb == null ? null : p.niPriselOb - zamikStreznika,
   }
 }

@@ -26,6 +26,9 @@ public record MizeTurnirjaDto(
         boolean dogodkiVTeku,
         /* minute igre in pocitka vmesnik racuna od ure streznika, ne prenosnika */
         LocalDateTime casStreznika,
+        /* isti trenutek v milisekundah od 1. 1. 1970: casovniki naprav (PotekDto) so v
+           milisekundah, streznik pa tece v UTC, zato zamik ure vmesnik racuna iz tega */
+        long casStreznikaMs,
         List<MizaDto> mize,
         /* pripravljene tekme vseh kategorij v teku, po vrsti predloga */
         List<KandidatDto> kandidati,
@@ -54,6 +57,9 @@ public record MizeTurnirjaDto(
                                /* stanje tekme z naprave mize (V81; null = naprava ga ni poslala);
                                   potekOb = cas prejema, zacetekOb = zacetek igre */
                                PotekDto potek, LocalDateTime potekOb, LocalDateTime zacetekOb,
+                               /* »Poklici se enkrat« organizatorja med igralcevim »ni prisel«
+                                  (V84; 0 brez poteka) */
+                               int ponovniKlici,
                                /* ekipno srecanje v igri (V82): dobljene tekme in tekme, ki jih
                                   vodijo naprave miz (null pri posamicni tekmi) */
                                NapravaDto.EkipnoNaMizah ekipnoNaMizah) {}

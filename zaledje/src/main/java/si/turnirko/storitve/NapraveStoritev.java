@@ -186,7 +186,44 @@ public class NapraveStoritev {
         LocalDateTime veljaDo = zdaj.plus(KODA_VELJA);
         napravaRepozitorij.save(new NapravaMize(idTurnir, miza,
                 SodniskaBranjaStoritev.zgostitev(koda), veljaDo, zdaj));
-        return new NapravaDto.Koda(koda, miza, veljaDo);
+        return new NapravaDto.Koda(koda, miza, veljaDo, vMilisekunde(veljaDo));
+    }
+
+    /* Odlocitev organizatorja, ko igralca ni niti po ponovnem klicu (V84, lastnik
+       13. 12. 2026): poklici ga se enkrat (naprava spet caka na igralca) ali tekmo dobi
+       nasprotnik brez boja (izid po poti organizatorja, miza se sprosti, naprava jo
+       pokaze kot zadnjo tekmo). Samo posamicna tekma in dvojice; »ni prisel« v ekipnem
+       srecanju uredi organizator v zapisniku srecanja. */
+    @Transactional
+    public void niPrisel(Long idTurnir, int miza, NapravaVnosi.NiPrisel vnos) {
+        lastnistvo.preveriTurnirPoId(idTurnir);
+        zaklepi.zakleniTurnirPoTekmi(vnos.idTekme());
+        Skupina skupina = skupina(turnirRepozitorij.idGlavnegaZaMize(idTurnir)
+                .orElseThrow(() -> new NiNajdenoIzjema("Turnir z id " + idTurnir + " ne obstaja.")));
+        Tekma tekma = tekmaRepozitorij.najdiZVsem(vnos.idTekme()).orElse(null);
+        if (tekma == null || !skupina.idji().contains(tekma.getDogodek().getTurnir().getId())
+                || tekma.getStatus() != StatusTekme.V_IGRI || !tekma.naMizi(miza)
+                || tekma.getDogodek().jeEkipno()) {
+            throw new DomenskaIzjema("Tekma ni več na mizi " + miza + ".");
+        }
+        PotekTekme z = potekRepozitorij.zaZapis(tekma.getId()).orElse(null);
+        PotekDto p = z == null ? null : izJson(z.getStanje());
+        if (p == null || p.niPrisel() == null) {
+            throw new DomenskaIzjema("Igralec je medtem prišel: sodnik je tekmo že nadaljeval.");
+        }
+        if (vnos.odlocitev() == NapravaVnosi.OdlocitevNiPrisel.KLIC) {
+            // vsak klic odgovori na eno javljanje po prvem; ponovljen klic ne steje dvakrat
+            z.setPonovniKlici(Math.max(z.getPonovniKlici(), p.javljenNiPrisel() - 1));
+            return;
+        }
+        int zmagovalec = p.niPrisel() == 1 ? 2 : 1;
+        Long idNaprava = z.getIdNaprava();
+        tekmaStoritev.vnesiRezultat(tekma.getId(), new VnosRezultata(IzidTekme.BREZ_BOJA, null, null,
+                zmagovalec, List.of()));
+        // napredovanje v mrezi lahko izprazni sejo; naprava naj tekmo pokaze kot zadnjo
+        PotekTekme po = potekRepozitorij.findById(tekma.getId()).orElseThrow();
+        po.setKoncanoOb(zdaj());
+        po.setIdNaprava(idNaprava);
     }
 
     /* Odklop: naprava mize (in nepovezana koda) ne velja vec. */
@@ -525,9 +562,12 @@ public class NapraveStoritev {
             throw new NeveljavenVnosIzjema("Točke niza morajo biti med 0 in " + NAJVEC_TOCK + ".");
         }
         // niz time-outa ima pomen samo, ce je stran time-out vzela
+        // javljanje in cas »ni prisel« imata pomen samo, ce igralca res pogresajo
+        boolean niPrisel = p.niPrisel() != null;
         return new PotekDto(p.nacin(), nizi, tocke, p.servisPrvi(), p.timeout1(), p.timeout2(),
                 p.rumeni1(), p.rumeni2(), p.rdeci1(), p.rdeci2(), p.casovnik(), p.niPrisel(), p.zacetekOb(),
-                p.timeout1() ? p.timeoutNiz1() : null, p.timeout2() ? p.timeoutNiz2() : null);
+                p.timeout1() ? p.timeoutNiz1() : null, p.timeout2() ? p.timeoutNiz2() : null,
+                niPrisel ? p.niPriselJavljen() : null, niPrisel ? p.niPriselOb() : null);
     }
 
     /* Izid iz poteka: odigrana tekma potrebuje odlocene nize, predaja delni izid. */
@@ -751,6 +791,10 @@ public class NapraveStoritev {
             z.setZacetekOb(LocalDateTime.ofInstant(Instant.ofEpochMilli(p.zacetekOb()), ZoneId.systemDefault())
                     .truncatedTo(ChronoUnit.MILLIS));
         }
+        // igralec je prisel: klici organizatorja veljajo samo za to »ni prisel«
+        if (p.niPrisel() == null) {
+            z.setPonovniKlici(0);
+        }
         potekRepozitorij.save(z);
         return razlicica;
     }
@@ -760,7 +804,8 @@ public class NapraveStoritev {
                 : new PotekDto.Casovnik(p.casovnik().vrsta(), p.casovnik().zacetekOb() + zamik, p.casovnik().trajanje());
         return new PotekDto(p.nacin(), p.nizi(), p.tocke(), p.servisPrvi(), p.timeout1(), p.timeout2(),
                 p.rumeni1(), p.rumeni2(), p.rdeci1(), p.rdeci2(), c, p.niPrisel(),
-                p.zacetekOb() == null ? null : p.zacetekOb() + zamik, p.timeoutNiz1(), p.timeoutNiz2());
+                p.zacetekOb() == null ? null : p.zacetekOb() + zamik, p.timeoutNiz1(), p.timeoutNiz2(),
+                p.niPriselJavljen(), p.niPriselOb() == null ? null : p.niPriselOb() + zamik);
     }
 
     private NapravaDto.Stanje stanjeNaprave(NapravaMize n) {
@@ -797,7 +842,8 @@ public class NapraveStoritev {
                 t.getSteviloNizov(), t.nizovZaZmago(), t.getDogodek().jeDvojice(),
                 igralec(t.getPrijava1()), igralec(t.getPrijava2()),
                 t.getSodnik() == null ? null : t.getSodnik().polnoIme(), t.getPoklicanaOb(),
-                z == null ? null : izJson(z.getStanje()), z == null ? 0 : z.getRazlicica());
+                z == null ? null : izJson(z.getStanje()), z == null ? 0 : z.getRazlicica(),
+                z == null ? 0 : z.getPonovniKlici());
         return new NapravaDto.Stanje(n.getMiza(), ime, true, cas, tekma, null, null, zadnja);
     }
 
@@ -873,7 +919,7 @@ public class NapraveStoritev {
                 return null;
             }
             return new NapravaDto.Zadnja(t.getId(), ime(t.getPrijava1()), ime(t.getPrijava2()),
-                    t.getDobljeniNizi1(), t.getDobljeniNizi2(), true);
+                    t.getDobljeniNizi1(), t.getDobljeniNizi2(), true, false);
         }
         if (z == null) {
             return null;
@@ -883,7 +929,7 @@ public class NapraveStoritev {
             return null;
         }
         return new NapravaDto.Zadnja(t.getId(), ime(t.getPrijava1()), ime(t.getPrijava2()),
-                t.getDobljeniNizi1(), t.getDobljeniNizi2(), false);
+                t.getDobljeniNizi1(), t.getDobljeniNizi2(), false, t.getIzidTip() == IzidTekme.BREZ_BOJA);
     }
 
     /* Ime za del tekmovanja kot na strani Mize; zadnje kolo veje za izlocilni del. */
@@ -982,5 +1028,11 @@ public class NapraveStoritev {
 
     private static LocalDateTime zdaj() {
         return LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
+    }
+
+    /* Cas streznika v milisekundah od 1. 1. 1970 (streznik tece v UTC; brez tega bi
+       vmesnik LocalDateTime prebral kot slovenski cas in se zmotil za uro ali dve). */
+    static long vMilisekunde(LocalDateTime cas) {
+        return cas.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 }

@@ -16,7 +16,16 @@ import { Link } from 'react-router-dom'
 import type { KandidatMizeDto, MizaDto, MizeTurnirjaDto, TekmaMizeDto } from '../api/tipi'
 import { Namig } from '../pomoc/Namig'
 import { MeniDejanj } from './MeniDejanj'
-import { EkipnoNaMizi, PotekNaMizi, stanjeNaprave } from './MizeNaprave'
+import {
+  EkipnoNaMizi,
+  KartonPloscica,
+  NiPriselNaMizi,
+  PotekNaMizi,
+  kartonStrani,
+  stanjeNaprave,
+  useZamikUre,
+  type KartonIgralca,
+} from './MizeNaprave'
 import {
   MEJA_PREDOLGO_MIN,
   imenaTekme,
@@ -69,6 +78,8 @@ export interface DejanjaTloris {
   konecVlecenja: () => void
   nadMizo: (miza: number | null) => void
   spusti: (miza: number) => void
+  /* Igralca ni niti po ponovnem klicu (naprave na mizah, V84): klic še enkrat ali brez boja. */
+  niPrisel: (tekma: TekmaMizeDto, odlocitev: 'KLIC' | 'BREZ_BOJA') => Promise<unknown>
 }
 
 /* ---------- glava strani ---------- */
@@ -396,14 +407,17 @@ export function Tloris({
   dejanja: DejanjaTloris
   naDodaj: () => void
 }) {
+  const zamikUre = useZamikUre(podatki.casStreznikaMs)
   return (
     <div className="mize__tloris">
-      <ol className="mize__mreza">
+      {/* z napravami so mize večje: pod mizo stojijo še izid, časovnik in stanje naprave */}
+      <ol className={'mize__mreza' + (podatki.napraveNaMizah ? ' mize__mreza--naprave' : '')}>
         {podatki.mize.map((m) => (
           <EnotaMize
             key={m.stevilka}
             miza={m}
             casStreznika={podatki.casStreznika}
+            zamikUre={zamikUre}
             predlog={predlogi.get(m.stevilka)}
             poudarjena={poudarjene.has(m.stevilka)}
             urejanje={urejanje}
@@ -428,6 +442,7 @@ export function Tloris({
 function EnotaMize({
   miza,
   casStreznika,
+  zamikUre,
   predlog,
   poudarjena,
   urejanje,
@@ -438,6 +453,8 @@ function EnotaMize({
 }: {
   miza: MizaDto
   casStreznika: string
+  /* ura strežnika proti uri prenosnika v ms (časovniki naprav) */
+  zamikUre: number
   /* način »naprave na mizah«: stanje naprave in potek tekme na mizi */
   naprave: boolean
   predlog: KandidatMizeDto | undefined
@@ -449,9 +466,18 @@ function EnotaMize({
 }) {
   const st = miza.stevilka
   const t = miza.tekma
+  /* Stanje naprave ima pod mizo svojo vrstico stalne višine (lastnik 13. 12. 2026): v vrhu
+     enote se je dolgo besedilo lomilo in premaknilo mizo pod sosedi. Povezana naprava v
+     redu vrstico pusti prazno. */
   const naprava = naprave ? stanjeNaprave(miza.naprava, casStreznika) : null
-  const oznakaNaprave = naprava && naprava.razred !== 'povezana' && (
-    <span className={`mize__miza-naprava mize__miza-naprava--${naprava.razred}`}>{naprava.besedilo}</span>
+  const oznakaNaprave = naprava && (
+    <span className="mize__miza-naprava-vrstica">
+      {naprava.razred !== 'povezana' && (
+        <span className={`mize__miza-naprava mize__miza-naprava--${naprava.razred}`} title={naprava.besedilo}>
+          {naprava.besedilo}
+        </span>
+      )}
+    </span>
   )
 
   if (miza.izklopljena) {
@@ -493,14 +519,18 @@ function EnotaMize({
               <span className="mize__miza-stanje mize__miza-stanje--ekipno">
                 {t.imeDogodka} · {del} · dve mizi · {minute}′
               </span>
-              {oznakaNaprave}
             </div>
             <div className="mize__ekipno">
               <PravokotnikIgre levo={pa} desno={pb} />
               <span className="mize__ekipno-vez" />
               <PravokotnikIgre levo={pa} desno={pb} />
             </div>
-            {naprave && <EkipnoNaMizi t={t} casStreznika={casStreznika} />}
+            {naprave && (
+              <div className="mize__miza-info">
+                <EkipnoNaMizi t={t} zamikUre={zamikUre} />
+                {oznakaNaprave}
+              </div>
+            )}
           </div>
         </li>
       )
@@ -515,7 +545,6 @@ function EnotaMize({
             <span className={'mize__miza-stanje mize__miza-minute' + (dolgo ? ' mize__miza-minute--dolgo' : '')}>
               {minute}′
             </span>
-            {oznakaNaprave}
           </div>
           <PravokotnikIgre
             levo={pa}
@@ -524,9 +553,18 @@ function EnotaMize({
             del={del}
             dolgo={dolgo}
             trak={dolgo ? undefined : sirinaTraka(minute)}
+            karton1={naprave ? kartonStrani(t.potek, 1) : null}
+            karton2={naprave ? kartonStrani(t.potek, 2) : null}
           />
-          {naprave && <PotekNaMizi t={t} casStreznika={casStreznika} />}
+          {naprave && (
+            <div className="mize__miza-info">
+              <PotekNaMizi t={t} zamikUre={zamikUre} />
+              {oznakaNaprave}
+            </div>
+          )}
         </div>
+        {/* zunaj klikljive enote: gumba odločitve nista del klika »Vnesi izid« */}
+        {naprave && <NiPriselNaMizi t={t} zamikUre={zamikUre} onOdloci={(o) => dejanja.niPrisel(t, o)} />}
       </li>
     )
   }
@@ -567,7 +605,6 @@ function EnotaMize({
         <div className="mize__miza-vrh">
           <span className="mize__miza-st">{st}</span>
           <span className="mize__miza-stanje">{stanje}</span>
-          {oznakaNaprave}
         </div>
         <div
           className={
@@ -597,6 +634,7 @@ function EnotaMize({
             </>
           )}
         </div>
+        {oznakaNaprave && <div className="mize__miza-info">{oznakaNaprave}</div>}
       </div>
     </li>
   )
@@ -610,6 +648,8 @@ function PravokotnikIgre({
   del,
   dolgo = false,
   trak,
+  karton1 = null,
+  karton2 = null,
 }: {
   levo: string
   desno: string
@@ -618,12 +658,15 @@ function PravokotnikIgre({
   dolgo?: boolean
   /* Širina modrega traku časa v odstotkih; brez njega (predolgo, ekipno) traku ni. */
   trak?: number
+  /* karton igralca z naprave mize (V81) ob njegovem imenu (lastnik 13. 12. 2026) */
+  karton1?: KartonIgralca
+  karton2?: KartonIgralca
 }) {
   return (
     <div className={'mize__pravokotnik mize__pravokotnik--igra' + (dolgo ? ' mize__pravokotnik--dolgo' : '')}>
       <span className="mize__mreza-sredina" />
-      <span className="mize__igralec">{levo}</span>
-      <span className="mize__igralec">{desno}</span>
+      <span className="mize__igralec">{karton1 && <KartonPloscica k={karton1} priimek={levo} />}{levo}</span>
+      <span className="mize__igralec">{karton2 && <KartonPloscica k={karton2} priimek={desno} />}{desno}</span>
       {kategorija !== undefined && (
         <>
           <span className="mize__podatek mize__podatek--levo">{kategorija}</span>

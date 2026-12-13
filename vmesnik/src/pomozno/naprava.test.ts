@@ -20,6 +20,9 @@ import {
   dodajNiz,
   dodajTocko,
   kdoServira,
+  naDobljeneNize,
+  nastaviServisNiza,
+  servisNiza,
   konecNizaVeljaven,
   odstraniZadnjiNiz,
   opisNaprave,
@@ -75,6 +78,23 @@ describe('servis', () => {
     expect(s(0, 10, 10)).toBe(1)
     expect(s(0, 11, 10)).toBe(2)
     expect(s(1, 0, 0)).toBe(2)
+  })
+
+  it('pri vpisu niza: nizi se menjajo, sodnik lahko označi katerikoli niz', () => {
+    const p = { ...prazenPotek(), servisPrvi: 2 as const }
+    expect([0, 1, 2, 3, 4].map((i) => servisNiza(p, i))).toEqual([2, 1, 2, 1, 2])
+    expect(servisNiza(prazenPotek(), 0)).toBeNull()
+    expect(nastaviServisNiza(prazenPotek(), 0, 1).servisPrvi).toBe(1)
+    // v 2. nizu je začel B, torej je tekmo začel A
+    expect(nastaviServisNiza(prazenPotek(), 1, 2).servisPrvi).toBe(1)
+    expect(nastaviServisNiza(p, 2, 2)).toBe(p)
+  })
+
+  it('opis števila nizov', () => {
+    expect(naDobljeneNize(2)).toBe('na 2 dobljena niza')
+    expect(naDobljeneNize(3)).toBe('na 3 dobljene nize')
+    expect(naDobljeneNize(4)).toBe('na 4 dobljene nize')
+    expect(naDobljeneNize(5)).toBe('na 5 dobljenih nizov')
   })
 })
 

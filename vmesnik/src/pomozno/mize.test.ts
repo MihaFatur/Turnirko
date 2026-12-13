@@ -50,6 +50,7 @@ function tekma(id: number, osebe: number[] = [1, 2], miza: number | null = null)
     potek: null,
     potekOb: null,
     zacetekOb: null,
+    ponovniKlici: 0,
     ekipnoNaMizah: null,
   }
 }
@@ -65,7 +66,7 @@ describe('sOznakamiKategorij', () => {
   })
   const pregled = (turnirjev: number): MizeTurnirjaDto => ({
     idTurnir: 1, imeTurnirja: 'U15', steviloMiz: 2, izklopljeneMize: [], porazenecSodi: false, pocitekMin: 3, napraveNaMizah: false,
-    dogodkiVTeku: true, casStreznika: '2026-11-28T10:00:00', rocniVrstniRed: false,
+    dogodkiVTeku: true, casStreznika: '2026-11-28T10:00:00', casStreznikaMs: Date.parse('2026-11-28T10:00:00'), rocniVrstniRed: false,
     mize: [{ stevilka: 1, izklopljena: false, tekma: { ...tekma(1), imeDogodka: 'Moški', imeTurnirja: 'U21' },
       prostaOd: null, cakajociSodnik: null, predlogi: [], naprava: null }],
     kandidati: [

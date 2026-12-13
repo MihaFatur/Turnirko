@@ -13,22 +13,38 @@
    ključena s tekmo, zato se ob novi tekmi začne znova. V potek (in na strežnik) gre
    vse drugo prek `spremeni`.
 
-   Štetje točk (nacin TOCKE) ta zaslon ne riše: NapravaStran tedaj pokaže zaslon štetja. */
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react'
+   Štetje točk (nacin TOCKE) ta zaslon ne riše: NapravaStran tedaj pokaže zaslon štetja.
+
+   Pokončno (telefon in pokončna tablica, lastnik 13. 12. 2026) je pod listkom »oder«, ki
+   pokaže eno stvar faze na sredini: pred tekmo prvi servis z digitalnim žrebom, med
+   ogrevanjem in time-outom veliko uro, med igro »N. niz se igra« s serviserjem niza, med
+   vpisom tipkovnico 3 × 4, po koncu izid (predajo z besedo) in neobvezno potrditev
+   obeh igralcev. Žreb in potrditvi sta lokalno stanje zaslona; servis gre v potek
+   (servisPrvi), ker ga strežnik že hrani. Žreb je po ogrevanju, ob začetku 1. niza.
+
+   Na koncu datoteke so deli, skupni s štetjem točk (NapravaStran): PrviServis z žrebom,
+   IzbiraServisa, PotrditevIgralcev in KartoniIgralca (kartona ob imenu). */
+import { Fragment, useEffect, useReducer, useRef, useState, type CSSProperties } from 'react'
 
 import type { PotekDto, SrecanjeNapraveDto, TekmaNapraveDto } from '../api/tipi'
 import { ostane, piskni, useTik } from '../pomozno/casovnikNaprave'
 import {
   STRANI,
   brisi,
+  cakaOdlocitev,
   dobljeni,
   druga,
+  igralecPrisel,
+  javiNiPrisel,
+  javljenNiPrisel,
   konecNizaVeljaven,
   mmss,
+  naDobljeneNize,
   naprej,
   nastaviNacin,
   nastaviRdeci,
   nastaviRumeni,
+  nastaviServisNiza,
   nizIzVnosa,
   odpriOdmor,
   prazenVnos,
@@ -36,6 +52,8 @@ import {
   priimek,
   rdeci,
   rumeni,
+  seVednoNiPrisel,
+  servisNiza,
   timeout,
   timeoutNiz,
   tipka,
@@ -58,8 +76,15 @@ export interface StanjePovezave {
 
 type Faza = 'pred' | 'ogrevanje' | 'igra' | 'timeout' | 'odmor' | 'konec'
 
-const CRKA: Record<Stran, string> = { 1: 'A', 2: 'B' }
 const STEVKE = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+
+/* Digitalni žreb: imeni se izmenjujeta toliko časa, nato obstane izid. Ura animacije je
+   performance.now(), ker harness posnetkov zamrzne Date.now(). */
+const ZREB_MS = 1100
+const ZREB_KORAK_MS = 90
+
+/* Pošten met kovanca (1 = levi, 2 = desni igralec). */
+const met = (): Stran => ((crypto.getRandomValues(new Uint8Array(1))[0] & 1) === 0 ? 1 : 2)
 
 interface Gumb {
   besedilo: string
@@ -86,6 +111,10 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
   const st = odigranih + 1
   const c = p.casovnik
   const np = p.niPrisel
+  /* »Ni prišel« (V84): posamična tekma gre skozi ponovni klic in odločitev organizatorja;
+     tekma srečanja ostane pri enem javljanju (organizator jo uredi v zapisniku srečanja). */
+  const npKoraki = np !== null && !t.idIgre
+  const npOdlocitev = npKoraki && cakaOdlocitev(p, t.ponovniKlici ?? 0)
   const zm: Stran | null = predaja ? druga(predaja) : zmagovalecTekme(p.nizi, zaZmago)
 
   /* Ura tekme se ustavi ob koncu (odločen zadnji niz ali predaja) in teče naprej, če
@@ -94,8 +123,10 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
   if (zm && konecOb === null) nastaviKonecOb(Date.now())
   if (!zm && konecOb !== null) nastaviKonecOb(null)
 
-  useTik(c !== null || (p.zacetekOb !== null && !zm))
+  useTik(c !== null || (p.zacetekOb !== null && !zm) || (np !== null && p.niPriselOb != null))
   const zdaj = Date.now()
+  /* koliko časa sodnik že čaka na igralca (od zadnjega javljanja) */
+  const cakaS = np && p.niPriselOb != null ? Math.max(0, Math.floor((zdaj - p.niPriselOb) / 1000)) : null
   const preostanek = ostane(c, zdaj)
   const potekel = c !== null && preostanek <= 0
 
@@ -128,6 +159,14 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
   const vnosNiz = v ? nizIzVnosa(v) : null
   const veljaven = vnosNiz !== null && konecNizaVeljaven(vnosNiz)
   const zmPoVpisu = v && vnosNiz && veljaven ? zmagovalecTekme(vpisiNiz(p, v.i, vnosNiz, zaZmago).nizi, zaZmago) : null
+
+  /* Servis: oznaka pri nizih do tistega, ki se igra (ali vpisuje); naprej je ne kažemo. */
+  const zadnjiNizServisa = v ? Math.max(v.i, odigranih) : zm ? odigranih - 1 : odigranih
+  const izberiServis = (niz: number, s: Stran) => spremeni((x) => nastaviServisNiza(x, niz, s))
+
+  /* Potrditev igralcev velja samo za izid, ki sta ga videla: ob vsaki spremembi izida
+     (popravek, »Ni predaje«) se izbriše (PotrditevIgralcev). */
+  const izid = zm ? `${zm}/${predaja ?? 0}/${p.nizi.map((n) => `${n.tocke1}:${n.tocke2}`).join(',')}` : ''
 
   /* ---------- dejanja ---------- */
 
@@ -179,12 +218,17 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
     ? c.vrsta === 'OGREVANJE' ? 'Ogrevanje'
       : c.vrsta === 'ODMOR' ? 'Odmor'
       : `Time-out · ${priimek(t, c.vrsta === 'TIMEOUT_1' ? 1 : 2)}`
-    : np ? `Ni prišel · ${priimek(t, np)}`
+    : np ? (npOdlocitev ? 'Organizator odloča' : `Ni prišel · ${priimek(t, np)}`)
     : pop && v ? `Popravek ${v.i + 1}. niza`
     : faza === 'pred' ? 'Pred tekmo'
     : faza === 'igra' ? `${st}. niz v igri`
     : faza === 'konec' ? (predaja ? `Predaja · ${priimek(t, predaja)}` : 'Konec tekme')
     : ''
+  const npBesedilo = !np ? ''
+    : !npKoraki ? 'Organizator je obveščen. Počakaj na njegovo odločitev.'
+    : npOdlocitev ? `${priimek(t, np)} ni prišel niti po klicu. Počakaj na odločitev organizatorja.`
+    : javljenNiPrisel(p) > 1 ? 'Organizator ga je poklical še enkrat. Počakaj, da pride.'
+    : 'Organizator ga pokliče še enkrat. Počakaj, da pride.'
   const ura = c ? { cas: mmss(preostanek), delez: `${((100 * preostanek) / c.trajanje).toFixed(1)}%` } : null
 
   const izidVnosa = v ? `${v[1]} : ${v[2]} ni veljaven izid` : ''
@@ -193,7 +237,13 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
   let glavni: Gumb
   let drugotni: Gumb | null = null
   if (np) {
-    glavni = { besedilo: 'Igralec je prišel', klik: () => spremeni((x) => ({ ...x, niPrisel: null })) }
+    glavni = {
+      besedilo: !npKoraki ? 'Igralec je prišel' : `${priimek(t, np)} je ${npOdlocitev ? 'vendarle ' : ''}prišel`,
+      klik: () => spremeni(igralecPrisel),
+    }
+    if (npKoraki && !npOdlocitev) {
+      drugotni = { besedilo: 'Še vedno ni prišel', klik: () => spremeni((x) => seVednoNiPrisel(x, Date.now())) }
+    }
   } else if (faza === 'pred') {
     glavni = { besedilo: 'Začni 1. niz', klik: () => spremeni((x) => zacni(x, Date.now())) }
     drugotni = { besedilo: 'Ogrevanje · 2:00', klik: () => spremeni((x) => zacniOgrevanje(x, Date.now())) }
@@ -230,39 +280,46 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
 
   /* ---------- glava ---------- */
 
-  const delKratko = t.del.split(' · ')[0]
-  const kategorija = srecanje
-    ? (
-      <>
-        <span className="np-l__kat-srecanje">
-          {srecanje.ekipa1} <strong>{srecanje.dobljene1} : {srecanje.dobljene2}</strong> {srecanje.ekipa2}
-        </span>
-        <span className="np-l__samo-tablica">{` · ${t.del}`}</span>
-      </>
-    )
-    : (
-      <>
-        <span className="np-l__samo-tablica">{`${t.kategorija} · ${t.del}`}</span>
-        <span className="np-l__samo-telefon">{`${t.kategorija} · ${delKratko}`}</span>
-      </>
-    )
+  /* Pokončno sta v glavi dve vrsti: kategorija z delom (skupina in kolo ali krog izločanja)
+     in število nizov; pri srečanju izid srečanja, pod njim del in nizi. */
+  const nizovZaZmago = naDobljeneNize(zaZmago)
+  const izidSrecanja = srecanje && (
+    <span className="np-l__kat-srecanje">
+      {srecanje.ekipa1} <strong>{srecanje.dobljene1} : {srecanje.dobljene2}</strong> {srecanje.ekipa2}
+    </span>
+  )
+  const kategorija = (
+    <>
+      <span className="np-l__samo-tablica">
+        {srecanje ? <>{izidSrecanja}{` · ${t.del}`}</> : `${t.kategorija} · ${t.del}`}
+      </span>
+      <span className="np-l__samo-telefon np-l__kat-vrstice">
+        <span className="np-l__kat-vrsta">{srecanje ? izidSrecanja : `${t.kategorija} · ${t.del}`}</span>
+        <span className="np-l__kat-vrsta np-l__kat-nizi">{srecanje ? `${t.del} · ${nizovZaZmago}` : nizovZaZmago}</span>
+      </span>
+    </>
+  )
   const casTekme = p.zacetekOb !== null ? mmss(Math.floor(((konecOb ?? zdaj) - p.zacetekOb) / 1000)) : '0:00'
 
   const ime = (s: Stran) => {
     const i = s === 1 ? t.igralec1 : t.igralec2
     return (
       <div className={`np-l__igralec np-l__igralec--${s}`}>
-        <span className="np-l__oz np-l__klub">{i.klub ? `${CRKA[s]} · ${i.klub}` : CRKA[s]}</span>
         <span className="np-l__ime">
           {i.ime && <span className="np-l__ime-ime">{i.ime}</span>}{i.ime && ' '}{i.priimek.toUpperCase()}
+          <KartoniIgralca p={p} s={s} />
         </span>
+        {i.klub && <span className="np-l__oz np-l__klub">{i.klub}</span>}
         {zm === s && <span className="np-l__zmagovalec">Zmagovalec</span>}
       </div>
     )
   }
 
   const nizi = (s: Stran) => (
-    <div className={`np-l__nizi${zm === s ? ' np-l__nizi--zmaga' : zm ? ' np-l__nizi--poraz' : ''}`}>{d[s]}</div>
+    <div className={`np-l__nizi${zm === s ? ' np-l__nizi--zmaga' : zm ? ' np-l__nizi--poraz' : ''}`}>
+      {d[s]}
+      {predaja === s && <span className="np-l__predal">Predaja</span>}
+    </div>
   )
 
   const kazni = (s: Stran) => {
@@ -318,6 +375,82 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
     <button key={n} type="button" className="np-l__tipka" disabled={!tipkaj} onClick={() => tipkaj?.(n)}>{n}</button>
   )
 
+  /* ---------- pokončno: oder pod listkom ---------- */
+
+  const izbiraServisa = (niz: number) => (
+    <IzbiraServisa t={t} izbran={servisNiza(p, niz)} izberi={(s) => izberiServis(niz, s)} />
+  )
+
+  const velikaUra = ura && c && (
+    <div className="np-l__velika-ura">
+      <span className="np-l__oder-oz">{oznaka}</span>
+      <span className={`np-l__velika-ura-cas${razredUre}`}>{ura.cas}</span>
+      <div className="np-l__trak np-l__trak--velik">
+        <div className={`np-l__trak-polnilo${razredUre}`} style={{ width: ura.delez }} />
+      </div>
+      {pripis}
+    </div>
+  )
+
+  const svNiza = servisNiza(p, odigranih)
+  const vIgriOder = (
+    <div className="np-l__v-igri">
+      <span className="np-l__v-igri-naslov">{st}. niz se igra</span>
+      {svNiza ? (
+        <div className="np-l__servis-vrsta">
+          <span className="np-l__servis-oznaka">
+            <span className="np-l__servis-gumb-znak" />
+            Servis začne <strong>{priimek(t, svNiza)}</strong>
+          </span>
+          <button type="button" className="np-l__mali-gumb" onClick={() => izberiServis(odigranih, druga(svNiza))}>
+            Zamenjaj
+          </button>
+        </div>
+      ) : (
+        <>
+          <span className="np-l__oder-oz">Kdo začne {st}. niz s servisom?</span>
+          {izbiraServisa(odigranih)}
+        </>
+      )}
+    </div>
+  )
+
+  /* Konec: izid z besedo (predaja ni le tiho končana tekma) in neobvezna potrditev
+     obeh igralcev; sodnik sme oddati tudi brez nje. */
+  const konecOder = zm && (
+    <div className="np-l__konec">
+      <span className={`np-l__oder-oz${predaja ? ' np-l__oder-oz--predaja' : ''}`}>
+        {predaja ? 'Predaja' : 'Konec tekme'}
+      </span>
+      <span className="np-l__konec-naslov">
+        {predaja ? `${priimek(t, predaja)} preda tekmo` : `Zmaga ${priimek(t, zm)}`}
+      </span>
+      <span className="np-l__konec-pod">
+        {predaja
+          ? `Zmaga ${priimek(t, zm)} · v nizih ob predaji ${d[1]} : ${d[2]}`
+          : `Izid v nizih ${d[1]} : ${d[2]}`}
+      </span>
+      <PotrditevIgralcev t={t} izid={izid} />
+    </div>
+  )
+
+  /* Žreb za servis je PO ogrevanju (lastnik 13. 12. 2026: igralca se najprej ogrejeta):
+     pred tekmo je samo napotek, prvi servis z žrebom se pokaže, ko se 1. niz začne. */
+  const predOder = (
+    <div className="np-l__pred">
+      <span className="np-l__oder-oz">Pred tekmo</span>
+      <span className="np-l__pred-besedilo">Najprej ogrevanje, nato žreb za prvi servis.</span>
+    </div>
+  )
+
+  const oder = faza === 'pred' ? predOder
+    : faza === 'ogrevanje' || faza === 'timeout' ? velikaUra
+    : faza === 'konec' ? konecOder
+    : faza === 'igra' && !p.servisPrvi && odigranih === 0
+      ? <PrviServis t={t} izbran={null} izberi={(s) => izberiServis(0, s)} />
+    : faza === 'igra' ? vIgriOder
+    : null
+
   return (
     <div className="np-l" style={{ '--np-nizov': nizov } as CSSProperties}>
       <header className={`np-l__glava${povezava.kratko ? ' np-l__glava--opozorilo' : ''}`}>
@@ -348,16 +481,19 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
           {Array.from({ length: nizov }, (_, i) => {
             const a = celica(i, 1)
             const b = celica(i, 2)
+            const sv = i <= zadnjiNizServisa ? servisNiza(p, i) : null
+            const znak = (s: Stran) => sv === s && <span className={`np-l__servis np-l__servis--${s}`} />
+            const opis = (s: Stran) => `${i + 1}. niz, ${priimek(t, s)}${sv === s ? ', prvi servis' : ''}`
             return (
               <Fragment key={i}>
                 <button type="button" className={`np-l__tocke ${a.razred}`} disabled={!a.klik} onClick={a.klik ?? undefined}
-                  aria-label={`${i + 1}. niz, ${priimek(t, 1)}`}>{a.besedilo}</button>
+                  aria-label={opis(1)}>{a.besedilo}{znak(1)}</button>
                 <div className={`np-l__niz${i === tekoci ? ' np-l__niz--tece' : ''}`}>
                   <span className="np-l__samo-tablica">{`${i + 1}. niz`}</span>
                   <span className="np-l__samo-telefon">{i + 1}</span>
                 </div>
                 <button type="button" className={`np-l__tocke ${b.razred}`} disabled={!b.klik} onClick={b.klik ?? undefined}
-                  aria-label={`${i + 1}. niz, ${priimek(t, 2)}`}>{b.besedilo}</button>
+                  aria-label={opis(2)}>{b.besedilo}{znak(2)}</button>
               </Fragment>
             )
           })}
@@ -378,6 +514,12 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
         <div className="np-l__desno">
           <div className="np-l__ura">
             <span className="np-l__oz">{oznaka}</span>
+            {np && (
+              <div className="np-l__ura-tek">
+                <span className="np-l__ura-cas np-l__ura-cas--caka">{cakaS !== null ? mmss(cakaS) : ''}</span>
+                <span className="np-l__caka">{npBesedilo}</span>
+              </div>
+            )}
             {ura && c && (
               <div className="np-l__ura-tek">
                 <span className={`np-l__ura-cas${razredUre}`}>{ura.cas}</span>
@@ -398,22 +540,38 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
           </div>
         </div>
 
-        {/* telefon: vrstica z oznako in uro, tipkovnica samo med vpisom, gumba v vrsti */}
+        {/* pokončno (telefon, pokončna tablica): med vpisom in pri »ni prišel« vrstica z
+            oznako in uro (vpis še s servisom niza in tipkovnico 3 × 4), sicer oder faze na
+            sredini; gumba spodaj v vrsti */}
         <div className="np-l__dejanje">
-          <div className="np-l__dejanje-vrh">
-            <div className="np-l__dejanje-oznake">
-              <span className="np-l__oz">{oznaka}</span>
-              {pripis}
-            </div>
-            {ura && <span className={`np-l__dejanje-cas${razredUre}`}>{ura.cas}</span>}
-          </div>
-          {ura && <div className="np-l__trak"><div className={`np-l__trak-polnilo${razredUre}`} style={{ width: ura.delez }} /></div>}
-          {v && (
-            <div className={`${tipkovnicaRazred} np-l__tipke--telefon`}>
-              {[...STEVKE, '0'].map(stevka)}
-              {tipkaBrisi}
-              {tipkaNaprej}
-            </div>
+          {np || v ? (
+            <>
+              <div className="np-l__dejanje-vrh">
+                <div className="np-l__dejanje-oznake">
+                  <span className="np-l__oz">{oznaka}</span>
+                  {np ? <span className="np-l__caka">{npBesedilo}</span> : pripis}
+                </div>
+                {ura && <span className={`np-l__dejanje-cas${razredUre}`}>{ura.cas}</span>}
+                {np && cakaS !== null && <span className="np-l__dejanje-cas np-l__ura-cas--caka">{mmss(cakaS)}</span>}
+              </div>
+              {ura && <div className="np-l__trak"><div className={`np-l__trak-polnilo${razredUre}`} style={{ width: ura.delez }} /></div>}
+              {v && (
+                <div className="np-l__servis-vpis">
+                  <span className="np-l__oz">Servis {v.i + 1}. niza</span>
+                  {izbiraServisa(v.i)}
+                </div>
+              )}
+              {v && (
+                <div className={`${tipkovnicaRazred} np-l__tipke--telefon`}>
+                  {STEVKE.map(stevka)}
+                  {tipkaBrisi}
+                  {stevka('0')}
+                  {tipkaNaprej}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="np-l__oder">{oder}</div>
           )}
           <div className="np-l__gumbi">
             {gumbDrugotni}
@@ -436,7 +594,7 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
                     nastaviMeni(false)
                     zapriCasovnik()
                   }}>
-                    {CRKA[s]} · {priimek(t, s)}
+                    {priimek(t, s)}
                   </button>
                 ))}
               </div>
@@ -446,11 +604,11 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
               <div className="np-l__meni-izbira">
                 {STRANI.map((s) => (
                   <button key={s} type="button" className="np-l__meni-gumb" onClick={() => {
-                    spremeni((x) => ({ ...x, niPrisel: s, casovnik: null }))
+                    spremeni((x) => javiNiPrisel(x, s, Date.now()))
                     nastaviVpis(null)
                     nastaviMeni(false)
                   }}>
-                    {CRKA[s]} · {priimek(t, s)}
+                    {priimek(t, s)}
                   </button>
                 ))}
               </div>
@@ -475,5 +633,113 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
         </div>
       )}
     </div>
+  )
+}
+
+/* ---------- deli, skupni s štetjem točk ---------- */
+
+/* Gumba za izbiro serviserja; modri kvadratek je isti kot oznaka servisa na listku. */
+export function IzbiraServisa({ t, izbran, izberi }: {
+  t: TekmaNapraveDto
+  izbran: Stran | null
+  izberi: (s: Stran) => void
+}) {
+  return (
+    <div className="np-l__servis-izbira">
+      {STRANI.map((s) => (
+        <button key={s} type="button" aria-pressed={izbran === s}
+          className={`np-l__servis-gumb${izbran === s ? ' np-l__servis-gumb--izbran' : ''}`}
+          onClick={() => izberi(s)}>
+          <span className="np-l__servis-gumb-znak" />
+          {priimek(t, s)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/* Prvi servis z digitalnim žrebom. Po ITTF 2.13.1 žreb ne določi serviserja, ampak kdo
+   izbira (servis, sprejem ali stran mize); sodnik nato tapne, kdo servira. Žreb je
+   lokalno stanje: v potek gre samo izbrani serviser. Med vrtenjem se imeni izmenjujeta
+   (ura je performance.now(), ker harness posnetkov zamrzne Date.now()). */
+export function PrviServis({ t, izbran, izberi }: {
+  t: TekmaNapraveDto
+  izbran: Stran | null
+  izberi: (s: Stran) => void
+}) {
+  const [zreb, nastaviZreb] = useState<{ izid: Stran; ob: number } | null>(null)
+  const [, tik] = useReducer((x: number) => x + 1, 0)
+  useEffect(() => {
+    if (!zreb) return
+    const id = window.setInterval(() => {
+      tik()
+      if (performance.now() - zreb.ob >= ZREB_MS) window.clearInterval(id)
+    }, ZREB_KORAK_MS)
+    return () => window.clearInterval(id)
+  }, [zreb])
+  const tece = zreb !== null && performance.now() - zreb.ob < ZREB_MS
+  const ime: Stran | null = !zreb ? null
+    : tece ? (Math.floor((performance.now() - zreb.ob) / ZREB_KORAK_MS) % 2 === 0 ? 1 : 2)
+    : zreb.izid
+  return (
+    <div className="np-l__prvi-servis">
+      {zreb && (
+        <div className={`np-l__zreb${tece ? ' np-l__zreb--tece' : ''}`} role="status">
+          <span className="np-l__oz">{tece ? 'Žreb …' : 'Žreb · izbira ima'}</span>
+          <span className="np-l__zreb-ime">{ime && priimek(t, ime)}</span>
+          <span className="np-l__zreb-opis">{tece ? '\u00a0' : 'servis, sprejem ali stran mize'}</span>
+        </div>
+      )}
+      <span className="np-l__oder-oz">{zreb && !tece ? 'Kdo servira prvi?' : 'Prvi servis'}</span>
+      <IzbiraServisa t={t} izbran={izbran} izberi={izberi} />
+      {!zreb && (
+        <button type="button" className="np-l__zreb-gumb" onClick={() => nastaviZreb({ izid: met(), ob: performance.now() })}>
+          Digitalni žreb
+        </button>
+      )}
+    </div>
+  )
+}
+
+/* Neobvezna potrditev izida obeh igralcev (lastnik 13. 12. 2026): lokalno stanje, na
+   strežnik ne gre. Velja samo za izid, ki sta ga videla (izid je ključ). */
+export function PotrditevIgralcev({ t, izid }: { t: TekmaNapraveDto; izid: string }) {
+  const [potrditve, nastaviPotrditve] = useState<{ izid: string; 1: boolean; 2: boolean } | null>(null)
+  const potrdil = (s: Stran) => potrditve !== null && potrditve.izid === izid && potrditve[s]
+  const preklopi = (s: Stran) => {
+    const zdaj = { 1: potrdil(1), 2: potrdil(2) }
+    nastaviPotrditve({ izid, ...zdaj, [s]: !zdaj[s] })
+  }
+  return (
+    <div className="np-l__potrditev">
+      <span className="np-l__oz">Igralca potrdita izid · neobvezno</span>
+      <div className="np-l__potrditev-gumbi">
+        {STRANI.map((s) => (
+          <button key={s} type="button" aria-pressed={potrdil(s)}
+            className={`np-l__potrdi${potrdil(s) ? ' np-l__potrdi--da' : ''}`} onClick={() => preklopi(s)}>
+            <span className="np-l__potrdi-besedilo">{potrdil(s) ? '✓ Potrjeno' : 'Potrjujem'}</span>
+            <span className="np-l__potrdi-ime">{priimek(t, s)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/* Kartona ob imenu igralca, ki ju je prejel (lastnik 13. 12. 2026): rumeni enkrat, rdeči
+   po en za vsakega (nad tri s številom). */
+export function KartoniIgralca({ p, s }: { p: PotekDto; s: Stran }) {
+  const ru = rumeni(p, s)
+  const r = rdeci(p, s)
+  if (!ru && r === 0) return null
+  const opis = [ru && 'rumeni karton', r > 0 && `rdeči karton${r > 1 ? ` ×${r}` : ''}`].filter(Boolean).join(', ')
+  return (
+    <span className="np-kartoni" role="img" aria-label={opis} title={opis}>
+      {ru && <span className="np-kartoni__karton np-kartoni__karton--rumen" />}
+      {r > 0 && r <= 3 && Array.from({ length: r }, (_, i) => (
+        <span key={i} className="np-kartoni__karton np-kartoni__karton--rdec" />
+      ))}
+      {r > 3 && <span className="np-kartoni__karton np-kartoni__karton--rdec">{r}</span>}
+    </span>
   )
 }

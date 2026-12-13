@@ -40,6 +40,11 @@ public class PotekTekme {
     @Column(name = "koncano_ob")
     private LocalDateTime koncanoOb;
 
+    /* »Poklici se enkrat« organizatorja med igralcevim »ni prisel« (V84); last pulta,
+       zato ni v stanju, ki ga naprava poslje v celoti. */
+    @Column(name = "ponovni_klici", nullable = false)
+    private int ponovniKlici;
+
     protected PotekTekme() {}
 
     public PotekTekme(Long idTekma) {
@@ -59,4 +64,6 @@ public class PotekTekme {
     public void setSpremenjenoOb(LocalDateTime spremenjenoOb) { this.spremenjenoOb = spremenjenoOb; }
     public LocalDateTime getKoncanoOb() { return koncanoOb; }
     public void setKoncanoOb(LocalDateTime koncanoOb) { this.koncanoOb = koncanoOb; }
+    public int getPonovniKlici() { return ponovniKlici; }
+    public void setPonovniKlici(int ponovniKlici) { this.ponovniKlici = ponovniKlici; }
 }

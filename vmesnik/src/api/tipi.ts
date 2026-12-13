@@ -3628,6 +3628,9 @@ export interface TekmaMizeDto {
   potek: PotekDto | null
   potekOb: string | null
   zacetekOb: string | null
+  /* kolikokrat je organizator med »ni prišel« izbral »Pokliči še enkrat« (V84; 0 brez
+     poteka). Iz njega in poteka sledi, ali sodnik čaka na igralca ali na odločitev. */
+  ponovniKlici: number
   /* ekipno srečanje v igri (V82): dobljene tekme in tekme, ki jih vodijo naprave miz */
   ekipnoNaMizah: EkipnoNaMizahDto | null
 }
@@ -3682,6 +3685,9 @@ export interface MizeTurnirjaDto {
   napraveNaMizah: boolean
   dogodkiVTeku: boolean
   casStreznika: string
+  /* isti trenutek v milisekundah: strežnik teče v UTC, zato zamik ure za časovnike
+     naprav vmesnik računa iz tega, ne iz casStreznika */
+  casStreznikaMs: number
   mize: MizaDto[]
   /* pripravljene tekme vseh kategorij v teku, po vrsti predloga */
   kandidati: KandidatMizeDto[]
@@ -3766,12 +3772,19 @@ export interface PotekDto {
   niPrisel: 1 | 2 | null
   /* začetek igre: ogrevanje ali prvi vpis */
   zacetekOb: number | null
+  /* kolikokrat je sodnik javil »ni prišel« (V84): 1 = organizator naj ga pokliče znova,
+     2 in več = tudi po klicu ga ni. Starejši zapisi ga nimajo (pomeni 1). */
+  niPriselJavljen?: number | null
+  /* kdaj je sodnik nazadnje javil »ni prišel« */
+  niPriselOb?: number | null
 }
 
 export interface NapravaKodaDto {
   koda: string
   miza: number
   veljaDo: string
+  /* isti trenutek v milisekundah (strežnik teče v UTC; uro izpiši iz tega) */
+  veljaDoMs: number
 }
 
 export interface NapravaPovezanaDto {
@@ -3803,6 +3816,8 @@ export interface TekmaNapraveDto {
   /* zadnje stanje na strežniku (null = sodnik še ni začel) in njegova različica */
   potek: PotekDto | null
   razlicica: number
+  /* »Pokliči še enkrat« organizatorja med »ni prišel« (V84); tekme srečanja ga nimajo */
+  ponovniKlici?: number
   /* samo vmesnik: tekma ekipnega srečanja (V82); id je tedaj ekipna tekma turnirja */
   idIgre?: number | null
 }
@@ -3869,6 +3884,8 @@ export interface ZadnjaTekmaNapraveDto {
   nizi2: number
   /* ekipno srečanje: števila so dobljene tekme */
   ekipno: boolean
+  /* organizator jo je vpisal brez boja, ker igralca ni bilo (V84) */
+  brezBoja?: boolean
 }
 
 export interface NapravaStanjeDto {

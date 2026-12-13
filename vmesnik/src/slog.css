@@ -39223,26 +39223,6 @@ a.mize-okno__gumb {
   background: var(--barva-glavna-polna);
 }
 
-.mize__potek-karton {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.mize__potek-ploscica {
-  width: 8px;
-  height: 11px;
-  border: 1px solid var(--barva-crnilo);
-}
-
-.mize__potek-ploscica--rumen {
-  background: #f2c200;
-}
-
-.mize__potek-ploscica--rdec {
-  background: var(--barva-negativna);
-}
-
 .mize__potek-opozorilo {
   flex-basis: 100%;
   padding: 3px 6px;
@@ -39251,12 +39231,6 @@ a.mize-okno__gumb {
   color: var(--barva-negativna-tekst);
   font-weight: 600;
   text-transform: uppercase;
-}
-
-.mize-naprave__uvod {
-  margin: 0 0 16px;
-  max-width: 68ch;
-  line-height: 1.5;
 }
 
 .mize-naprave__koda {
@@ -39355,6 +39329,105 @@ a.mize-okno__gumb {
 .mize-naprave__gumbi {
   display: flex;
   gap: 8px;
+}
+
+/* Okno »Naprave na mizah« (prenova 13. 12. 2026): levo koda in seznam miz (delo),
+   desno navodila v dveh oštevilčenih sklopih, ki jih organizator prebere enkrat. */
+.modal.modal--naprave {
+  max-width: 1040px;
+}
+
+.mize-naprave {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 32px;
+  align-items: start;
+}
+
+.mize-naprave__glavno {
+  min-width: 0;
+}
+
+.mize-naprave__navodila {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-left: 24px;
+  border-left: 1px solid var(--barva-crta);
+}
+
+.mize-naprave__sklop-naslov {
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 3px solid var(--barva-crnilo);
+  font: 600 12px / 1.3 var(--pisava-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.mize-naprave__koraki {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: korak;
+}
+
+/* Številka visi levo (absolutno): korak je besedilo z oznakami, v mreži bi vsak kos
+   postal svoj stolpec. */
+.mize-naprave__koraki li {
+  position: relative;
+  padding-left: 32px;
+  font-size: 14px;
+  line-height: 1.45;
+  counter-increment: korak;
+}
+
+.mize-naprave__koraki li::before {
+  content: counter(korak);
+  position: absolute;
+  top: 1px;
+  left: 0;
+  font: 800 20px / 1 var(--pisava-display);
+  color: var(--barva-glavna-tekst);
+}
+
+.mize-naprave__koraki em {
+  font-style: normal;
+  font-weight: 600;
+}
+
+.mize-naprave__opomba {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--barva-crnilo-3);
+}
+
+/* Isti napis kot na tlorisu, da ga organizator prepozna. */
+.mize-naprave__primer {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 6px;
+  background: var(--barva-negativna);
+  color: var(--barva-na-negativni);
+  font: 700 10px / 1.2 var(--pisava-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 900px) {
+  .mize-naprave {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mize-naprave__navodila {
+    padding: 24px 0 0;
+    border-top: 1px solid var(--barva-crta);
+    border-left: 0;
+  }
 }
 
 @media (max-width: 640px) {
@@ -39782,6 +39855,155 @@ html.np-zaklenjeno body {
   color: var(--barva-crnilo-3);
 }
 
+/* ---------- Mize: tloris z napravami (lastnik 13. 12. 2026) ----------
+   Z napravami ima vsaka miza pod seboj še izid, časovnik in stanje naprave, zato so
+   mize večje (namesto petih v vrsti, kolikor jih gre po 232 px). Stanje naprave ima
+   svojo vrstico stalne višine v eni vrstici: prej je stalo v vrhu enote, se lomilo in
+   premaknilo mizo pod sosedi. Karton stoji ob imenu igralca na mizi (ploščica v
+   barvi kartona, izjema kot na napravi; pri več rdečih število). */
+
+.mize__mreza--naprave {
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 32px 24px;
+}
+
+.mize__mreza--naprave .mize__pravokotnik {
+  height: 104px;
+}
+
+.mize__mreza--naprave .mize__igralec {
+  font-size: 15px;
+}
+
+.mize__miza-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Izid ali »Čaka na začetek« drži prvo vrstico pod mizo, da se vse mize v vrsti
+   začnejo na isti višini. */
+.mize__miza-info .mize__potek {
+  min-height: 22px;
+}
+
+.mize__miza-naprava-vrstica {
+  display: block;
+  height: 20px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.mize__miza-naprava {
+  display: inline-block;
+  max-width: 100%;
+  margin-left: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
+.mize__karton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 12px;
+  height: 16px;
+  margin-right: 6px;
+  border: 1px solid var(--barva-papir);
+  font: 700 10px / 1 var(--pisava-mono);
+  color: var(--barva-na-negativni);
+}
+
+.mize__karton--rumen {
+  background: var(--barva-karton-rumen);
+}
+
+.mize__karton--rdec {
+  padding: 0 2px;
+  background: var(--barva-negativna);
+}
+
+/* Na papirju (ekipno srečanje) ima ploščica črno obrobo. */
+.mize__ekipno-igra-oznaka .mize__karton {
+  min-width: 9px;
+  height: 12px;
+  margin-right: 4px;
+  border-color: var(--barva-crnilo);
+  vertical-align: -2px;
+}
+
+/* Igralec ni prišel (V84): pod mizo, zunaj klikljive enote. Javljeno = organizator ga
+   pokliče, sodnik čaka; odločitev = rdeča obroba in gumba. */
+.mize__ni-prisel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--barva-negativna);
+  background: var(--barva-negativna-mehko);
+  color: var(--barva-negativna-tekst);
+}
+
+.mize__ni-prisel--odlocitev {
+  gap: 6px;
+  border: 2px solid var(--barva-negativna);
+  border-left-width: 6px;
+}
+
+.mize__ni-prisel-glava {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mize__ni-prisel-naslov {
+  font: 700 14px / 1.25 var(--pisava-telo);
+}
+
+.mize__ni-prisel-cas {
+  flex: none;
+  font: 600 12px / 1 var(--pisava-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.mize__ni-prisel-besedilo {
+  font: 400 13px / 1.35 var(--pisava-telo);
+  color: var(--barva-crnilo-2);
+}
+
+.mize__ni-prisel-gumbi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mize__ni-prisel-gumbi .gumb {
+  flex: 1 1 auto;
+  padding: 8px 10px;
+  border-color: var(--barva-negativna-srednje);
+  background: var(--barva-papir);
+  color: var(--barva-crnilo);
+  font-weight: 600;
+}
+
+.mize__ni-prisel-gumbi .gumb--nevaren {
+  border-color: var(--barva-negativna);
+  background: var(--barva-negativna);
+  color: var(--barva-na-negativni);
+}
+
+.mize__ni-prisel-gumbi .gumb--nevaren:hover:not(:disabled) {
+  border-color: var(--barva-negativna-tekst);
+  background: var(--barva-negativna-tekst);
+  color: var(--barva-na-negativni);
+}
+
 /* Gledalec: ekipno srečanje v bloku »Zdaj na mizah« (V82): dobljene tekme, pod njimi
    tekme, ki se igrajo, vsaka v svoji vrstici. */
 .zdaj-na-mizah__izid--ekipno {
@@ -39791,8 +40013,8 @@ html.np-zaklenjeno body {
 /* ---------- Naprava mize: Listek (predlog 3a, 8. 12. 2026) ----------
    Zaslon tekme na napravi (strani/NapravaListek.tsx) po papirnatem sodniškem listku:
    vsak niz je vrstica, A levo, B desno. Na tablici (privzeto) je listek levo in stalni
-   desni stolpec 392 px (ura, tipkovnica, gumba); na telefonu (vsebnik ≤ 640 px) je
-   dejanje pod listkom. Mere po predaji design_handoff_naprava_listek (hi-fi, ujemanje
+   desni stolpec 392 px (ura, tipkovnica, gumba); pokončno (vsebnik ≤ 640 px ali
+   pokončen) je dejanje pod listkom. Mere po predaji design_handoff_naprava_listek (hi-fi, ujemanje
    s prototipom do piksla).
 
    Prototip ima škatle brez box-sizing (content-box), aplikacija border-box: zato je
@@ -40352,9 +40574,9 @@ html.np-zaklenjeno body {
   cursor: pointer;
 }
 
-/* --- telefon --- */
+/* --- pokončno: telefon in pokončna tablica (13. 12. 2026) --- */
 
-@container naprava (max-width: 640px) {
+@container naprava (max-width: 640px) or (orientation: portrait) {
   .np-l__samo-tablica {
     display: none;
   }
@@ -40435,7 +40657,8 @@ html.np-zaklenjeno body {
     margin: 0 16px;
     padding: 0;
     grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr);
-    grid-template-rows: 76px repeat(var(--np-nizov), 44px) 56px 96px;
+    /* nizi skupaj zasedejo največ 220 px: pri 7 nizih so vrstice nižje, tipkovnica ostane cela */
+    grid-template-rows: 76px repeat(var(--np-nizov), min(44px, calc(220px / var(--np-nizov)))) 56px 96px;
   }
 
   .np-l__igralec {
@@ -40563,15 +40786,23 @@ html.np-zaklenjeno body {
     height: 6px;
   }
 
+  /* klasična tipkovnica 3 × 4 (lastnik 13. 12. 2026), na sredini; vrstice se skrčijo, kadar
+     je nizov veliko in je zaslon nizek */
   .np-l__tipke.np-l__tipke--telefon {
+    flex: 1 1 auto;
+    align-self: center;
+    width: min(100%, 440px);
+    min-height: 0;
+    max-height: 352px;
     margin-top: 4px;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    grid-auto-rows: 50px;
-    gap: 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(40px, 1fr));
+    grid-auto-rows: auto;
+    gap: 8px;
   }
 
   .np-l__tipke--telefon .np-l__tipka {
-    font-size: 24px;
+    font-size: 30px;
   }
 
   .np-l__tipke--telefon .np-l__tipka.np-l__tipka--brisi,
@@ -40620,6 +40851,954 @@ html.np-zaklenjeno body {
     height: 56px;
     padding: 0 10px;
     font-size: 16px;
+  }
+}
+
+/* Igralec ni prišel (V84): v polju ure teče, koliko časa sodnik že čaka (siva ura, ker
+   ne odšteva do ničesar), pod njo napotek, kaj zdaj počne organizator. */
+.np-l__ura-cas--caka {
+  font-size: 64px;
+  color: var(--barva-crnilo-3);
+}
+
+.np-l__caka {
+  font: 500 15px / 1.35 var(--pisava-telo);
+  color: var(--barva-crnilo-2);
+  text-wrap: pretty;
+}
+
+@container naprava (max-width: 640px) or (orientation: portrait) {
+  .np-l__caka {
+    font-size: 13px;
+  }
+
+  .np-l__dejanje-cas.np-l__ura-cas--caka {
+    font-size: 36px;
+  }
+}
+
+/* ---------- Naprava mize: Listek, prenova pokončnega zaslona (13. 12. 2026) ----------
+   Lastnikove pripombe po preizkusu na tablici: v glavi kolo in število nizov, ime nad
+   klubom (brez A/B), oznaka prvega servisa z digitalnim žrebom, velika ura na sredini,
+   »N. niz se igra« namesto praznine, predaja z besedo, neobvezna potrditev igralcev.
+
+   Servis je modri kvadratek (radij 0, zato ne pika) ob zunanjem robu celice igralca, ki
+   niz začne s servisom; isti kvadratek je na gumbih za izbiro servisa. */
+
+.np-l__tocke {
+  position: relative;
+}
+
+.np-l__servis {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  background: var(--barva-glavna-polna);
+}
+
+.np-l__servis--1 {
+  left: 12px;
+}
+
+.np-l__servis--2 {
+  right: 12px;
+}
+
+.np-l__nizi {
+  gap: 14px;
+}
+
+.np-l__predal {
+  padding: 3px 6px;
+  border: 1px solid currentColor;
+  color: var(--barva-negativna-tekst);
+  font: 600 12px / 16px var(--pisava-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+@container naprava (max-width: 640px) or (orientation: portrait) {
+  /* glava: kategorija z delom, pod njo število nizov */
+  .np-l__samo-telefon.np-l__kat-vrstice {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .np-l__kat-vrsta {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .np-l__kat-nizi {
+    color: var(--barva-crnilo-3);
+  }
+
+  .np-l__servis {
+    width: 8px;
+    height: 8px;
+    margin-top: -4px;
+  }
+
+  .np-l__servis--1 {
+    left: 8px;
+  }
+
+  .np-l__servis--2 {
+    right: 8px;
+  }
+
+  .np-l__nizi {
+    gap: 10px;
+  }
+
+  .np-l__predal {
+    padding: 2px 5px;
+    font-size: 11px;
+  }
+}
+
+/* Oder pod listkom (samo pokončno, .np-l__dejanje je na tablici skrit) in deli, ki jih
+   uporablja tudi štetje točk (NapravaStran) v obeh položajih: velika ura, prvi servis z
+   žrebom, potrditev igralcev. */
+
+/* oder: ena stvar faze na sredini prostora med kartoni in gumboma */
+.np-l__oder {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 4px 0 8px;
+  text-align: center;
+}
+
+.np-l__oder-oz {
+  font: 600 14px / 18px var(--pisava-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--barva-crnilo-3);
+}
+
+.np-l__oder-oz--predaja {
+  color: var(--barva-negativna-tekst);
+}
+
+/* velika ura (ogrevanje, time-out): velikost po višini in širini zaslona */
+.np-l__velika-ura {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.np-l__velika-ura-cas {
+  font: 800 clamp(72px, min(16cqh, 34cqw), 220px) / 0.8 var(--pisava-display);
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.np-l__velika-ura-cas.np-l__potekel {
+  color: var(--barva-negativna);
+}
+
+.np-l__trak.np-l__trak--velik {
+  width: min(100%, 460px);
+  height: 12px;
+}
+
+.np-l__velika-ura .np-l__pripis {
+  min-height: 16px;
+}
+
+/* prvi servis in žreb */
+.np-l__prvi-servis {
+  width: min(100%, 480px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.np-l__servis-izbira {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.np-l__servis-gumb {
+  min-width: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--barva-crnilo);
+  background: var(--barva-bela);
+  color: var(--barva-crnilo);
+  font: 700 19px / 1.1 var(--pisava-telo);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.np-l__servis-gumb-znak {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--barva-crnilo-4);
+}
+
+.np-l__servis-gumb--izbran {
+  border: 2px solid var(--barva-glavna-polna);
+  background: var(--barva-glavna-mehko);
+}
+
+.np-l__servis-gumb--izbran .np-l__servis-gumb-znak,
+.np-l__servis-oznaka .np-l__servis-gumb-znak {
+  border-color: var(--barva-glavna-polna);
+  background: var(--barva-glavna-polna);
+}
+
+.np-l__zreb-gumb {
+  height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--barva-crnilo);
+  background: transparent;
+  color: var(--barva-crnilo);
+  font: 600 17px / 1 var(--pisava-telo);
+  cursor: pointer;
+}
+
+.np-l__zreb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 12px;
+  border: 1px solid var(--barva-crnilo);
+  background: var(--barva-bela);
+}
+
+.np-l__zreb-ime {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 800 clamp(34px, 9cqw, 56px) / 1 var(--pisava-display);
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.np-l__zreb--tece .np-l__zreb-ime {
+  color: var(--barva-crnilo-4);
+}
+
+.np-l__zreb-opis {
+  font: 500 15px / 1.3 var(--pisava-telo);
+  color: var(--barva-crnilo-3);
+}
+
+/* niz v igri */
+.np-l__v-igri {
+  width: min(100%, 480px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.np-l__v-igri-naslov {
+  font: 800 clamp(40px, min(8cqh, 11cqw), 80px) / 1 var(--pisava-display);
+  letter-spacing: -0.03em;
+}
+
+.np-l__servis-vrsta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.np-l__servis-oznaka {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 18px / 1.2 var(--pisava-telo);
+  color: var(--barva-crnilo-2);
+}
+
+.np-l__servis-oznaka strong {
+  font-weight: 700;
+  color: var(--barva-crnilo);
+}
+
+.np-l__mali-gumb {
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--barva-crnilo);
+  background: var(--barva-bela);
+  color: var(--barva-crnilo);
+  font: 600 15px / 1 var(--pisava-telo);
+  cursor: pointer;
+}
+
+/* vpis niza: servis niza v eni vrstici nad tipkovnico */
+.np-l__servis-vpis {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.np-l__servis-vpis .np-l__servis-izbira {
+  flex: 1;
+}
+
+.np-l__servis-vpis .np-l__servis-gumb {
+  height: 40px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* konec: izid z besedo in potrditev igralcev */
+.np-l__konec {
+  width: min(100%, 520px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.np-l__konec-naslov {
+  font: 800 clamp(30px, min(6cqh, 9cqw), 60px) / 1.05 var(--pisava-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.np-l__konec-pod {
+  font: 500 16px / 1.4 var(--pisava-telo);
+  color: var(--barva-crnilo-2);
+}
+
+.np-l__potrditev {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.np-l__potrditev-gumbi {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.np-l__potrdi {
+  min-width: 0;
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--barva-crnilo);
+  background: var(--barva-bela);
+  color: var(--barva-crnilo);
+  cursor: pointer;
+}
+
+.np-l__potrdi-besedilo {
+  font: 700 18px / 1.1 var(--pisava-telo);
+}
+
+.np-l__potrdi-ime {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 12px / 16px var(--pisava-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--barva-crnilo-3);
+}
+
+.np-l__potrdi--da {
+  border: 2px solid var(--barva-poudarek-crnilo);
+  background: var(--barva-poudarek-mehko);
+  color: var(--barva-poudarek-crnilo);
+}
+
+.np-l__potrdi--da .np-l__potrdi-ime {
+  color: var(--barva-poudarek-crnilo);
+}
+
+/* Kartona ob imenu igralca (lastnik 13. 12. 2026): pokončen pravokotnik kot pravi karton.
+   Barvi kartona sta dogovorjena izjema palete (rumena in rdeča pravila ITTF). */
+.np-kartoni {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 0.35em;
+  vertical-align: 0.08em;
+}
+
+.np-c__trak-ime--2 .np-kartoni {
+  margin-right: 0.35em;
+  margin-left: 0;
+}
+
+.np-kartoni__karton {
+  width: 0.5em;
+  min-width: 10px;
+  height: 0.7em;
+  min-height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(20 17 15 / 0.35);
+  color: var(--barva-bela);
+  font: 700 10px / 1 var(--pisava-mono);
+}
+
+.np-kartoni__karton--rumen {
+  background: #f2c200;
+}
+
+.np-kartoni__karton--rdec {
+  background: #d4202a;
+}
+
+/* Listek pred tekmo (pokončno): napotek, žreb je po ogrevanju. */
+.np-l__pred {
+  width: min(100%, 480px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.np-l__pred-besedilo {
+  font: 200 clamp(26px, min(5cqh, 7cqw), 44px) / 1.15 var(--pisava-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* ---------- Naprava mize: štetje točk, prenova (13. 12. 2026) ----------
+   Ura na sredini in velika (ogrevanje, time-out, odmor), žreb servisa kot svoj korak po
+   ogrevanju, nad vsakim števcem veliko število dobljenih nizov, konec na sredini z nizi v
+   stolpcu. Gumb koraka je vedno spodaj čez vso širino, da ga sodnik najde na istem mestu. */
+
+.np-c__casovnik,
+.np-c__servis {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.np-c__ura,
+.np-c__servis-sredina {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.np-c__ura .np-l__velika-ura-cas {
+  font-size: clamp(96px, min(26cqh, 30cqw), 300px);
+}
+
+.np-c__ura .np-l__trak--velik {
+  width: min(100%, 560px);
+}
+
+.np-c__ura-pod {
+  font: 600 20px / 1.2 var(--pisava-mono);
+  letter-spacing: 0.04em;
+  color: var(--barva-crnilo-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.np-c__spodaj {
+  flex: none;
+  width: 100%;
+}
+
+.np-c__servis .np-l__prvi-servis {
+  width: min(100%, 560px);
+}
+
+/* trak nad nogo (izven štetja): imeni s kartoni, izid nizov na sredini, odigrani nizi */
+.np-c__trak {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 20px;
+  padding: 10px 24px 12px;
+}
+
+.np-c__trak-ime {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 700 20px / 1.2 var(--pisava-telo);
+}
+
+.np-c__trak-ime--2 {
+  text-align: right;
+}
+
+.np-c__trak-izid {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.np-c__trak-izid strong {
+  font: 800 40px / 1 var(--pisava-display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.np-c__trak-nizi {
+  grid-column: 1 / -1;
+  justify-self: center;
+  font: 500 15px / 1.3 var(--pisava-mono);
+  color: var(--barva-crnilo-3);
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
+
+.np-c__igralec-ime {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* števca */
+.np-c__tocke-vrh {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.np-c__kdo {
+  align-items: center;
+  min-height: 28px;
+}
+
+.np-c__kdo-ime {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.np-c__servis-oznaka {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--barva-glavna-tekst);
+  font: 600 13px / 1 var(--pisava-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.np-c__servis-oznaka .np-l__servis-gumb-znak {
+  border-color: var(--barva-glavna-polna);
+  background: var(--barva-glavna-polna);
+}
+
+/* dobljeni nizi nad števcem: kot semafor, številka večja od imena, manjša od točk */
+.np-c__nizi-igralca {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 14px;
+  background: var(--barva-crnilo);
+  color: var(--barva-papir);
+}
+
+.np-c__nizi-oz {
+  font: 600 13px / 1 var(--pisava-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.np-c__nizi-st {
+  font: 800 clamp(44px, min(8cqh, 12cqw), 88px) / 0.9 var(--pisava-display);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.np-c__nizi-igralca--vodi {
+  background: var(--barva-poudarek-crnilo);
+}
+
+.np-c__stevec--2 .np-c__nizi-igralca {
+  flex-direction: row-reverse;
+}
+
+.np-c__stevec--2 .np-c__kdo {
+  flex-direction: row-reverse;
+}
+
+.np-c__odigrani {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+  font: 600 17px / 1.3 var(--pisava-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.np-c__odigrani-st {
+  color: var(--barva-crnilo-3);
+  font-weight: 500;
+}
+
+/* konec: vse na sredini, nizi v stolpcu kot na listku */
+.np-c__oder > .np-konec {
+  flex: 1;
+  min-height: 0;
+  width: auto;
+  align-self: stretch;
+}
+
+.np-konec {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.np-konec__vsebina {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.np-konec__naslov {
+  margin: 0;
+  font: 200 clamp(28px, min(5cqh, 8cqw), 52px) / 1.1 var(--pisava-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.np-konec__ime {
+  font-weight: 800;
+  color: var(--barva-poudarek-tekst);
+}
+
+.np-konec__pod {
+  margin: 0;
+  font: 500 17px / 1.4 var(--pisava-telo);
+  color: var(--barva-crnilo-2);
+}
+
+.np-konec__tabela {
+  width: min(100%, 440px);
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+.np-konec__vrstica {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+  align-items: center;
+  min-height: 40px;
+  border-bottom: 1px solid var(--barva-crta);
+  font: 500 26px / 1 var(--pisava-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.np-konec__vrstica--glava {
+  min-height: 40px;
+  border-bottom: 2px solid var(--barva-crnilo);
+  font: 700 18px / 1.2 var(--pisava-telo);
+}
+
+.np-konec__vrstica--glava > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.np-konec__niz {
+  font: 500 12px / 1 var(--pisava-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--barva-crnilo-3);
+}
+
+.np-konec__dobljen {
+  font-weight: 800;
+}
+
+.np-konec__izgubljen {
+  color: var(--barva-crnilo-3);
+}
+
+.np-konec__vrstica--skupaj {
+  min-height: 72px;
+  border-top: 2px solid var(--barva-crnilo);
+  border-bottom: 0;
+}
+
+.np-konec__vrstica--skupaj > span:not(.np-konec__niz) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.np-konec__zmaga {
+  font: 800 56px / 0.9 var(--pisava-display);
+  letter-spacing: -0.04em;
+  color: var(--barva-poudarek-tekst);
+}
+
+.np-konec__poraz {
+  font: 800 56px / 0.9 var(--pisava-display);
+  letter-spacing: -0.04em;
+  color: var(--barva-crnilo-3);
+}
+
+.np-konec__prazno {
+  padding: 12px 0;
+  font: 500 15px / 1.3 var(--pisava-telo);
+  color: var(--barva-crnilo-3);
+}
+
+.np-konec .np-l__potrditev {
+  width: min(100%, 440px);
+  margin-top: 10px;
+}
+
+.np-konec__gumbi {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  margin: 0;
+}
+
+.np-konec__gumbi .np-gumb {
+  min-height: 64px;
+}
+
+@container naprava (max-width: 640px) or (orientation: portrait) {
+  .np-c__oder {
+    padding: 16px;
+  }
+
+  /* stari telefonski slog je ime in servis postavil v stolpec */
+  .np-c__kdo {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .np-c__stevec--2 .np-c__kdo {
+    flex-direction: row-reverse;
+  }
+
+  .np-c__trak {
+    padding: 8px 16px 10px;
+    gap: 2px 12px;
+  }
+
+  .np-c__trak-ime {
+    font-size: 17px;
+  }
+
+  .np-c__trak-izid strong {
+    font-size: 34px;
+  }
+
+  .np-c__stevca {
+    gap: 12px;
+  }
+
+  .np-c__plus {
+    font-size: clamp(110px, min(20cqh, 34cqw), 220px);
+  }
+
+  .np-c__nizi-igralca {
+    padding: 4px 10px;
+  }
+
+  .np-c__noga {
+    gap: 12px;
+    padding: 10px 16px 14px;
+  }
+
+  .np-konec__gumbi {
+    grid-template-columns: 1fr;
+  }
+
+  .np-konec__gumbi .np-gumb--glavni {
+    order: -1;
+  }
+}
+
+/* nizek pokončen zaslon (telefon): ura in števca manjša, tabela konca tesnejša */
+@container naprava ((max-width: 640px) or (orientation: portrait)) and (max-height: 900px) {
+  .np-c__ura .np-l__velika-ura-cas {
+    font-size: clamp(88px, min(20cqh, 30cqw), 220px);
+  }
+
+  .np-konec__vrstica {
+    min-height: 32px;
+    font-size: 22px;
+  }
+
+  .np-konec__vrstica--skupaj {
+    min-height: 60px;
+  }
+
+  .np-konec__zmaga,
+  .np-konec__poraz {
+    font-size: 44px;
+  }
+
+  .np-konec__gumbi .np-gumb {
+    min-height: 56px;
+  }
+}
+
+/* velika pokončna tablica: tabela konca in potrditev večji */
+@container naprava (orientation: portrait) and (min-width: 700px) {
+  .np-konec__tabela,
+  .np-konec .np-l__potrditev {
+    width: min(100%, 560px);
+  }
+
+  .np-konec__vrstica {
+    min-height: 52px;
+    font-size: 32px;
+  }
+
+  .np-konec__vrstica--glava {
+    font-size: 22px;
+  }
+
+  .np-konec__vrstica--skupaj {
+    min-height: 88px;
+  }
+
+  .np-konec__zmaga,
+  .np-konec__poraz {
+    font-size: 72px;
+  }
+
+  .np-konec__niz {
+    font-size: 14px;
+  }
+}
+
+/* Nizek pokončen zaslon (telefon do 900 px višine): listek se stisne, da je med vpisom
+   cela tipkovnica 3 × 4 nad gumboma in da pred tekmo žreb ne prekrije gumbov. */
+@container naprava ((max-width: 640px) or (orientation: portrait)) and (max-height: 900px) {
+  .np-l__list {
+    grid-template-rows: 68px repeat(var(--np-nizov), min(38px, calc(190px / var(--np-nizov)))) 52px 84px;
+  }
+
+  .np-l__kazni {
+    padding-top: 8px;
+  }
+
+  .np-l__dejanje {
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .np-l__tipke.np-l__tipke--telefon {
+    grid-template-rows: repeat(4, minmax(36px, 1fr));
+    gap: 6px;
+  }
+
+  .np-l__servis-vpis .np-l__servis-gumb {
+    height: 36px;
+  }
+
+  .np-l__oder {
+    gap: 12px;
+  }
+
+  .np-l__servis-gumb {
+    height: 56px;
+  }
+
+  .np-l__zreb {
+    gap: 6px;
+    padding: 12px;
+  }
+}
+
+/* Večja pokončna tablica (≥ 700 px): listek z večjimi števkami in vrsticami. */
+@container naprava (orientation: portrait) and (min-width: 700px) {
+  .np-l__glava {
+    height: 68px;
+    margin: 0 24px;
+  }
+
+  .np-l__list {
+    margin: 0 24px;
+    grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+    grid-template-rows: 92px repeat(var(--np-nizov), min(56px, calc(280px / var(--np-nizov)))) 72px 112px;
+  }
+
+  .np-l__ime {
+    font-size: 26px;
+  }
+
+  .np-l__tocke {
+    font-size: 36px;
+  }
+
+  .np-l__nizi {
+    font-size: 52px;
+  }
+
+  .np-l__dejanje {
+    padding: 0 24px 24px;
+  }
+
+  .np-l__gumb {
+    height: 64px;
+    font-size: 18px;
   }
 }
 

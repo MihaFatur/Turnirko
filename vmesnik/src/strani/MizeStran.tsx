@@ -47,6 +47,7 @@ import {
   najdljeIgra,
   oznakaMize,
   privzetiSodnik,
+  priimkiTekme,
   prosteMize,
   prviPredlogi,
   razlogiZasedenosti,
@@ -191,6 +192,23 @@ export function MizeStran() {
       await mizeApi.nastavi(idTurnirja, { ...trenutne, ...sprememba(trenutne) })
     },
     onSuccess: osvezi,
+  })
+
+  /* Igralca ni niti po ponovnem klicu (naprave na mizah, V84): organizator ga pokliče še
+     enkrat (naprava spet čaka na igralca) ali vpiše tekmo brez boja (miza se sprosti). */
+  const niPrisel = useMutation({
+    mutationFn: ({ t, odlocitev }: { t: TekmaMizeDto; odlocitev: 'KLIC' | 'BREZ_BOJA' }) =>
+      mizeApi.niPrisel(idTurnirja, t.miza ?? 0, t.tekma.id, odlocitev),
+    onSuccess: (_, { t, odlocitev }) => {
+      osvezi()
+      const [a, b] = priimkiTekme(t)
+      const manjka = t.potek?.niPrisel === 1 ? a : b
+      sporoci({
+        besedilo: odlocitev === 'KLIC'
+          ? `Miza ${t.miza}: ${manjka}, pokliči ga še enkrat · sodnik čaka`
+          : `${manjka === a ? b : a} zmaga brez boja · miza ${t.miza} je prosta`,
+      })
+    },
   })
 
   /* ---------- klic, premik, preklic ---------- */
@@ -367,6 +385,7 @@ export function MizeStran() {
     },
     nadMizo: nastaviNadMizo,
     spusti,
+    niPrisel: (t, odlocitev) => niPrisel.mutateAsync({ t, odlocitev }).catch(() => undefined),
   }
 
   const dodajMizo = () => {
@@ -455,6 +474,7 @@ export function MizeStran() {
 
   const napake =
     klicKandidata.error ?? premik.error ?? klicVseh.error ?? nastavi.error ?? preklicKlica.error ?? vrstniRed.error
+    ?? niPrisel.error
 
   /* ---------- okna ---------- */
 

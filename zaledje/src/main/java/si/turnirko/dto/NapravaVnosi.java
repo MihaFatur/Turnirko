@@ -65,4 +65,11 @@ public final class NapravaVnosi {
                           @NotNull @Size(max = 6) @Valid List<PostavaVnos.MestoVnos> mesta) {}
 
     public enum VrstaKonca { IGRANO, PREDAJA }
+
+    /* Odlocitev organizatorja, ko igralca ni niti po ponovnem klicu (V84): KLIC = poklici
+       ga se enkrat (naprava spet caka na igralca), BREZ_BOJA = tekmo dobi nasprotnik
+       brez boja. idTekme varuje pred odlocitvijo za tekmo, ki je medtem zapustila mizo. */
+    public record NiPrisel(@NotNull Long idTekme, @NotNull OdlocitevNiPrisel odlocitev) {}
+
+    public enum OdlocitevNiPrisel { KLIC, BREZ_BOJA }
 }

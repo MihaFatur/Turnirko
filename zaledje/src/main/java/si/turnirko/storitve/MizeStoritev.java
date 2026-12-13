@@ -167,7 +167,7 @@ public class MizeStoritev {
         boolean rocniRed = rezultat.kandidati().stream().anyMatch(k -> rocni.contains(k.tekma().id()));
         return new MizeTurnirjaDto(turnir.getId(), turnir.getIme(), glavni.getSteviloMiz(),
                 List.copyOf(glavni.getIzklopljeneMize()), glavni.isPorazenecSodi(), glavni.getPocitekMin(),
-                glavni.isNapraveNaMizah(), vTeku, zdaj, mize, kandidati, rocniRed, skupneDto(skupne, dogodki, zadnjeKoloSkupin));
+                glavni.isNapraveNaMizah(), vTeku, zdaj, NapraveStoritev.vMilisekunde(zdaj), mize, kandidati, rocniRed, skupneDto(skupne, dogodki, zadnjeKoloSkupin));
     }
 
     /* Rocni vrstni red vrste »Na vrsti« (V77): organizator je tekmo povlekel na drugo
@@ -754,6 +754,7 @@ public class MizeStoritev {
                     t.getPoklicanaOb(), oseba(v.sodnik()), List.copyOf(osebe), turnir.getId(), turnir.getIme(),
                     potek == null ? null : NapraveStoritev.izJson(potek.getStanje()),
                     potek == null ? null : potek.getSpremenjenoOb(), potek == null ? null : potek.getZacetekOb(),
+                    potek == null ? 0 : potek.getPonovniKlici(),
                     t.getStatus() == StatusTekme.V_IGRI ? ekipno.get(t.getId()) : null);
         }
 

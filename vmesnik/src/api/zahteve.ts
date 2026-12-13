@@ -347,6 +347,9 @@ export const mizeApi = {
   kodaNaprave: (idTurnir: number, miza: number) =>
     api.objavi<NapravaKodaDto>(`/turnirji/${idTurnir}/mize/${miza}/naprava`),
   odklopiNapravo: (idTurnir: number, miza: number) => api.izbrisi(`/turnirji/${idTurnir}/mize/${miza}/naprava`),
+  /* Igralca ni niti po ponovnem klicu (V84): pokliči ga še enkrat ali tekma brez boja. */
+  niPrisel: (idTurnir: number, miza: number, idTekme: number, odlocitev: 'KLIC' | 'BREZ_BOJA') =>
+    api.objavi<void>(`/turnirji/${idTurnir}/mize/${miza}/naprava/ni-prisel`, { idTekme, odlocitev }),
   /* Tekme v igri z nizi in točkami z naprav (javno, za gledalce). */
   vZivo: (idTurnir: number) => api.vrni<TekmaVZivoDto[]>(`/turnirji/${idTurnir}/v-zivo`),
 }

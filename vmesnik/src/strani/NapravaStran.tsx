@@ -33,19 +33,22 @@ import type {
   PotekDto,
   SrecanjeNapraveDto,
   TekmaNapraveDto,
-  VrstaCasovnika,
 } from '../api/tipi'
 import { napravaApi } from '../api/zahteve'
 import { useBudenZaslon } from '../pomozno/budenZaslon'
-import { odkleniZvok, piskni, useOstane } from '../pomozno/casovnikNaprave'
+import { odkleniZvok, piskni, useOstane, useTik } from '../pomozno/casovnikNaprave'
 import {
   STRANI,
+  cakaOdlocitev,
   dajRdeci,
   dajRumeni,
   dobljeni,
   dodajNiz,
   dodajTocko,
   druga,
+  igralecPrisel,
+  javiNiPrisel,
+  javljenNiPrisel,
   kartoniSrecanja,
   kljucTekme,
   naslednjaIgra,
@@ -55,6 +58,7 @@ import {
   konecNizaVeljaven,
   mmss,
   nastaviNacin,
+  nastaviServisNiza,
   odstraniZadnjiNiz,
   odvzemiTocko,
   opisNaprave,
@@ -65,6 +69,8 @@ import {
   priimek,
   rdeci,
   rumeni,
+  seVednoNiPrisel,
+  servisNiza,
   sklonTock,
   tekmaIgre,
   timeout,
@@ -87,7 +93,7 @@ import {
   useZaklepNaprave,
   type Prikaz,
 } from '../pomozno/zaklepNaprave'
-import { Listek, type StanjePovezave } from './NapravaListek'
+import { KartoniIgralca, Listek, PotrditevIgralcev, PrviServis, type StanjePovezave } from './NapravaListek'
 
 /* Naprava sprašuje strežnik na toliko (nova tekma na mizi, premik, preklic). */
 const OSVEZEVANJE_MS = 3000
@@ -481,6 +487,8 @@ export function NapravaStran() {
   let oder: ReactNode
   let listek: ReactNode = null
   let vIgri = false
+  // štetje točk teče: izid nizov je ob števcih, trak pod odrom ni potreben
+  let stetje = false
   if (zavrnjena) {
     oder = <ZavrnjenoZaslon t={zavrnjena} onZapri={() => posodobi(kljucTekme(zavrnjena.tekma), (x) => ({ ...x, zavrnjeno: '' }))} />
   } else if (!trenutna && srecanje?.postava) {
@@ -500,12 +508,16 @@ export function NapravaStran() {
         povezava={stanjePovezave} spremeni={spremeni} koncaj={koncaj} />
     )
   } else {
-    /* štetje točk: zasloni predloga C do svoje prenove */
+    /* štetje točk (predlog C, pokončno prenovljeno 13. 12. 2026): pred tekmo, ura, žreb
+       servisa PO ogrevanju (pri štetju je serviser potreben), števca, konec */
     const t = trenutna.tekma
     const p = trenutna.potek
     vIgri = true
     if (p.niPrisel) {
-      oder = <NiPriselZaslon t={t} stran={p.niPrisel} onPrisel={() => spremeni((x) => ({ ...x, niPrisel: null }))} />
+      oder = (
+        <NiPriselZaslon t={t} p={p} stran={p.niPrisel} onPrisel={() => spremeni(igralecPrisel)}
+          onSeVedno={() => spremeni((x) => seVednoNiPrisel(x, Date.now()))} />
+      )
       vIgri = false
     } else if (p.zacetekOb === null && p.nizi.length === 0) {
       const opomini = srecanje && t.idIgre
@@ -528,9 +540,14 @@ export function NapravaStran() {
             spremeni(() => potek)
           }} />
       )
+      // konec ima svojo tabelo nizov, kartoni in time-outi niso več potrebni
+      vIgri = false
     } else if (p.casovnik) {
       oder = <KorakCasovnik t={t} p={p} onZapri={() => spremeni((x) => ({ ...x, casovnik: null }))} />
+    } else if (!servisNiza(p, p.nizi.length)) {
+      oder = <ServisZaslon key={p.nizi.length} t={t} p={p} spremeni={spremeni} />
     } else {
+      stetje = true
       oder = (
         <KorakTock t={t} p={p} onNiz={(niz) => spremeni((x) => dodajNiz(x, niz, t.nizovZaZmago, Date.now()))}
           spremeni={spremeni} />
@@ -566,19 +583,29 @@ export function NapravaStran() {
         <div className="np-c__oder">{oder}</div>
         {vIgri && tr && (
           <>
-            <div className="np-c__trak">
-              <span className="np-oznaka">Nizi</span>
-              <span className="np-c__trak-izid">
-                {priimek(tr.tekma, 1)} {dobljeni(tr.potek.nizi)[1]} : {dobljeni(tr.potek.nizi)[2]} {priimek(tr.tekma, 2)}
-              </span>
-              <span className="np-oznaka np-c__trak-nizi">
-                {tr.potek.nizi.map((n) => `${n.tocke1}:${n.tocke2}`).join('  ·  ')}
-              </span>
-            </div>
+            {/* izid nizov pod odrom, ko ni ob števcih; pred prvim nizom ga ni */}
+            {!stetje && tr.potek.nizi.length > 0 && (
+              <div className="np-c__trak">
+                <span className="np-c__trak-ime">{priimek(tr.tekma, 1)}<KartoniIgralca p={tr.potek} s={1} /></span>
+                <span className="np-c__trak-izid">
+                  <span className="np-oznaka">Nizi</span>
+                  <strong>{dobljeni(tr.potek.nizi)[1]} : {dobljeni(tr.potek.nizi)[2]}</strong>
+                </span>
+                <span className="np-c__trak-ime np-c__trak-ime--2">
+                  <KartoniIgralca p={tr.potek} s={2} />{priimek(tr.tekma, 2)}
+                </span>
+                <span className="np-c__trak-nizi">
+                  {tr.potek.nizi.map((n) => `${n.tocke1} : ${n.tocke2}`).join('   ·   ')}
+                </span>
+              </div>
+            )}
             <footer className="np-c__noga">
               {STRANI.map((s) => (
                 <div key={s} className="np-c__igralec">
-                  <ImeIgralca t={tr.tekma} stran={s} velikost="malo" />
+                  <span className="np-c__igralec-ime">
+                    <ImeIgralca t={tr.tekma} stran={s} velikost="malo" />
+                    <KartoniIgralca p={tr.potek} s={s} />
+                  </span>
                   <DejanjaIgralca p={tr.potek} stran={s}
                     onTimeout={() => spremeni((x) => vzemiTimeout(x, s, Date.now()))}
                     onRumeni={() => {
@@ -615,7 +642,7 @@ export function NapravaStran() {
               nastaviPosebno(null)
             }}
             onNiPrisel={(s) => {
-              spremeni((x) => ({ ...x, niPrisel: s, casovnik: null }))
+              spremeni((x) => javiNiPrisel(x, s, Date.now()))
               nastaviPosebno(null)
             }}
             onPopravi={() => {
@@ -746,20 +773,7 @@ function PredTekmo({ t, p, spremeni, opomini = [] }: {
       </div>
       <div className="np-pred__nastavitve">
         <IzbirnikNacina p={p} spremeni={spremeni} />
-        {p.nacin === 'TOCKE' && (
-          <div className="np-pred__servis">
-            <span className="np-oznaka">Prvi servis (po žrebu)</span>
-            <div className="np-izbirnik">
-              {STRANI.map((s) => (
-                <button key={s} type="button"
-                  className={`np-izbirnik__gumb${p.servisPrvi === s ? ' np-izbirnik__gumb--aktiven' : ''}`}
-                  aria-pressed={p.servisPrvi === s} onClick={() => spremeni((x) => ({ ...x, servisPrvi: s }))}>
-                  {priimek(t, s)}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        <span className="np-drobno">Najprej ogrevanje, nato žreb za prvi servis.</span>
       </div>
       <div className="np-pred__gumbi">
         <button type="button" className="np-gumb np-gumb--glavni np-gumb--velik"
@@ -774,11 +788,9 @@ function PredTekmo({ t, p, spremeni, opomini = [] }: {
   )
 }
 
-const OPIS_CASOVNIKA = (t: TekmaNapraveDto, v: VrstaCasovnika) =>
-  v === 'OGREVANJE' ? 'Ogrevanje'
-    : v === 'ODMOR' ? 'Odmor med nizoma'
-    : `Time-out · ${priimek(t, v === 'TIMEOUT_1' ? 1 : 2)}`
-
+/* Velika ura na sredini (ogrevanje, time-out, odmor med nizoma; lastnik 13. 12. 2026).
+   Po ogrevanju pride žreb za servis, zato gumb ogrevanja ne začne niza, če serviser še ni
+   izbran. Med odmorom je pod uro izid pravkar končanega niza. */
 function KorakCasovnik({ t, p, onZapri }: { t: TekmaNapraveDto; p: PotekDto; onZapri: () => void }) {
   const c = p.casovnik
   const ostane = useOstane(c)
@@ -791,18 +803,59 @@ function KorakCasovnik({ t, p, onZapri }: { t: TekmaNapraveDto; p: PotekDto; onZ
     }
   }, [potekel, c])
   if (!c) return null
+  const st = p.nizi.length + 1
+  const zadnji = p.nizi[p.nizi.length - 1]
+  const oznaka = c.vrsta === 'OGREVANJE' ? 'Ogrevanje'
+    : c.vrsta === 'ODMOR' ? `Odmor pred ${st}. nizom`
+    : `Time-out · ${priimek(t, c.vrsta === 'TIMEOUT_1' ? 1 : 2)}`
+  const gumb = c.vrsta === 'ODMOR' ? `Začni ${st}. niz`
+    : c.vrsta === 'OGREVANJE' ? (p.servisPrvi ? `Začni ${st}. niz` : 'Konec ogrevanja')
+    : 'Nadaljuj igro'
+  const razred = potekel ? ' np-l__potekel' : ''
   return (
-    <div className={`np-c__casovnik${potekel ? ' np-c__casovnik--potekel' : ''}`} role="timer">
-      <span className="np-c__nad">{potekel ? 'Čas je potekel' : OPIS_CASOVNIKA(t, c.vrsta)}</span>
-      <span className="np-c__cas">{mmss(ostane)}</span>
-      <button type="button" className="np-gumb np-gumb--glavni np-gumb--velik" onClick={onZapri}>
-        {c.vrsta === 'ODMOR' ? `Začni ${p.nizi.length + 1}. niz` : c.vrsta === 'OGREVANJE' ? 'Začni tekmo' : 'Nadaljuj igro'}
+    <div className="np-c__casovnik" role="timer">
+      <div className="np-l__velika-ura np-c__ura">
+        <span className="np-l__oder-oz">{oznaka}</span>
+        <span className={`np-l__velika-ura-cas${razred}`}>{mmss(ostane)}</span>
+        <div className="np-l__trak np-l__trak--velik">
+          <div className={`np-l__trak-polnilo${razred}`} style={{ width: `${((100 * ostane) / c.trajanje).toFixed(1)}%` }} />
+        </div>
+        <span className="np-l__pripis">{potekel ? 'Čas je potekel' : ''}</span>
+        {c.vrsta === 'ODMOR' && zadnji && (
+          <span className="np-c__ura-pod">{st - 1}. niz {zadnji.tocke1} : {zadnji.tocke2}</span>
+        )}
+      </div>
+      <button type="button" className="np-gumb np-gumb--glavni np-gumb--velik np-c__spodaj" onClick={onZapri}>
+        {gumb}
       </button>
     </div>
   )
 }
 
-/* Štetje točk v živo (nacin TOCKE): števca z gumbom za točko, servis, konec niza. */
+/* Po ogrevanju (ali brez njega): kdo servira prvi, z digitalnim žrebom. Pri štetju točk je
+   serviser potreben (naprava ga kaže in menja), zato je to svoj korak; izbira se zapiše
+   šele z gumbom, da napačen dotik ne začne niza. */
+function ServisZaslon({ t, p, spremeni }: {
+  t: TekmaNapraveDto; p: PotekDto; spremeni: (f: (p: PotekDto) => PotekDto) => void
+}) {
+  const niz = p.nizi.length
+  const [izbran, nastaviIzbran] = useState<Stran | null>(null)
+  return (
+    <div className="np-c__servis">
+      <div className="np-c__servis-sredina">
+        <PrviServis t={t} izbran={izbran} izberi={nastaviIzbran} />
+      </div>
+      <button type="button" className="np-gumb np-gumb--glavni np-gumb--velik np-c__spodaj" disabled={!izbran}
+        onClick={() => izbran && spremeni((x) => nastaviServisNiza(x, niz, izbran))}>
+        {izbran ? `Začni ${niz + 1}. niz` : 'Izberi, kdo servira prvi'}
+      </button>
+    </div>
+  )
+}
+
+/* Štetje točk v živo (nacin TOCKE): nad vsakim števcem ime s kartoni, servis in veliko
+   število dobljenih nizov (kot semafor; lastnik 13. 12. 2026), pod števcema odigrani nizi.
+   Ob 0 : 0 se serviser niza lahko zamenja (napačen žreb ali vnos). */
 function KorakTock({ t, p, onNiz, spremeni }: {
   t: TekmaNapraveDto; p: PotekDto
   onNiz: (n: { tocke1: number; tocke2: number }) => void; spremeni: (f: (p: PotekDto) => PotekDto) => void
@@ -811,16 +864,36 @@ function KorakTock({ t, p, onNiz, spremeni }: {
   const servira = kdoServira(p)
   const tocke = p.tocke ?? { tocke1: 0, tocke2: 0 }
   const veljaven = konecNizaVeljaven(tocke)
+  const d = dobljeni(p.nizi)
+  const zacetnik = servisNiza(p, p.nizi.length)
+  const zacetekNiza = tocke.tocke1 + tocke.tocke2 === 0
   return (
     <div className="np-c__tocke">
-      <span className="np-c__nad">{st}. niz</span>
+      <div className="np-c__tocke-vrh">
+        <span className="np-l__oder-oz">{st}. niz</span>
+        {zacetekNiza && zacetnik && (
+          <button type="button" className="np-l__mali-gumb"
+            onClick={() => spremeni((x) => nastaviServisNiza(x, x.nizi.length, druga(zacetnik)))}>
+            Zamenjaj servis
+          </button>
+        )}
+      </div>
       <div className="np-c__stevca">
         {STRANI.map((s) => (
-          <div key={s} className={`np-c__stevec${servira === s ? ' np-c__stevec--servis' : ''}`}>
-            <span className="np-c__kdo">
-              <ImeIgralca t={t} stran={s} velikost="malo" />
-              <span className="np-oznaka">{servira === s ? 'Servis' : ''}</span>
-            </span>
+          <div key={s} className={`np-c__stevec np-c__stevec--${s}${servira === s ? ' np-c__stevec--servis' : ''}`}>
+            <div className="np-c__kdo">
+              <span className="np-c__kdo-ime">
+                <ImeIgralca t={t} stran={s} velikost="malo" />
+                <KartoniIgralca p={p} s={s} />
+              </span>
+              <span className="np-c__servis-oznaka">
+                {servira === s && <><span className="np-l__servis-gumb-znak" />Servis</>}
+              </span>
+            </div>
+            <div className={`np-c__nizi-igralca${d[s] > d[druga(s)] ? ' np-c__nizi-igralca--vodi' : ''}`}>
+              <span className="np-c__nizi-oz">Nizi</span>
+              <span className="np-c__nizi-st">{d[s]}</span>
+            </div>
             <button type="button" className="np-c__plus" aria-label={`Točka: ${priimek(t, s)}`}
               onClick={() => spremeni((x) => dodajTocko(x, s, Date.now()))}>
               {s === 1 ? tocke.tocke1 : tocke.tocke2}
@@ -831,6 +904,13 @@ function KorakTock({ t, p, onNiz, spremeni }: {
           </div>
         ))}
       </div>
+      {p.nizi.length > 0 && (
+        <div className="np-c__odigrani">
+          {p.nizi.map((n, i) => (
+            <span key={i}><span className="np-c__odigrani-st">{i + 1}.</span> {n.tocke1} : {n.tocke2}</span>
+          ))}
+        </div>
+      )}
       <button type="button" className="np-gumb np-gumb--glavni np-gumb--velik" disabled={!veljaven}
         onClick={() => onNiz(tocke)}>
         {veljaven ? `Konec ${st}. niza · ${tocke.tocke1} : ${tocke.tocke2}` : `Konec ${st}. niza`}
@@ -839,6 +919,9 @@ function KorakTock({ t, p, onNiz, spremeni }: {
   )
 }
 
+/* Konec tekme pred oddajo (lastnik 13. 12. 2026): vse na sredini, izid z besedo (predaja
+   ni tiho končana tekma), nizi v stolpcu kot na listku (vsak niz vrstica, dobljen krepko),
+   skupaj nizi, neobvezna potrditev obeh igralcev. */
 function PotrditevKonca({ t, p, predal, onPotrdi, onPopravi }: {
   t: TekmaNapraveDto; p: PotekDto; predal: Stran | null; onPotrdi: () => void; onPopravi: () => void
 }) {
@@ -846,24 +929,53 @@ function PotrditevKonca({ t, p, predal, onPotrdi, onPopravi }: {
   const d = dobljeni(p.nizi)
   if (!zm) return null
   const z = zm === 1 ? t.igralec1 : t.igralec2
+  const izid = `${zm}/${predal ?? 0}/${p.nizi.map((n) => `${n.tocke1}:${n.tocke2}`).join(',')}`
+  const skupaj = (s: Stran) => (
+    <span className={zm === s ? 'np-konec__zmaga' : 'np-konec__poraz'}>
+      {d[s]}
+      {predal === s && <span className="np-l__predal">Predaja</span>}
+    </span>
+  )
+  const zmagovalec = `${z.ime ? `${z.ime} ` : ''}${z.priimek.toUpperCase()}`
   return (
     <div className="np-konec">
-      <p className="np-oznaka">{predal ? `Predaja · ${priimek(t, predal)} odstopi` : 'Konec tekme'}</p>
-      <p className="np-konec__zmagal">Zmagal je</p>
-      <p className="np-konec__zmagovalec">{z.ime ? `${z.ime} ` : ''}{z.priimek.toUpperCase()}</p>
-      <div className="np-konec__izid">
-        <span>{priimek(t, 1)}</span>
-        <strong>{d[1]} : {d[2]}</strong>
-        <span>{priimek(t, 2)}</span>
+      <div className="np-konec__vsebina">
+        <span className={`np-l__oder-oz${predal ? ' np-l__oder-oz--predaja' : ''}`}>
+          {predal ? 'Predaja' : 'Konec tekme'}
+        </span>
+        <p className="np-konec__naslov">
+          {predal ? `${priimek(t, predal)} preda tekmo` : <>Zmaga <span className="np-konec__ime">{zmagovalec}</span></>}
+        </p>
+        {predal && <p className="np-konec__pod">Zmaga {zmagovalec}</p>}
+        <div className="np-konec__tabela">
+          <div className="np-konec__vrstica np-konec__vrstica--glava">
+            <span>{priimek(t, 1)}<KartoniIgralca p={p} s={1} /></span>
+            <span />
+            <span>{priimek(t, 2)}<KartoniIgralca p={p} s={2} /></span>
+          </div>
+          {p.nizi.map((n, i) => (
+            <div key={i} className="np-konec__vrstica">
+              <span className={n.tocke1 > n.tocke2 ? 'np-konec__dobljen' : 'np-konec__izgubljen'}>{n.tocke1}</span>
+              <span className="np-konec__niz">{i + 1}. niz</span>
+              <span className={n.tocke2 > n.tocke1 ? 'np-konec__dobljen' : 'np-konec__izgubljen'}>{n.tocke2}</span>
+            </div>
+          ))}
+          {p.nizi.length === 0 && <span className="np-konec__prazno">brez odigranih nizov</span>}
+          <div className="np-konec__vrstica np-konec__vrstica--skupaj">
+            {skupaj(1)}
+            <span className="np-konec__niz">Nizi</span>
+            {skupaj(2)}
+          </div>
+        </div>
+        <PotrditevIgralcev t={t} izid={izid} />
+        <p className="np-drobno">Izid bo takoj vpisan. Pozneje ga lahko popravi samo organizator.</p>
       </div>
-      <p className="np-konec__nizi">{p.nizi.map((n) => `${n.tocke1}:${n.tocke2}`).join('  ·  ') || 'brez odigranih nizov'}</p>
-      <p className="np-drobno">Izid bo takoj vpisan. Pozneje ga lahko popravi samo organizator.</p>
       <div className="np-konec__gumbi">
-        <button type="button" className="np-gumb np-gumb--glavni np-gumb--velik" onClick={onPotrdi}>
-          Potrdi konec tekme
-        </button>
         <button type="button" className="np-gumb" onClick={onPopravi}>
-          {predal ? 'Ni predaje, nadaljuj' : 'Popravi zadnji niz'}
+          {predal ? 'Ni predaje' : 'Popravi zadnji niz'}
+        </button>
+        <button type="button" className="np-gumb np-gumb--glavni" onClick={onPotrdi}>
+          Podpiši in oddaj
         </button>
       </div>
     </div>
@@ -886,7 +998,8 @@ function CakaZaslon({ miza, stanje, povezava, prikaz, onPriprava }: {
       {stanje?.opomba && <p className="np-caka__opozorilo">{stanje.opomba}</p>}
       {z && (
         <p className="np-caka__zadnja">
-          {z.ekipno ? 'Zadnje srečanje' : 'Zadnja tekma'}: {z.igralec1} – {z.igralec2} {z.nizi1} : {z.nizi2} · vpisano
+          {z.ekipno ? 'Zadnje srečanje' : 'Zadnja tekma'}: {z.igralec1} – {z.igralec2}{' '}
+          {z.brezBoja ? `· ${z.nizi1 > z.nizi2 ? z.igralec1 : z.igralec2} zmaga brez boja` : `${z.nizi1} : ${z.nizi2} · vpisano`}
         </p>
       )}
       {prikaz === 'BRSKALNIK' ? (
@@ -923,17 +1036,39 @@ function PosiljanjeZaslon({ t, povezava }: { t: TekmaNaNapravi; povezava: boolea
   )
 }
 
-function NiPriselZaslon({ t, stran, onPrisel }: { t: TekmaNapraveDto; stran: Stran; onPrisel: () => void }) {
+/* Igralec ni prišel (V84): sodnik čaka na igralca, ki ga organizator kliče znova, ali na
+   odločitev organizatorja (klic še enkrat ali brez boja). Tekma srečanja ostane pri enem
+   javljanju: organizator jo uredi v zapisniku srečanja. */
+function NiPriselZaslon({ t, p, stran, onPrisel, onSeVedno }: {
+  t: TekmaNapraveDto; p: PotekDto; stran: Stran; onPrisel: () => void; onSeVedno: () => void
+}) {
+  useTik(p.niPriselOb != null)
+  const koraki = !t.idIgre
+  const odlocitev = koraki && cakaOdlocitev(p, t.ponovniKlici ?? 0)
+  const caka = p.niPriselOb != null ? mmss(Math.max(0, Math.floor((Date.now() - p.niPriselOb) / 1000))) : null
+  const ime = priimek(t, stran)
   return (
     <div className="np-caka">
-      <p className="np-oznaka">Igralec ni prišel</p>
-      <p className="np-caka__besedilo">Organizator je obveščen.</p>
-      <p className="np-drobno">
-        {priimek(t, stran)} ni prišel k mizi. Organizator odloči, ali je tekma brez boja; do takrat počakaj.
+      <p className="np-oznaka">{odlocitev ? 'Organizator odloča' : `Ni prišel · ${ime}`}{caka && ` · čakaš ${caka}`}</p>
+      <p className="np-caka__besedilo">
+        {!koraki ? 'Organizator je obveščen.'
+          : odlocitev ? `${ime} ni prišel niti po klicu.`
+          : javljenNiPrisel(p) > 1 ? 'Organizator ga je poklical še enkrat.'
+          : 'Organizator ga pokliče še enkrat.'}
       </p>
-      <button type="button" className="np-gumb np-gumb--velik" onClick={onPrisel}>
-        Igralec je prišel, nadaljuj
+      <p className="np-drobno">
+        {!koraki ? `${ime} ni prišel k mizi. Organizator odloči, ali je tekma brez boja; do takrat počakaj.`
+          : odlocitev ? 'Organizator ga bo poklical še enkrat ali vpisal tekmo brez boja. Do takrat počakaj.'
+          : 'Ko pride, tapni spodaj in tekma se začne. Če ga tudi zdaj ni, javi to organizatorju s spodnjim gumbom.'}
+      </p>
+      <button type="button" className="np-gumb np-gumb--glavni np-gumb--velik" onClick={onPrisel}>
+        {koraki ? `${ime} je ${odlocitev ? 'vendarle ' : ''}prišel` : 'Igralec je prišel, nadaljuj'}
       </button>
+      {koraki && !odlocitev && (
+        <button type="button" className="np-gumb np-gumb--velik" onClick={onSeVedno}>
+          Še vedno ni prišel
+        </button>
+      )}
     </div>
   )
 }

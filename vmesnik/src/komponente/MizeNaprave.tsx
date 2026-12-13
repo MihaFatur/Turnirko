@@ -1,14 +1,15 @@
 /* Naprave na mizah na strani Mize (digitalno vodenje, V81; docs/NACRT-DIGITALNO-VODENJE.md):
    okno za povezovanje tablic in telefonov z mizami (QR s kodo), stanje naprave in potek
-   tekme na tlorisu (nizi, točke, časovnik, kartoni, »ni prišel«). */
-import { useEffect, useReducer, useState } from 'react'
+   tekme na tlorisu (nizi, točke, časovnik, kartoni ob imenih, »ni prišel« z odločitvijo
+   organizatorja). */
+import { useEffect, useMemo, useReducer, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 
 import { opisNapake } from '../api/odjemalec'
 import type { MizaDto, MizeTurnirjaDto, NapravaKodaDto, NapravaMizeDto, PotekDto, TekmaMizeDto } from '../api/tipi'
 import { mizeApi } from '../api/zahteve'
 import { potQr } from '../pomozno/kodaListka'
-import { dobljeni, kdoServira, mmss } from '../pomozno/naprava'
+import { cakaOdlocitev, dobljeni, javljenNiPrisel, kdoServira, mmss } from '../pomozno/naprava'
 import { ModalnoOkno } from './ModalnoOkno'
 
 /* Naprava, ki se toliko časa ni oglasila, je »brez povezave« (sprašuje na 3 s). */
@@ -23,7 +24,8 @@ const trajanje = (s: number) => (s < 120 ? `${s} s` : `${Math.round(s / 60)} min
 
 /* Stanje naprave mize za tloris in okno naprav. Najprej, kar zahteva organizatorja
    takoj: sodnik je zapustil Turnirko (V82), naprava se ne oglaša; nato tablica, ki ni
-   zaklenjena (Turnirko v zavihku brskalnika). */
+   zaklenjena (Turnirko v zavihku brskalnika). Časi so razlike dveh ur strežnika, zato
+   pas UTC tu ne moti. */
 export function stanjeNaprave(n: NapravaMizeDto | null, casStreznika: string): {
   besedilo: string
   razred: 'povezana' | 'brez-stika' | 'koda' | 'brez' | 'skrita' | 'brskalnik'
@@ -41,6 +43,38 @@ export function stanjeNaprave(n: NapravaMizeDto | null, casStreznika: string): {
 }
 
 export const napravaAktivna = (m: MizaDto | undefined) => m?.naprava?.stanje === 'POVEZANA'
+
+/* Zamik ure strežnika proti uri prenosnika. Časovniki naprav so v milisekundah ure
+   strežnika; strežnik teče v UTC, zato velja samo casStreznikaMs (casStreznika bi
+   vmesnik prebral kot slovenski čas in odšteval od 60:59). Zamik se izračuna ob
+   prejemu podatkov, ne ob vsakem izrisu, sicer bi časovnik stal do naslednje osvežitve. */
+export function useZamikUre(casStreznikaMs: number): number {
+  return useMemo(() => casStreznikaMs - Date.now(), [casStreznikaMs])
+}
+
+/* ---------- kartoni ob imenih ---------- */
+
+export type KartonIgralca = { barva: 'rumen' | 'rdec'; rdecih: number } | null
+
+/* Najtežji karton strani (po ITTF je pred rdečim vedno rumeni, zato se kaže samo rdeči). */
+export function kartonStrani(p: PotekDto | null, s: 1 | 2): KartonIgralca {
+  if (!p) return null
+  const r = s === 1 ? p.rdeci1 : p.rdeci2
+  if (r > 0) return { barva: 'rdec', rdecih: r }
+  return (s === 1 ? p.rumeni1 : p.rumeni2) ? { barva: 'rumen', rdecih: 0 } : null
+}
+
+/* Ploščica kartona v njegovi barvi (izjema od DESIGN.md, kot na napravi); pri več rdečih
+   število na ploščici. */
+export function KartonPloscica({ k, priimek }: { k: NonNullable<KartonIgralca>; priimek: string }) {
+  const opis = k.barva === 'rumen' ? 'rumeni karton' : k.rdecih > 1 ? `${k.rdecih} rdeči kartoni` : 'rdeči karton'
+  return (
+    <span className={`mize__karton mize__karton--${k.barva}`} role="img" aria-label={`${priimek}: ${opis}`}
+      title={`${priimek}: ${opis}`}>
+      {k.rdecih > 1 ? k.rdecih : ''}
+    </span>
+  )
+}
 
 /* ---------- potek na tlorisu ---------- */
 
@@ -62,78 +96,161 @@ function useOstane(c: PotekDto['casovnik'], zamik: number): number | null {
   return Math.max(0, Math.ceil(c.trajanje - (Date.now() + zamik - c.zacetekOb) / 1000))
 }
 
-/* Izid, časovnik in opozorila tekme v igri, ki jo vodi naprava mize. */
-export function PotekNaMizi({ t, casStreznika }: { t: TekmaMizeDto; casStreznika: string }) {
-  return (
-    <PotekTekme p={t.potek} casStreznika={casStreznika}
-      priimek={(s) => (s === 1 ? t.tekma.udelezenec1 : t.tekma.udelezenec2)?.priimek ?? '?'} />
-  )
+const priimekTekme = (t: TekmaMizeDto, s: 1 | 2) => (s === 1 ? t.tekma.udelezenec1 : t.tekma.udelezenec2)?.priimek ?? '?'
+
+/* Izid in časovnik tekme v igri, ki jo vodi naprava mize (kartoni so ob imenih na mizi,
+   »ni prišel« pod mizo). */
+export function PotekNaMizi({ t, zamikUre }: { t: TekmaMizeDto; zamikUre: number }) {
+  return <PotekTekme p={t.potek} zamikUre={zamikUre} priimek={(s) => priimekTekme(t, s)} />
 }
 
 /* Ekipno srečanje na tlorisu (V82): dobljene tekme in tekme, ki jih zdaj vodijo naprave
-   miz (vsaka s svojim izidom, časovnikom in kartoni). */
-export function EkipnoNaMizi({ t, casStreznika }: { t: TekmaMizeDto; casStreznika: string }) {
+   miz (vsaka s svojim izidom, časovnikom in kartoni ob priimkih). */
+export function EkipnoNaMizi({ t, zamikUre }: { t: TekmaMizeDto; zamikUre: number }) {
   const e = t.ekipnoNaMizah
   if (!e) return null
   return (
     <div className="mize__ekipno-potek">
       <span className="mize__potek-izid">Tekme {e.dobljene1} : {e.dobljene2}</span>
-      {e.igre.map((i) => (
-        <div key={`${i.miza}-${i.oznaka}`} className="mize__ekipno-igra">
-          <span className="mize__ekipno-igra-oznaka">Miza {i.miza} · {i.oznaka} · {i.priimek1} – {i.priimek2}</span>
-          <PotekTekme p={i.potek} casStreznika={casStreznika} priimek={(s) => (s === 1 ? i.priimek1 : i.priimek2)} />
-        </div>
+      {e.igre.map((i) => {
+        const k1 = kartonStrani(i.potek, 1)
+        const k2 = kartonStrani(i.potek, 2)
+        return (
+          <div key={`${i.miza}-${i.oznaka}`} className="mize__ekipno-igra">
+            <span className="mize__ekipno-igra-oznaka">
+              Miza {i.miza} · {i.oznaka} · {k1 && <KartonPloscica k={k1} priimek={i.priimek1} />}{i.priimek1}
+              {' – '}{k2 && <KartonPloscica k={k2} priimek={i.priimek2} />}{i.priimek2}
+            </span>
+            <PotekTekme p={i.potek} zamikUre={zamikUre} priimek={(s) => (s === 1 ? i.priimek1 : i.priimek2)} ekipno />
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function PotekTekme({ p, zamikUre, priimek, ekipno = false }: {
+  p: PotekDto | null; zamikUre: number; priimek: (s: 1 | 2) => string; ekipno?: boolean
+}) {
+  const ostane = useOstane(p?.casovnik ?? null, zamikUre)
+  if (!p) return <div className="mize__potek mize__potek--caka">Čaka na začetek</div>
+  const d = dobljeni(p.nizi)
+  const servira = kdoServira(p)
+  const zacela = p.zacetekOb !== null || p.nizi.length > 0
+  const opozorila: string[] = []
+  // pri tekmi srečanja »ni prišel« uredi organizator v zapisniku srečanja (brez odločitve na mizi)
+  if (ekipno && p.niPrisel) opozorila.push(`${priimek(p.niPrisel)} ni prišel · uredi v zapisniku`)
+  for (const s of [1, 2] as const) {
+    const r = s === 1 ? p.rdeci1 : p.rdeci2
+    if (r >= 3) opozorila.push(`${priimek(s)}: ${r}. rdeči · pojdi k mizi`)
+  }
+  const casovnik = p.casovnik && ostane !== null && (
+    <span className={'mize__potek-casovnik' + (ostane === 0 ? ' mize__potek-casovnik--potekel' : '')}>
+      {OPIS_CASOVNIKA[p.casovnik.vrsta]}
+      {p.casovnik.vrsta === 'TIMEOUT_1' || p.casovnik.vrsta === 'TIMEOUT_2'
+        ? ` ${priimek(p.casovnik.vrsta === 'TIMEOUT_1' ? 1 : 2)}` : ''}
+      {' '}{mmss(ostane)}
+    </span>
+  )
+  return (
+    <div className="mize__potek">
+      {zacela ? (
+        <span className="mize__potek-izid">
+          {d[1]} : {d[2]}
+          {p.tocke && (
+            <span className="mize__potek-tocke">
+              {' · '}
+              {servira === 1 && '•'}{p.tocke.tocke1} : {p.tocke.tocke2}{servira === 2 && '•'}
+            </span>
+          )}
+        </span>
+      ) : (
+        !casovnik && <span className="mize__potek--caka">Čaka na začetek</span>
+      )}
+      {casovnik}
+      {opozorila.map((o) => (
+        <span key={o} className="mize__potek-opozorilo" role="alert">{o}</span>
       ))}
     </div>
   )
 }
 
-function PotekTekme({ p, casStreznika, priimek }: {
-  p: PotekDto | null; casStreznika: string; priimek: (s: 1 | 2) => string
+/* ---------- igralec ni prišel (V84) ---------- */
+
+/* Pod mizo: sodnik je javil, da igralec ni prišel. Prvič (ali po ponovnem klicu) naj ga
+   organizator pokliče in sodnik čaka; ko ga tudi po klicu ni, organizator odloči tukaj:
+   pokliče ga še enkrat ali vpiše tekmo brez boja (zmaga nasprotnik). Ekipne tekme tu
+   ni: tam »ni prišel« uredi organizator v zapisniku srečanja. */
+export function NiPriselNaMizi({ t, zamikUre, onOdloci }: {
+  t: TekmaMizeDto
+  zamikUre: number
+  onOdloci: (odlocitev: 'KLIC' | 'BREZ_BOJA') => Promise<unknown>
 }) {
-  /* ura strežnika proti uri prenosnika: časovnik teče v uri strežnika */
-  const zamik = Date.parse(casStreznika) - Date.now()
-  const ostane = useOstane(p?.casovnik ?? null, zamik)
-  if (!p) return null
-  const d = dobljeni(p.nizi)
-  const servira = kdoServira(p)
-  const opozorila: string[] = []
-  if (p.niPrisel) opozorila.push(`${priimek(p.niPrisel)} ni prišel`)
-  for (const s of [1, 2] as const) {
-    const r = s === 1 ? p.rdeci1 : p.rdeci2
-    if (r >= 3) opozorila.push(`${priimek(s)}: ${r}. rdeči – pojdi k mizi`)
+  const [potrdi, nastaviPotrdi] = useState(false)
+  const [tece, nastaviTece] = useState(false)
+  const p = t.potek
+  if (!p?.niPrisel || t.ekipno) return null
+  const s = p.niPrisel
+  const ime = priimekTekme(t, s)
+  const nasprotnik = priimekTekme(t, s === 1 ? 2 : 1)
+  const odlocitev = cakaOdlocitev(p, t.ponovniKlici)
+  const minut = p.niPriselOb != null ? Math.max(0, Math.floor((Date.now() + zamikUre - p.niPriselOb) / 60000)) : null
+  /* koliko minut sodnik že čaka (od zadnjega javljanja), desno ob naslovu */
+  const glava = (naslov: string) => (
+    <span className="mize__ni-prisel-glava">
+      <span className="mize__ni-prisel-naslov">{naslov}</span>
+      {minut !== null && <span className="mize__ni-prisel-cas" title="Sodnik čaka že toliko minut">{minut}′</span>}
+    </span>
+  )
+
+  const odloci = (o: 'KLIC' | 'BREZ_BOJA') => {
+    nastaviTece(true)
+    void onOdloci(o).finally(() => {
+      nastaviTece(false)
+      nastaviPotrdi(false)
+    })
   }
-  const kartoni: { s: 1 | 2; barva: 'rumen' | 'rdec'; besedilo: string }[] = []
-  for (const s of [1, 2] as const) {
-    const r = s === 1 ? p.rdeci1 : p.rdeci2
-    if (r > 0) kartoni.push({ s, barva: 'rdec', besedilo: `${priimek(s)}${r > 1 ? ` ×${r}` : ''}` })
-    else if (s === 1 ? p.rumeni1 : p.rumeni2) kartoni.push({ s, barva: 'rumen', besedilo: priimek(s) })
+
+  if (!odlocitev) {
+    return (
+      <div className="mize__ni-prisel" role="status">
+        {glava(`${ime} ni prišel`)}
+        <span className="mize__ni-prisel-besedilo">
+          {javljenNiPrisel(p) > 1 ? 'Poklican je še enkrat. Sodnik čaka.' : 'Pokliči ga še enkrat. Sodnik čaka.'}
+        </span>
+      </div>
+    )
   }
   return (
-    <div className="mize__potek">
-      <span className="mize__potek-izid">
-        {d[1]} : {d[2]}
-        {p.tocke && (
-          <span className="mize__potek-tocke">
-            {' · '}
-            {servira === 1 && '•'}{p.tocke.tocke1} : {p.tocke.tocke2}{servira === 2 && '•'}
+    <div className="mize__ni-prisel mize__ni-prisel--odlocitev" role="alert">
+      {glava(`${ime} ni prišel niti po klicu`)}
+      {potrdi ? (
+        <>
+          <span className="mize__ni-prisel-besedilo">Zmaga {nasprotnik} brez boja? Izid velja takoj, miza se sprosti.</span>
+          <span className="mize__ni-prisel-gumbi">
+            <button type="button" className="gumb gumb--majhen gumb--nevaren" disabled={tece}
+              onClick={() => odloci('BREZ_BOJA')}>
+              Da, brez boja
+            </button>
+            <button type="button" className="gumb gumb--majhen" disabled={tece} onClick={() => nastaviPotrdi(false)}>
+              Ne
+            </button>
           </span>
-        )}
-      </span>
-      {p.casovnik && ostane !== null && (
-        <span className={'mize__potek-casovnik' + (ostane === 0 ? ' mize__potek-casovnik--potekel' : '')}>
-          {OPIS_CASOVNIKA[p.casovnik.vrsta]} {mmss(ostane)}
-        </span>
+        </>
+      ) : (
+        <>
+          <span className="mize__ni-prisel-besedilo">Pokliči ga še enkrat ali vpiši tekmo brez boja (zmaga {nasprotnik}).</span>
+          <span className="mize__ni-prisel-gumbi">
+            <button type="button" className="gumb gumb--majhen" disabled={tece} onClick={() => odloci('KLIC')}>
+              Pokliči še enkrat
+            </button>
+            <button type="button" className="gumb gumb--majhen gumb--nevaren" disabled={tece}
+              onClick={() => nastaviPotrdi(true)}>
+              Brez boja
+            </button>
+          </span>
+        </>
       )}
-      {kartoni.map((k) => (
-        <span key={`${k.s}${k.barva}`} className="mize__potek-karton">
-          <span className={`mize__potek-ploscica mize__potek-ploscica--${k.barva}`} aria-hidden="true" />
-          {k.barva === 'rumen' ? 'Rumeni' : 'Rdeči'} {k.besedilo}
-        </span>
-      ))}
-      {opozorila.map((o) => (
-        <span key={o} className="mize__potek-opozorilo" role="alert">{o}</span>
-      ))}
     </div>
   )
 }
@@ -179,74 +296,103 @@ export function OknoNaprav({
   const qr = naslov ? potQr(naslov, false) : null
   const mize = podatki.mize.filter((m) => !m.izklopljena)
   const brez = mize.filter((m) => !napravaAktivna(m)).length
+  /* Strežnik teče v UTC: uro izpiši iz milisekund (veljaDo bi brskalnik prebral kot
+     slovenski čas in pokazal uro prej). */
+  const veljaDo = koda
+    ? new Date(koda.veljaDoMs).toLocaleTimeString('sl-SI', { hour: '2-digit', minute: '2-digit' })
+    : null
 
   return (
-    <ModalnoOkno naslov="Naprave na mizah" siroko onZapri={onZapri}>
-      <p className="mize-naprave__uvod">
-        Na vsaki mizi je tablica ali telefon sodnika. Tekma, ki jo pokličeš na mizo, se pokaže na njeni napravi; ob
-        koncu tekme izid velja takoj in miza se sprosti. Miza brez naprave dobi ob klicu listek.
-      </p>
-      <p className="mize-naprave__uvod">
-        <strong>Priprava tablic:</strong> na povezani tablici odpri »Priprava tablice« (na zaslonu čakanja), namesti
-        aplikacijo »Turnirko sodnik« in tablico pripni s PIN-om. Tako sodnik po pomoti ne more iz Turnirka. Če gre
-        kljub temu ven, vidiš tukaj in na tlorisu »Turnirko ni na zaslonu«.
-      </p>
-      {koda && qr && (
-        <div className="mize-naprave__koda" aria-live="polite">
-          <svg className="mize-naprave__qr" viewBox={`-2 -2 ${qr.velikost + 4} ${qr.velikost + 4}`}
-            role="img" aria-label={`Koda QR za mizo ${koda.miza}`}>
-            <rect x={-2} y={-2} width={qr.velikost + 4} height={qr.velikost + 4} fill="#fff" />
-            <path d={qr.pot} fill="#000" />
-          </svg>
-          <div className="mize-naprave__koda-besedilo">
-            <span className="mize-naprave__nad">Miza {koda.miza}</span>
-            {povezana ? (
-              <p className="mize-naprave__povezano">Naprava je povezana.</p>
-            ) : (
-              <>
-                <p>Na tablici ali telefonu odpri kamero in slikaj kodo, ali v brskalniku odpri</p>
-                <p className="mize-naprave__naslov">{window.location.host}/naprava</p>
-                <p>in vpiši kodo</p>
-                <p className="mize-naprave__vpis">{koda.koda.slice(0, 4)}-{koda.koda.slice(4)}</p>
-                <p className="mize-naprave__drobno">
-                  Koda velja do {new Date(koda.veljaDo).toLocaleTimeString('sl-SI', { hour: '2-digit', minute: '2-digit' })} in samo enkrat.
-                </p>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-      {napaka && <p className="obvestilo obvestilo--opozorilo">{napaka}</p>}
-      <p className="mize-naprave__povzetek">
-        {brez === 0 ? 'Vse mize imajo napravo.' : `Brez naprave: ${brez} od ${mize.length} miz.`}
-      </p>
-      <ul className="mize-naprave__seznam">
-        {mize.map((m) => {
-          const s = stanjeNaprave(m.naprava, podatki.casStreznika)
-          const aktivna = napravaAktivna(m)
-          return (
-            <li key={m.stevilka} className={`mize-naprave__vrstica mize-naprave__vrstica--${s.razred}`}>
-              <span className="mize-naprave__miza">{m.stevilka}</span>
-              <span className="mize-naprave__stanje">
-                {s.besedilo}
-                {aktivna && m.naprava?.opis && <span className="mize-naprave__opis"> · {m.naprava.opis}</span>}
-              </span>
-              <span className="mize-naprave__gumbi">
-                <button type="button" className="gumb gumb--majhen" disabled={novaKoda.isPending}
-                  onClick={() => novaKoda.mutate(m.stevilka)}>
-                  {aktivna ? 'Zamenjaj napravo' : 'Poveži napravo'}
-                </button>
-                {m.naprava && (
-                  <button type="button" className="gumb gumb--majhen gumb--nevaren" disabled={odklopi.isPending}
-                    onClick={() => odklopi.mutate(m.stevilka)}>
-                    Odklopi
-                  </button>
+    <ModalnoOkno naslov="Naprave na mizah" siroko razred="modal--naprave" onZapri={onZapri}>
+      <div className="mize-naprave">
+        <div className="mize-naprave__glavno">
+          {koda && qr && (
+            <div className="mize-naprave__koda" aria-live="polite">
+              <svg className="mize-naprave__qr" viewBox={`-2 -2 ${qr.velikost + 4} ${qr.velikost + 4}`}
+                role="img" aria-label={`Koda QR za mizo ${koda.miza}`}>
+                <rect x={-2} y={-2} width={qr.velikost + 4} height={qr.velikost + 4} fill="#fff" />
+                <path d={qr.pot} fill="#000" />
+              </svg>
+              <div className="mize-naprave__koda-besedilo">
+                <span className="mize-naprave__nad">Miza {koda.miza}</span>
+                {povezana ? (
+                  <p className="mize-naprave__povezano">Naprava je povezana.</p>
+                ) : (
+                  <>
+                    <p>Na tablici odpri kamero in slikaj kodo. Ali v brskalniku odpri</p>
+                    <p className="mize-naprave__naslov">{window.location.host}/naprava</p>
+                    <p>in vpiši kodo</p>
+                    <p className="mize-naprave__vpis">{koda.koda.slice(0, 4)}-{koda.koda.slice(4)}</p>
+                    <p className="mize-naprave__drobno">Velja do {veljaDo} in samo enkrat.</p>
+                  </>
                 )}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
+              </div>
+            </div>
+          )}
+          {napaka && <p className="obvestilo obvestilo--opozorilo">{napaka}</p>}
+          <p className="mize-naprave__povzetek">
+            {brez === 0 ? 'Vse mize imajo napravo' : `Brez naprave: ${brez} od ${mize.length} miz`}
+          </p>
+          <ul className="mize-naprave__seznam">
+            {mize.map((m) => {
+              const s = stanjeNaprave(m.naprava, podatki.casStreznika)
+              const aktivna = napravaAktivna(m)
+              return (
+                <li key={m.stevilka} className={`mize-naprave__vrstica mize-naprave__vrstica--${s.razred}`}>
+                  <span className="mize-naprave__miza">{m.stevilka}</span>
+                  <span className="mize-naprave__stanje">
+                    {s.besedilo}
+                    {aktivna && m.naprava?.opis && <span className="mize-naprave__opis"> · {m.naprava.opis}</span>}
+                  </span>
+                  <span className="mize-naprave__gumbi">
+                    <button type="button" className="gumb gumb--majhen" disabled={novaKoda.isPending}
+                      onClick={() => novaKoda.mutate(m.stevilka)}>
+                      {aktivna ? 'Zamenjaj napravo' : 'Poveži napravo'}
+                    </button>
+                    {m.naprava && (
+                      <button type="button" className="gumb gumb--majhen gumb--nevaren" disabled={odklopi.isPending}
+                        onClick={() => odklopi.mutate(m.stevilka)}>
+                        Odklopi
+                      </button>
+                    )}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+
+        <aside className="mize-naprave__navodila" aria-label="Kako delujejo naprave na mizah">
+          <section className="mize-naprave__sklop">
+            <h3 className="mize-naprave__sklop-naslov">Kako deluje</h3>
+            <ol className="mize-naprave__koraki">
+              <li>
+                <strong>Poveži</strong> tablico ali telefon sodnika z mizo: <em>Poveži napravo</em>, nato na napravi
+                slikaj kodo QR.
+              </li>
+              <li>
+                <strong>Pokliči</strong> tekmo na mizo kot doslej. Pokaže se na napravi te mize; miza brez naprave
+                dobi listek.
+              </li>
+              <li>
+                <strong>Izid velja takoj</strong>, ko sodnik konča tekmo, in miza se sprosti sama.
+              </li>
+            </ol>
+          </section>
+          <section className="mize-naprave__sklop">
+            <h3 className="mize-naprave__sklop-naslov">Priprava tablice · enkrat</h3>
+            <ol className="mize-naprave__koraki">
+              <li>Na povezani tablici tapni <em>Priprava tablice</em> (spodaj na zaslonu čakanja).</li>
+              <li>Namesti aplikacijo <em>Turnirko sodnik</em>.</li>
+              <li>Tablico pripni s PIN-om. Tako sodnik po pomoti ne more zapreti Turnirka.</li>
+            </ol>
+          </section>
+          <p className="mize-naprave__opomba">
+            Če sodnik vseeno zapusti Turnirko, je miza tukaj in na tlorisu rdeča:
+            <span className="mize-naprave__primer">Turnirko ni na zaslonu</span>
+          </p>
+        </aside>
+      </div>
     </ModalnoOkno>
   )
 }

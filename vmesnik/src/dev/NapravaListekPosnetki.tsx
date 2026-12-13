@@ -16,13 +16,18 @@
    naprava začne tretjo tekmo; gost X ima rumeni karton iz prve tekme, zato je na listku
    že označen, v glavi je izid srečanja namesto kategorije.
 
+   Pokončni zaslon (13. 12. 2026): tekma v igri ima označen prvi servis (Kovačič). Žreb je
+   po ogrevanju: »servis« je tekma po ogrevanju brez izbranega servisa, »zreb« isto s
+   pritisnjenim Digitalnim žrebom, »potrjeno« je konec, ki ga je potrdil prvi igralec.
+   Štetje točk (&nacin=TOCKE) ima ista stanja; predaja in meni gresta skozi njegov meni Več.
+
    Pozor: harness prepiše localStorage naprave mize na tem izvoru (razvojni strežnik). */
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import type { NapravaStanjeDto, PotekDto, SrecanjeNapraveDto, TekmaNapraveDto } from '../api/tipi'
 import { napravaApi } from '../api/zahteve'
-import { prazenPotek, zapisiNapravo, zapisiTekme } from '../pomozno/naprava'
+import { prazenPotek, zapisiNapravo, zapisiTekme, zmagovalecTekme } from '../pomozno/naprava'
 import { NapravaStran } from '../strani/NapravaStran'
 
 const ZDAJ = Date.UTC(2026, 11, 8, 9, 0, 0)
@@ -34,7 +39,7 @@ const RAZLICICA = 5
 const TEKMA: TekmaNapraveDto = {
   id: 701,
   kategorija: 'Kadeti',
-  del: '2. kolo · Skupina 3',
+  del: 'Skupina 3 · 2. kolo',
   steviloNizov: 5,
   nizovZaZmago: 3,
   dvojice: false,
@@ -50,6 +55,8 @@ const TEKMA: TekmaNapraveDto = {
 function potekZa(stanje: string): PotekDto {
   const p = prazenPotek()
   if (stanje === 'pred') return p
+  // po ogrevanju, servis še ni izbran
+  if (stanje === 'servis' || stanje === 'zreb') return { ...p, zacetekOb: pred(130) }
   if (stanje === 'ni-prisel') return { ...p, niPrisel: 2 }
   if (stanje === 'ogrevanje') {
     return { ...p, zacetekOb: pred(37), casovnik: { vrsta: 'OGREVANJE', zacetekOb: pred(37), trajanje: 120 } }
@@ -60,6 +67,7 @@ function potekZa(stanje: string): PotekDto {
     timeout2: true,
     timeoutNiz2: 2,
     rumeni1: true,
+    servisPrvi: 1,
     zacetekOb: pred(794),
   }
   const odmor = (tekma: number, odmor: number): PotekDto =>
@@ -85,11 +93,25 @@ function potekZa(stanje: string): PotekDto {
     case 'popravek':
       return { ...igra, nizi: [...igra.nizi, { tocke1: 11, tocke2: 7 }], zacetekOb: pred(1402) }
     case 'konec':
+    case 'potrjeno':
       return { ...igra, nizi: [...igra.nizi, { tocke1: 11, tocke2: 7 }, { tocke1: 12, tocke2: 10 }], zacetekOb: pred(1911) }
     case 'predaja':
       return { ...igra, zacetekOb: pred(1004) }
     default:
       return igra
+  }
+}
+
+/* Štetje točk (?nacin=TOCKE): isti potek, v nizu, ki se igra, teče 7 : 5. Pred tekmo in
+   med ogrevanjem servis še ni izbran (žreb je po ogrevanju). */
+function vTocke(p: PotekDto, stanje: string): PotekDto {
+  const igra = p.zacetekOb !== null && p.casovnik?.vrsta !== 'OGREVANJE' && stanje !== 'servis' && stanje !== 'zreb'
+  const odloceno = zmagovalecTekme(p.nizi, TEKMA.nizovZaZmago) !== null || stanje === 'predaja'
+  return {
+    ...p,
+    nacin: 'TOCKE',
+    servisPrvi: igra ? 1 : null,
+    tocke: odloceno ? null : igra && !p.casovnik ? { tocke1: 7, tocke2: 5 } : { tocke1: 0, tocke2: 0 },
   }
 }
 
@@ -102,7 +124,16 @@ const KLIKI: Record<string, [string, number][]> = {
   popravek: [['.np-l__tocke', 0], ['.np-l__tocke', 1]],
   predaja: [['.np-l__vec', 0], ['.np-l__meni-gumb', 1]],
   vec: [['.np-l__vec', 0]],
+  zreb: [['.np-l__zreb-gumb', 0]],
+  potrjeno: [['.np-l__potrdi', 0]],
   ekipno: [['.np-srecanje .np-gumb--glavni', 0]],
+}
+
+/* Štetje točk ima meni Več v nogi (Plast), predaja je prvi par gumbov strani. */
+const KLIKI_TOCKE: Record<string, [string, number][]> = {
+  ...KLIKI,
+  predaja: [['.np-c__vec', 0], ['.np-plast__strani .np-gumb', 1]],
+  vec: [['.np-c__vec', 0]],
 }
 
 const igralec = (priimek: string, ime: string, klub: string) => ({ ime, priimek, klub })
@@ -126,12 +157,12 @@ let pripravljeno: string | null = null
 const okno = window as unknown as { __pripravljeno?: boolean }
 
 /* Tekma in potek na napravi pred prvim izrisom; napravaApi iz pomnilnika. */
-function pripravi(stanje: string) {
-  if (pripravljeno === stanje) return
-  pripravljeno = stanje
+function pripravi(stanje: string, tocke: boolean) {
+  if (pripravljeno === stanje + tocke) return
+  pripravljeno = stanje + tocke
   okno.__pripravljeno = false
   const brez = stanje === 'brez-povezave'
-  const potek = potekZa(stanje)
+  const potek = tocke ? vTocke(potekZa(stanje), stanje) : potekZa(stanje)
   zapisiNapravo({ zeton: 'harness', miza: 7, imeTurnirja: 'Turnir za posnetke', veljaDo: '2026-12-31' })
   zapisiTekme([{
     tekma: { ...TEKMA, potek },
@@ -169,13 +200,14 @@ const pocakaj = (ms: number) => new Promise((r) => window.setTimeout(r, ms))
 export default function NapravaListekPosnetki() {
   const [iskanje] = useSearchParams()
   const stanje = iskanje.get('stanje') ?? 'pred'
-  pripravi(stanje)
+  const tocke = iskanje.get('nacin') === 'TOCKE'
+  pripravi(stanje, tocke)
 
   useEffect(() => {
     let ziv = true
     void (async () => {
       await pocakaj(400)
-      for (const [izbirnik, n] of KLIKI[stanje] ?? []) {
+      for (const [izbirnik, n] of (tocke ? KLIKI_TOCKE : KLIKI)[stanje] ?? []) {
         if (!ziv) return
         document.querySelectorAll<HTMLElement>(izbirnik)[n]?.click()
         await pocakaj(120)
@@ -185,7 +217,7 @@ export default function NapravaListekPosnetki() {
     return () => {
       ziv = false
     }
-  }, [stanje])
+  }, [stanje, tocke])
 
   return <NapravaStran />
 }

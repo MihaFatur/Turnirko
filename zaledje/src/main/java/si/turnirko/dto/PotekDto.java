@@ -39,8 +39,38 @@ public record PotekDto(
         /* niz (1..7), v katerem je stran vzela time-out; listek ga pokaze pod crko T.
            Zapisi naprav pred prenovo listka (8. 12. 2026) ga nimajo: null. */
         @Min(1) @Max(7) Integer timeoutNiz1,
-        @Min(1) @Max(7) Integer timeoutNiz2
+        @Min(1) @Max(7) Integer timeoutNiz2,
+        /* kolikokrat je sodnik javil, da igralec niPrisel ni prisel (V84): 1 = organizator
+           naj ga poklice znova, 2 in vec = tudi po klicu ga ni, odloci organizator.
+           Naprave pred 13. 12. 2026 ga ne posiljajo: null pomeni 1. */
+        @Min(1) @Max(99) Integer niPriselJavljen,
+        /* kdaj je sodnik nazadnje javil »ni prisel« (cas kot zacetekOb) */
+        Long niPriselOb
 ) {
+
+    /* Stanje brez podatkov o »ni prisel« (naprave pred V84, testi). */
+    public PotekDto(Nacin nacin, List<NizVnos> nizi, NizVnos tocke, Integer servisPrvi, boolean timeout1,
+                    boolean timeout2, boolean rumeni1, boolean rumeni2, int rdeci1, int rdeci2,
+                    Casovnik casovnik, Integer niPrisel, Long zacetekOb, Integer timeoutNiz1,
+                    Integer timeoutNiz2) {
+        this(nacin, nizi, tocke, servisPrvi, timeout1, timeout2, rumeni1, rumeni2, rdeci1, rdeci2, casovnik,
+                niPrisel, zacetekOb, timeoutNiz1, timeoutNiz2, null, null);
+    }
+
+    /* Kolikokrat je sodnik javil »ni prisel« (0 = igralec ni pogresan). */
+    public int javljenNiPrisel() {
+        if (niPrisel == null) {
+            return 0;
+        }
+        return niPriselJavljen == null ? 1 : niPriselJavljen;
+    }
+
+    /* Igralca ni niti po ponovnem klicu: sodnik caka na odlocitev organizatorja (klic se
+       enkrat ali brez boja). Organizator je poklical ponovniKlici-krat; vsak klic odgovori
+       na eno javljanje po prvem. */
+    public boolean cakaOdlocitev(int ponovniKlici) {
+        return javljenNiPrisel() >= 2 && ponovniKlici < javljenNiPrisel() - 1;
+    }
 
     public enum Nacin { NIZ, TOCKE }
 

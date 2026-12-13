@@ -12,7 +12,11 @@
    - konec: izid velja takoj (tocke nizov, miza se sprosti), ponovljen konec iste naprave
      uspe, neodlocena tekma ne gre; predaja zapise delni izid;
    - gledalci vidijo nize in tocke tekme v igri, servis se izracuna po pravilih;
-   - tuj organizator kode ne dobi. */
+   - tuj organizator kode ne dobi;
+   - igralec ni prisel (V84): prvo javljanje sodnika = organizator ga poklice znova;
+     ko ga tudi po klicu ni, odloci organizator (klic se enkrat ali brez boja za
+     nasprotnika); prihod igralca klice ponastavi; tuj organizator ne odloca;
+   - ura kode in streznika gre na stran Mize tudi v milisekundah (streznik tece v UTC). */
 package si.turnirko.storitve;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -283,6 +287,104 @@ class NapraveStoritevTest extends IntegracijskiTest {
         assertEquals(0, koncana.getDobljeniNizi2());
     }
 
+    // ---------- igralec ni prisel (V84) ----------
+
+    @Test
+    void niPriselKlicOrganizatorjaInPrihod() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+
+        // prvo javljanje: organizator naj ga poklice znova, odlocitve se ni
+        naprave.potek(niPrisel(zeton, prvi, 1, 2, 1), IP);
+        MizeTurnirjaDto.TekmaMizeDto naMizi = mize.pregled(idTurnir).mize().get(0).tekma();
+        assertEquals(2, naMizi.potek().niPrisel());
+        assertNotNull(naMizi.potek().niPriselOb());
+        assertFalse(naMizi.potek().cakaOdlocitev(naMizi.ponovniKlici()));
+        // klic pred drugim javljanjem nicesar ne spremeni
+        naprave.niPrisel(idTurnir, 1, new NapravaVnosi.NiPrisel(prvi.getId(), NapravaVnosi.OdlocitevNiPrisel.KLIC));
+        assertEquals(0, mize.pregled(idTurnir).mize().get(0).tekma().ponovniKlici());
+
+        // tudi po klicu ga ni: sodnik caka na odlocitev
+        naprave.potek(niPrisel(zeton, prvi, 2, 2, 2), IP);
+        naMizi = mize.pregled(idTurnir).mize().get(0).tekma();
+        assertTrue(naMizi.potek().cakaOdlocitev(naMizi.ponovniKlici()));
+
+        // organizator ga poklice se enkrat: naprava spet caka na igralca (ponovljen klic ne steje dvakrat)
+        NapravaVnosi.NiPrisel klic = new NapravaVnosi.NiPrisel(prvi.getId(), NapravaVnosi.OdlocitevNiPrisel.KLIC);
+        naprave.niPrisel(idTurnir, 1, klic);
+        naprave.niPrisel(idTurnir, 1, klic);
+        NapravaDto.Tekma naNapravi = naprave.stanje(new NapravaVnosi.Zeton(zeton), IP).tekma();
+        assertEquals(1, naNapravi.ponovniKlici());
+        assertFalse(naNapravi.potek().cakaOdlocitev(naNapravi.ponovniKlici()));
+
+        // igralec je prisel: klici se ponastavijo, odlocitev ni vec mogoca
+        naprave.potek(potek(zeton, prvi, 3, List.of()), IP);
+        assertEquals(0, mize.pregled(idTurnir).mize().get(0).tekma().ponovniKlici());
+        assertThrows(DomenskaIzjema.class, () -> naprave.niPrisel(idTurnir, 1, klic));
+    }
+
+    @Test
+    void niPriselBrezBojaZaNasprotnika() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+        naprave.potek(niPrisel(zeton, prvi, 1, 1, 2), IP);
+
+        NapravaVnosi.NiPrisel brezBoja =
+                new NapravaVnosi.NiPrisel(prvi.getId(), NapravaVnosi.OdlocitevNiPrisel.BREZ_BOJA);
+        // odlocitev velja samo za tekmo na tej mizi
+        assertThrows(DomenskaIzjema.class, () -> naprave.niPrisel(idTurnir, 2, brezBoja));
+        naprave.niPrisel(idTurnir, 1, brezBoja);
+
+        Tekma koncana = sveza(prvi.getId());
+        assertEquals(StatusTekme.KONCANA, koncana.getStatus());
+        assertEquals(IzidTekme.BREZ_BOJA, koncana.getIzidTip());
+        assertEquals(prvi.getPrijava2().getId(), koncana.getZmagovalec().getId());
+        assertNull(mize.pregled(idTurnir).mize().get(0).tekma());
+        // naprava pokaze tekmo kot zadnjo, z oznako brez boja
+        NapravaDto.Stanje s = naprave.stanje(new NapravaVnosi.Zeton(zeton), IP);
+        assertNull(s.tekma());
+        assertTrue(s.zadnja().brezBoja());
+        assertThrows(DomenskaIzjema.class, () -> naprave.niPrisel(idTurnir, 1, brezBoja));
+    }
+
+    @Test
+    void tujOrganizatorNeOdlocaONiPrisel() {
+        Dogodek dogodek = izlocilni(4);
+        Turnir turnir = dogodek.getTurnir();
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+        naprave.potek(niPrisel(zeton, prvi, 1, 1, 2), IP);
+        turnir.setUstvaril(racun("lastnik-np@test", Vloga.ORGANIZATOR));
+        turnirRepozitorij.save(turnir);
+        racun("tujec-np@test", Vloga.ORGANIZATOR);
+
+        prijava("tujec-np@test");
+        assertThrows(PrepovedanoIzjema.class, () -> naprave.niPrisel(idTurnir, 1,
+                new NapravaVnosi.NiPrisel(prvi.getId(), NapravaVnosi.OdlocitevNiPrisel.BREZ_BOJA)));
+        assertEquals(StatusTekme.V_IGRI, sveza(prvi.getId()).getStatus());
+    }
+
+    /* Streznik tece v UTC: vmesnik bere ure kode in casovnikov iz milisekund, ne iz
+       LocalDateTime (koda »velja do 13:45« ob 14:40, time-out »60:59«). */
+    @Test
+    void uraKodeInStreznikaVMilisekundah() {
+        Long idTurnir = vklopi(izlocilni(4));
+        NapravaDto.Koda koda = naprave.novaKoda(idTurnir, 1);
+        assertEquals(koda.veljaDo().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                koda.veljaDoMs());
+        long doKonca = koda.veljaDoMs() - System.currentTimeMillis();
+        assertTrue(doKonca > 14 * 60_000 && doKonca <= 15 * 60_000, "koda velja 15 minut: " + doKonca);
+        assertTrue(Math.abs(mize.pregled(idTurnir).casStreznikaMs() - System.currentTimeMillis()) < 5_000);
+    }
+
     // ---------- gledalci ----------
 
     @Test
@@ -369,6 +471,14 @@ class NapraveStoritevTest extends IntegracijskiTest {
 
     private static NapravaVnosi.Potek potek(String zeton, Tekma t, int razlicica, List<NizVnos> nizi) {
         return new NapravaVnosi.Potek(zeton, t.getId(), razlicica, System.currentTimeMillis(), potekNizov(nizi));
+    }
+
+    /* Sodnik je javil, da igralec strani `stran` ni prisel (javljen-krat). */
+    private static NapravaVnosi.Potek niPrisel(String zeton, Tekma t, int razlicica, int stran, int javljen) {
+        long zdaj = System.currentTimeMillis();
+        PotekDto p = new PotekDto(PotekDto.Nacin.NIZ, List.of(), null, null, false, false, false, false, 0, 0,
+                null, stran, null, null, null, javljen, zdaj);
+        return new NapravaVnosi.Potek(zeton, t.getId(), razlicica, zdaj, p);
     }
 
     private static NapravaVnosi.Konec konec(String zeton, Tekma t, int razlicica, List<NizVnos> nizi,

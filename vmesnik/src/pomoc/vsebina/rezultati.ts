@@ -329,7 +329,8 @@ export const REZULTATI: Clanek[] = [
       {
         tip: 'seznam',
         postavke: [
-          'Na tlorisu vidiš izid v nizih, točke niza, ki se igra, časovnik (ogrevanje, odmor, time-out) in kartone. Rdeče opozorilo pove, da igralec ni prišel ali da je dobil tretji rdeči karton: pojdi k mizi. Brez boja vpišeš sam v oknu izida.',
+          'Na tlorisu vidiš izid v nizih, točke niza, ki se igra, in časovnik (ogrevanje, odmor, time-out). Karton je barvna ploščica ob imenu igralca na mizi. Rdeče opozorilo o tretjem rdečem kartonu pomeni: pojdi k mizi.',
+          'Ko igralec ne pride k mizi, sodnik to javi na napravi in pod mizo se pokaže **X ni prišel**: pokliči ga še enkrat, sodnik čaka. Če pride, sodnik tekmo začne. Če ga tudi po klicu ni, sodnik tapne **Še vedno ni prišel** in pod mizo izbereš **Pokliči še enkrat** (sodnik spet čaka) ali **Brez boja**: zmaga nasprotnik, izid velja takoj in miza se sprosti. Pri ekipnem srečanju to urediš v zapisniku srečanja.',
           'Kartoni gredo po pravilih ITTF: rumeni je opomin, prvi rdeči da nasprotniku 1 točko, drugi 2, tretji pokliče tebe.',
           'Miza brez povezane naprave ima oznako **Brez naprave**; ob klicu na tako mizo je kljukica **Natisni listek** že vklopljena. Vlečenje in **Pokliči vse predloge** ne tiskata.',
           '**Naprava brez povezave** pomeni, da se tablica dlje ni oglasila. Sodnik lahko igra naprej: vse, kar vpiše, ostane na napravi in odide, ko je povezava nazaj. Če tablici zmanjka baterije, pri mizi pritisni **Zamenjaj napravo** in poveži drugo; nadaljuje tam, kjer je strežnik nazadnje dobil podatke.',

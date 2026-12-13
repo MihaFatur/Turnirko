@@ -50,6 +50,15 @@ public class NapraveKontroler {
         storitev.odklopi(id, miza);
     }
 
+    /* Igralca ni niti po ponovnem klicu: organizator ga poklice se enkrat ali vpise
+       tekmo brez boja (V84). */
+    @PostMapping("/api/v1/turnirji/{id}/mize/{miza}/naprava/ni-prisel")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void niPrisel(@PathVariable Long id, @PathVariable int miza,
+                         @Valid @RequestBody NapravaVnosi.NiPrisel vnos) {
+        storitev.niPrisel(id, miza, vnos);
+    }
+
     // ---------- naprava ----------
 
     @PostMapping("/api/v1/naprava/povezi")

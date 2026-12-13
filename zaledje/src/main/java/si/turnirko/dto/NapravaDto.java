@@ -8,8 +8,10 @@ public final class NapravaDto {
 
     private NapravaDto() {}
 
-    /* Koda povezave za QR na strani Mize (8 znakov; velja 15 minut, enkratna). */
-    public record Koda(String koda, int miza, LocalDateTime veljaDo) {}
+    /* Koda povezave za QR na strani Mize (8 znakov; velja 15 minut, enkratna).
+       veljaDoMs = isti trenutek v milisekundah od 1. 1. 1970: streznik tece v UTC, zato
+       vmesnik uro, do katere koda velja, izpise iz nje, ne iz veljaDo. */
+    public record Koda(String koda, int miza, LocalDateTime veljaDo, long veljaDoMs) {}
 
     /* Naprava je povezana: zeton dobi samo enkrat (v bazi je SHA-256). */
     public record Povezana(String zeton, int miza, String imeTurnirja, LocalDateTime veljaDo) {}
@@ -24,7 +26,11 @@ public final class NapravaDto {
        je dobil streznik (null = sodnik se ni zacel), razlicica = njegova razlicica. */
     public record Tekma(Long id, String kategorija, String del, int steviloNizov, int nizovZaZmago,
                         boolean dvojice, Igralec igralec1, Igralec igralec2, String sodnik,
-                        LocalDateTime poklicanaOb, PotekDto potek, int razlicica) {}
+                        LocalDateTime poklicanaOb, PotekDto potek, int razlicica,
+                        /* kolikokrat je organizator med »ni prisel« izbral »Poklici se
+                           enkrat« (V84): naprava iz njega in poteka ve, ali caka na
+                           igralca ali na odlocitev organizatorja */
+                        int ponovniKlici) {}
 
     /* ime je prazno pri paru (priimek nosi oba: »Novak / Kos«). */
     public record Igralec(String ime, String priimek, String klub) {}
@@ -52,9 +58,10 @@ public final class NapravaDto {
                        PotekDto potek, int razlicica) {}
 
     /* Zadnja tekma (ali ekipno srecanje), ki jo je ta naprava koncala (potrditev na
-       zaslonu cakanja). Pri ekipnem so stevila dobljene tekme. */
+       zaslonu cakanja). Pri ekipnem so stevila dobljene tekme. brezBoja = organizator jo
+       je vpisal brez boja, ker igralca ni bilo (V84): nizi so tedaj pripisani. */
     public record Zadnja(Long idTekme, String igralec1, String igralec2, int nizi1, int nizi2,
-                         boolean ekipno) {}
+                         boolean ekipno, boolean brezBoja) {}
 
     /* Potek sprejet: razlicica, ki jo ima streznik (lahko je visja od poslane, ce je
        medtem pisala druga naprava). */
