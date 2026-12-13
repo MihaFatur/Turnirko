@@ -224,7 +224,7 @@ Po predaji `design_handoff_mize_tloris` (smer 1b). Komponente: `komponente/MizeT
 
 - **Tloris:** mize so pravokotniki z mrežo na sredini, priimek vsakega igralca na njegovi strani.
   Stanja: prosta (modro črtkana, predlog + »Pokliči ›«), pravkar sproščena (30 s zelena, obstoječa
-  logika `sprosceneMize` + pisk), v igri (črna, modri trak časa), predolgo (30 min,
+  logika `sprosceneMize` + gong), v igri (črna, modri trak časa), predolgo (30 min,
   `MEJA_PREDOLGO_MIN` v `pomozno/mize.ts`; rjasta črta + minute v znački; ne velja za ekipno),
   izklopljena (šrafirana), tarča (med vlečenjem). Ekipno srečanje je ena enota čez dve mizi.
 - **Vlečenje (HTML5):** kartica vrste → prosta miza = klic (sodnik po pravilu »poraženec sodi«,
@@ -249,7 +249,7 @@ Po predaji `design_handoff_mize_tloris` (smer 1b). Komponente: `komponente/MizeT
   (okno klica v načinu spremembe) in »Prekliči klic« (s potrditvijo).
 - **Uredi dvorano** (črna vrstica): klik na prosto mizo jo izklopi, na izklopljeno vklopi;
   »+ Miza« in »− Odstrani zadnjo« (ne, dokler se na zadnji igra); Poraženec sodi, **Počitek**
-  (0–30 min) in **Pisk ob prosti mizi** (`localStorage`, udobje prenosnika) so v drugi vrstici
+  (0–30 min) in **Zvok ob prosti mizi in opozorilu** (`localStorage`, udobje prenosnika) so v drugi vrstici
   črne vrstice. Vse gre skozi `mizeApi.nastavi` (stanje se prebere znova pred vsako spremembo).
 - **Listek ob klicu** (`MizeListekTisk`, samo s kljukico v oknu klica, privzeto izklopljeno):
   skrit natisljiv vsebnik v portalu + `window.print()`;
@@ -344,6 +344,16 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
 
 ### Vmesnik
 
+- **Povezava naprave** (`strani/NapravaPovezava.tsx`, prenova 13. 12. 2026): `/naprava` brez
+  povezave in `/n/:koda` kažeta isti zaslon, vse na sredini, ležeče in pokončno (velikosti v
+  `cqh`, ležeča tablica 640–800 px gre na en zaslon; pod 600 px višine ležeče gre tipkovnica v
+  desni stolpec). Koda je 8 okenc v dveh četvericah s »–« vmes; **tipkovnica na zaslonu**
+  (8 stolpcev, samo znaki kode iz `pomozno/kodaNaprave.ts`, Počisti, Briši; brez sistemske
+  tipkovnice), fizična tipkovnica in lepljenje delujeta. Ob 8. znaku se poveže sama; napaka
+  ostane pod okenci. `/n/:koda` ima kodo že v okencih. **Slikaj kodo QR**: kamera v strani
+  (`BarcodeDetector`, `kodaIzQr` sprejme samo `/n/<koda>` ali golo kodo), zato deluje tudi v
+  nameščeni aplikaciji Sodnik; brez podpore brskalnika (Firefox, namizni Chrome na Windows)
+  gumba ni. Ura v kotu z utripajočim dvopičjem pove, da tablica ni zamrznjena.
 - **Naprava** (`strani/NapravaStran.tsx`, `/naprava`, `/n/:koda`): predlog C »Koraki«
   (lastnik 29. 11. 2026) za povezavo, postavo in štetje točk. Tekma v načinu vpisa niza
   (privzeto) teče na enem zaslonu **Listek** (`strani/NapravaListek.tsx`, predlog 3a,
@@ -353,9 +363,9 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   ki tekmo odloči prej, odreže kasnejše nize). Predaja, »ni prišel« in način vpisa so v
   meniju **Več**. `PotekDto.timeoutNiz1/2` hrani niz, v katerem je stran vzela time-out
   (pod T na listku; starejši zapisi ga nimajo, strežnik ga zavrže, če time-outa ni).
-  Ležeči videz je bil pikselno ujet s prototipom v harnessu `/dev/naprava-listek?stanje=…&naprava=…`
-  (`dev/NapravaListekPosnetki.tsx`, 15 stanj × tablica/telefon, dodatno `zreb`, `potrjeno`,
-  `ekipno`). Igralec 1 vedno levo; ime nad klubom, brez črk A/B (lastnik 13. 12. 2026).
+  Harness: `/dev/naprava-listek?stanje=…&naprava=…` (`dev/NapravaListekPosnetki.tsx`,
+  15 stanj, dodatno `zreb`, `potrjeno`, `vec`, `ekipno`; postavitev izbere velikost okna).
+  Igralec 1 vedno levo; ime nad klubom, brez črk A/B (lastnik 13. 12. 2026).
   **Pokončno** (vsebnik ≤ 640 px ALI pokončen, torej tudi pokončna tablica 800 × 1280;
   prenova 13. 12. 2026) je pod listkom »oder« z eno stvarjo faze na sredini: pred tekmo
   napotek, med ogrevanjem in time-outom velika ura, **po ogrevanju** (ob začetku 1. niza,
@@ -387,6 +397,18 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   so v `NapravaListek.tsx`, njihov slog je v osnovi (ne v pokončnem bloku), ker jih
   štetje kaže v obeh položajih. Harness: `&nacin=TOCKE`, stanji `servis` in `zreb` sta
   tekma po ogrevanju brez serviserja.
+  **Ležeče** (vsebnik > 640 px in ležeč; prenova 13. 12. 2026, ker je bila ležeča tablica
+  pri pravi višini ~960 × 500–600 neuporabna): ista vsebina kot pokončno, druga
+  razporeditev, mere po višini (`cqh`), da gre vse na zaslon od ~480 px višine naprej.
+  **Listek** je pokončni zaslon v dveh stolpcih: levo listek (time-out in kartoni po dva v
+  vrsti), desno isti oder kot pokončno (med vpisom tipkovnica 3 × 4 šele po »Konec N.
+  niza«; prejšnjega stalnega desnega stolpca s tipkovnico ni več). **Štetje točk** je
+  semafor v treh stolpcih: vsak igralec ima svoj stolpec (ime, nizi, števec, −1 točka,
+  pod njim time-out in kartona), na sredini niz, odigrani nizi, Konec niza in Več; noge
+  med štetjem ni (`np-c__noga--stetje`). Ura in žreb servisa: vsebina levo, gumb koraka
+  desno, izid nizov v eni vrsti, noga nižja. Pred tekmo igralca levo, način in gumba
+  desno; konec izid levo, potrditev in oddaja desno (`np-konec__levo`/`__desno`, pokončno
+  `display: contents`). Slog je v razdelku »Naprava mize: ležeči položaj« v `slog.css`.
   Ogrevanje (2 min) je začetek igre, sicer prvi vpis. Time-out 1 min enkrat na stran. Ob
   izteku časovnika zvok in vibriranje (zvok se odklene ob prvem dotiku), ob novi tekmi
   dvojni pisk. Wake Lock drži zaslon prižgan. Slog: razdelek »Naprava mize« v
@@ -402,6 +424,13 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   in seznam miz, desno navodila v dveh oštevilčenih sklopih (»Kako deluje«, »Priprava
   tablice · enkrat«). V oknu klica je kljukica tiska privzeto vklopljena za mizo brez
   naprave (dokler je organizator ne spremeni).
+- **Zvoka strani Mize (lastnik 13. 12. 2026)** se morata razlikovati: **gong razglasa**
+  (659 → 523 Hz, izzveni, dvakrat) = miza se je sprostila (`sprosceneMize`); **kratek dvojni
+  pisk** (880 Hz, prej zvok proste mize) = novo opozorilo naprave (`novaOpozorila` v
+  `pomozno/mize.ts`): vsako javljanje »ni prišel« (`niPriselJavljen` naraste, tudi pri tekmi
+  ekipnega srečanja, ključ = tekma + oznaka) in vsak rdeči karton od tretjega naprej. Vsako
+  javljanje zapiska enkrat, brez ponavljanja; ob odprtju strani nič. Oba zvoka veljata za
+  isto stikalo; če prideta hkrati, gong zazveni 0,8 s za piskom.
 - **Gledalec**: `GET /api/v1/turnirji/{id}/v-zivo` (javno, predpomnjeno 3 s, brez kartonov
   in časovnikov), blok `ZdajNaMizah` na strani turnirja (namizje in telefon) in izid v živo
   v `TekmeSeznam` in `TekmaKartica` (kontekst `VZivoKontekst` na strani dogodka).

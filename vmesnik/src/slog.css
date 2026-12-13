@@ -40012,10 +40012,11 @@ html.np-zaklenjeno body {
 
 /* ---------- Naprava mize: Listek (predlog 3a, 8. 12. 2026) ----------
    Zaslon tekme na napravi (strani/NapravaListek.tsx) po papirnatem sodniškem listku:
-   vsak niz je vrstica, A levo, B desno. Na tablici (privzeto) je listek levo in stalni
-   desni stolpec 392 px (ura, tipkovnica, gumba); pokončno (vsebnik ≤ 640 px ali
-   pokončen) je dejanje pod listkom. Mere po predaji design_handoff_naprava_listek (hi-fi, ujemanje
-   s prototipom do piksla).
+   vsak niz je vrstica, A levo, B desno. Pokončno (vsebnik ≤ 640 px ali pokončen) je
+   dejanje (oder) pod listkom, ležeče desno od njega (razdelek »ležeči položaj« za
+   štetjem točk; stalni desni stolpec 392 px iz predaje design_handoff_naprava_listek je
+   13. 12. 2026 odstranjen, ker je pri pravi višini tablice segel pod rob). Osnovne mere
+   spodaj so iz predaje, ležeči in pokončni blok jih prepišeta.
 
    Prototip ima škatle brez box-sizing (content-box), aplikacija border-box: zato je
    glava visoka 75 (72 + 3 px črte) oz. 59 px. Gumbi so v obeh border-box. Vrstična
@@ -40382,36 +40383,9 @@ html.np-zaklenjeno body {
   font-weight: 800;
 }
 
-/* --- desni stolpec (tablica) --- */
-
-.np-l__desno {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px 28px 28px;
-  border-left: 3px solid var(--barva-crnilo);
-}
-
-.np-l__ura {
-  flex: none;
-  height: 148px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.np-l__ura-tek {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.np-l__ura-cas {
-  font: 800 88px / 0.82 var(--pisava-display);
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-}
+/* --- ura, tipkovnica in gumba ob listku (pokončno pod njim, ležeče desno) ---
+   Prejšnji stalni desni stolpec tablice (ura, tipkovnica ves čas vidna) je odstranjen
+   13. 12. 2026: ležeče ga je nadomestil isti oder kot pokončno (glej »ležeče« spodaj). */
 
 .np-l__trak {
   height: 8px;
@@ -40423,7 +40397,6 @@ html.np-zaklenjeno body {
   background: var(--barva-glavna);
 }
 
-.np-l__ura-cas.np-l__potekel,
 .np-l__dejanje-cas.np-l__potekel {
   color: var(--barva-negativna);
 }
@@ -40508,7 +40481,7 @@ html.np-zaklenjeno body {
   color: var(--barva-negativna);
 }
 
-/* Dejanje na telefonu (pod listkom); na tablici ga ni. */
+/* Dejanje (oder ob listku): pokončno pod listkom, ležeče desno (glej spodaj). */
 .np-l__dejanje {
   display: none;
 }
@@ -40744,10 +40717,6 @@ html.np-zaklenjeno body {
 
   .np-l__karton-st {
     font-size: 15px;
-  }
-
-  .np-l__desno {
-    display: none;
   }
 
   .np-l__dejanje {
@@ -41799,6 +41768,633 @@ html.np-zaklenjeno body {
   .np-l__gumb {
     height: 64px;
     font-size: 18px;
+  }
+}
+
+/* ---------- Naprava mize: ležeči položaj (13. 12. 2026) ----------
+   Lastnik je ležečo tablico preizkusil pri pravi višini (~960 × 500–600 px, odvisno od
+   tega, ali je Turnirko odprt čez cel zaslon ali v zavihku Chroma) in je bila neuporabna:
+   pri štetju točk je noga z gumbi pobrala vso višino in števca sta izginila, pri Listku je
+   stalna tipkovnica desno segla pod rob. Odločitve lastnika (izpraševanje 13. 12. 2026):
+   - štetje točk: semafor v treh stolpcih (igralec | niz, izidi, Konec niza, Več | igralec),
+     time-out in kartoni pod števcem svojega igralca, noge ni;
+   - Listek: pokončni zaslon, razdeljen na dva stolpca (listek levo, oder desno);
+   - pred in po igri (pred tekmo, ura, žreb servisa, konec): dva stolpca, vsebina levo,
+     dejanja desno.
+   Mere sledijo višini vsebnika (cqh), da se od ~480 px višine naprej nič ne prekriva in
+   nič ne sega pod rob. Poizvedba se s pokončno »(max-width: 640px) or (orientation:
+   portrait)« izključuje, zato se pokončnih zaslonov ne dotakne. */
+
+/* pokončno: gumbi pod števcem in deli konca ne obstajajo kot škatle */
+.np-c__stevec-dejanja,
+.np-c__tocke-vec {
+  display: none;
+}
+
+.np-konec__levo,
+.np-konec__desno {
+  display: contents;
+}
+
+@container naprava (min-width: 641px) and (orientation: landscape) {
+  /* --- glava (štetje, pred tekmo, konec) --- */
+  .np-glava {
+    min-height: 0;
+    height: clamp(56px, 11cqh, 72px);
+    padding: 4px 24px;
+    gap: 20px;
+  }
+
+  .np-glava__stevilka {
+    font-size: clamp(32px, 6.4cqh, 44px);
+  }
+
+  .np-povezava {
+    min-height: 36px;
+  }
+
+  .np-sporocilo {
+    top: calc(clamp(56px, 11cqh, 72px) + 8px);
+  }
+
+  .np-c__oder {
+    padding: clamp(12px, 2.6cqh, 24px) 24px;
+  }
+
+  /* --- štetje točk: semafor v treh stolpcih --- */
+  .np-c__tocke {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(180px, 21cqw, 280px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    gap: 10px clamp(16px, 2.4cqw, 32px);
+  }
+
+  .np-c__stevca {
+    display: contents;
+  }
+
+  .np-c__stevec {
+    grid-row: 1 / -1;
+    gap: clamp(6px, 1.4cqh, 10px);
+    padding-top: 6px;
+  }
+
+  .np-c__stevec--1 {
+    grid-column: 1;
+  }
+
+  .np-c__stevec--2 {
+    grid-column: 3;
+  }
+
+  .np-c__plus {
+    font-size: clamp(96px, min(38cqh, 21cqw), 320px);
+  }
+
+  .np-c__nizi-igralca {
+    padding: 4px 12px;
+  }
+
+  .np-c__nizi-st {
+    font-size: clamp(36px, 8cqh, 72px);
+  }
+
+  /* −1 točka, time-out in kartona */
+  .np-c__stevec .np-gumb--dejanje {
+    min-height: clamp(44px, 9cqh, 56px);
+  }
+
+  .np-c__stevec-dejanja {
+    display: block;
+  }
+
+  .np-c__stevec-dejanja .np-dejanja,
+  .np-c__noga .np-dejanja {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .np-c__stevec-dejanja .np-gumb--dejanje,
+  .np-c__noga .np-gumb--dejanje {
+    min-width: 0;
+    gap: 8px;
+    padding: 4px 8px;
+    font-size: 15px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+
+  /* sredina: niz, odigrani nizi, Konec niza, Več */
+  .np-c__tocke-vrh {
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    padding-top: 8px;
+  }
+
+  .np-c__odigrani {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    min-height: 0;
+    overflow: hidden;
+    font-size: clamp(16px, 3.6cqh, 22px);
+  }
+
+  .np-c__tocke > .np-gumb--glavni {
+    grid-column: 2;
+    grid-row: 3;
+    min-height: clamp(80px, 22cqh, 160px);
+    padding: 8px 12px;
+    font-size: clamp(18px, 3.6cqh, 24px);
+    white-space: normal;
+  }
+
+  .np-c__tocke-vec {
+    display: block;
+    grid-column: 2;
+    grid-row: 4;
+  }
+
+  .np-c__tocke-vec .np-gumb {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .np-c__noga--stetje {
+    display: none;
+  }
+
+  /* --- ura in žreb servisa: vsebina levo, gumb desno --- */
+  .np-c__casovnik,
+  .np-c__servis {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 30cqw, 400px);
+    align-items: center;
+    gap: 16px clamp(24px, 4cqw, 56px);
+  }
+
+  .np-c__ura .np-l__velika-ura-cas {
+    font-size: clamp(80px, min(30cqh, 22cqw), 280px);
+  }
+
+  .np-c__spodaj,
+  .np-c__casovnik .np-gumb--velik {
+    min-width: 0;
+    min-height: clamp(80px, 22cqh, 160px);
+    padding: 8px 16px;
+    white-space: normal;
+  }
+
+  /* izid nizov pod odrom (ura, žreb) v eni vrsti */
+  .np-c__trak {
+    grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
+    grid-template-areas: "a izid nizi b";
+    column-gap: 24px;
+    padding: 6px 24px 8px;
+  }
+
+  .np-c__trak-ime {
+    grid-area: a;
+  }
+
+  .np-c__trak-ime--2 {
+    grid-area: b;
+  }
+
+  .np-c__trak-izid {
+    grid-area: izid;
+  }
+
+  .np-c__trak-izid strong {
+    font-size: 32px;
+  }
+
+  .np-c__trak-nizi {
+    grid-area: nizi;
+    justify-self: start;
+  }
+
+  /* noga (ura, žreb): ime nad gumboma, gumbi v eni vrsti */
+  .np-c__noga {
+    gap: 24px;
+    padding: 8px 24px 10px;
+  }
+
+  .np-c__igralec {
+    gap: 6px;
+  }
+
+  .np-c__noga .np-gumb--dejanje {
+    min-height: 48px;
+  }
+
+  .np-c__vec {
+    min-height: 48px;
+  }
+
+  /* --- pred tekmo: igralca levo, način in gumbi desno --- */
+  .np-pred {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-content: center;
+    gap: 20px clamp(32px, 5cqw, 64px);
+  }
+
+  .np-pred__opomini {
+    grid-column: 1 / -1;
+  }
+
+  .np-pred__igralca {
+    grid-column: 1;
+    grid-row: span 2;
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .np-pred__igralec .np-ime--veliko {
+    font-size: clamp(30px, 7cqh, 44px);
+  }
+
+  .np-pred__nastavitve {
+    grid-column: 2;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .np-pred__gumbi {
+    grid-column: 2;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .np-pred__gumbi .np-gumb--velik {
+    min-height: clamp(64px, 14cqh, 96px);
+  }
+
+  /* --- konec: izid levo, potrditev in oddaja desno --- */
+  .np-c__oder > .np-konec {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 12px clamp(32px, 5cqw, 64px);
+  }
+
+  .np-konec__vsebina {
+    display: contents;
+  }
+
+  .np-konec__levo {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(4px, 1.4cqh, 10px);
+    text-align: center;
+  }
+
+  .np-konec__desno {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .np-konec__desno .np-l__potrditev {
+    width: 100%;
+    margin-top: 0;
+  }
+
+  .np-konec__gumbi {
+    grid-column: 2;
+    grid-row: 2;
+    grid-template-columns: 1fr;
+  }
+
+  .np-konec__gumbi .np-gumb--glavni {
+    order: -1;
+  }
+
+  .np-konec__gumbi .np-gumb {
+    min-height: clamp(52px, 12cqh, 72px);
+  }
+
+  .np-konec__naslov {
+    font-size: clamp(26px, min(6.4cqh, 4cqw), 48px);
+  }
+
+  .np-konec__tabela {
+    width: min(100%, 460px);
+    margin-top: 4px;
+  }
+
+  .np-konec__vrstica {
+    min-height: clamp(28px, 6.4cqh, 48px);
+    font-size: clamp(20px, 4.8cqh, 30px);
+  }
+
+  .np-konec__vrstica--glava {
+    min-height: clamp(30px, 6.4cqh, 44px);
+    font-size: clamp(16px, 3.4cqh, 20px);
+  }
+
+  .np-konec__vrstica--skupaj {
+    min-height: clamp(52px, 12cqh, 84px);
+  }
+
+  .np-konec__zmaga,
+  .np-konec__poraz {
+    font-size: clamp(40px, 10cqh, 68px);
+  }
+
+  /* --- Listek: pokončni zaslon v dveh stolpcih --- */
+  .np-l__glava {
+    height: clamp(56px, 11cqh, 75px);
+    margin: 0 24px;
+    gap: 20px;
+  }
+
+  .np-l__miza-st,
+  .np-l__cas {
+    font-size: clamp(28px, 6cqh, 36px);
+  }
+
+  /* kategorija z delom, pod njo število nizov (kot pokončno) */
+  .np-l__kat {
+    overflow: hidden;
+  }
+
+  .np-l__kat > .np-l__samo-tablica {
+    display: none;
+  }
+
+  .np-l__kat > .np-l__kat-vrstice {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .np-l__kat-vrsta {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .np-l__kat-nizi {
+    color: var(--barva-crnilo-3);
+  }
+
+  .np-l__telo {
+    grid-template-columns: minmax(0, 1fr) clamp(360px, 42cqw, 560px);
+  }
+
+  .np-l__list {
+    padding: 0 24px clamp(12px, 2.4cqh, 20px);
+    grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr);
+    grid-template-rows: clamp(60px, 14cqh, 104px) repeat(var(--np-nizov), minmax(0, 1fr)) clamp(48px, 11cqh, 84px) auto;
+  }
+
+  .np-l__igralec {
+    gap: 4px;
+    padding-bottom: 8px;
+  }
+
+  .np-l__klub {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .np-l__ime {
+    font-size: clamp(20px, 4.6cqh, 30px);
+    line-height: 1.05;
+  }
+
+  .np-l__zmagovalec {
+    display: none;
+  }
+
+  /* števke po višini vrstice niza (pri 7 nizih so vrstice nižje); ~290 px zaseda ostalo */
+  .np-l__tocke {
+    font-size: clamp(18px, calc((100cqh - 290px) / var(--np-nizov) * 0.8), 44px);
+  }
+
+  .np-l__nizi {
+    gap: 10px;
+    font-size: clamp(36px, 8.4cqh, 64px);
+  }
+
+  /* time-out in kartoni po dva v vrsti (kot pokončno) */
+  .np-l__kazni {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, clamp(40px, 8cqh, 56px));
+    gap: 6px;
+    padding-top: 8px;
+  }
+
+  .np-l__kazni-sredina {
+    padding-top: 0;
+  }
+
+  .np-l__kazni-sredina span {
+    display: none;
+  }
+
+  .np-l__t {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .np-l__t-crka {
+    font-size: 17px;
+  }
+
+  .np-l__karton {
+    gap: 5px;
+  }
+
+  .np-l__karton-barva {
+    width: 14px;
+    height: 20px;
+  }
+
+  .np-l__karton-st {
+    font-size: 15px;
+  }
+
+  /* oder desno od listka */
+  .np-l__dejanje {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: clamp(10px, 2.4cqh, 20px) 24px clamp(12px, 2.4cqh, 20px);
+    border-left: 3px solid var(--barva-crnilo);
+  }
+
+  .np-l__dejanje-vrh {
+    min-height: 36px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+  }
+
+  .np-l__dejanje-oznake {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .np-l__dejanje-cas {
+    font: 800 clamp(40px, 9cqh, 64px) / 0.82 var(--pisava-display);
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .np-l__dejanje-cas.np-l__ura-cas--caka {
+    font-size: clamp(32px, 7cqh, 48px);
+  }
+
+  .np-l__dejanje .np-l__trak {
+    flex: none;
+    height: 6px;
+  }
+
+  .np-l__tipke.np-l__tipke--telefon {
+    flex: 1 1 auto;
+    align-self: center;
+    width: min(100%, 440px);
+    min-height: 0;
+    max-height: 400px;
+    margin-top: 4px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(30px, 1fr));
+    grid-auto-rows: auto;
+    gap: clamp(6px, 1.4cqh, 8px);
+  }
+
+  .np-l__tipke--telefon .np-l__tipka {
+    font-size: clamp(26px, 6cqh, 36px);
+  }
+
+  .np-l__tipke--telefon .np-l__tipka.np-l__tipka--brisi,
+  .np-l__tipke--telefon .np-l__tipka.np-l__tipka--naprej {
+    font-size: 22px;
+  }
+
+  .np-l__gumbi {
+    flex-direction: row;
+  }
+
+  .np-l__gumb {
+    flex: 1;
+    min-width: 0;
+    height: clamp(52px, 11cqh, 64px);
+    padding: 0 10px;
+    font-size: 17px;
+  }
+
+  .np-l__gumb--glavni {
+    flex: 1.6;
+  }
+
+  .np-l__oder {
+    gap: clamp(10px, 2.4cqh, 18px);
+  }
+
+  .np-l__velika-ura-cas {
+    font-size: clamp(72px, min(26cqh, 13cqw), 200px);
+  }
+
+  .np-l__v-igri-naslov {
+    font-size: clamp(34px, min(9cqh, 6cqw), 72px);
+  }
+
+  .np-l__pred-besedilo {
+    font-size: clamp(22px, min(5.4cqh, 3.4cqw), 40px);
+  }
+
+  .np-l__konec-naslov {
+    font-size: clamp(26px, min(6.4cqh, 4cqw), 52px);
+  }
+
+  .np-l__potrdi {
+    min-height: clamp(52px, 11cqh, 64px);
+  }
+
+  /* žreb in izbira servisa (Listek in štetje) */
+  .np-l__zreb {
+    gap: 6px;
+    padding: 12px;
+  }
+
+  .np-l__zreb-ime {
+    font-size: clamp(28px, min(8cqh, 4.6cqw), 52px);
+  }
+
+  .np-l__servis-gumb {
+    height: clamp(48px, 11cqh, 64px);
+  }
+
+  .np-l__zreb-gumb {
+    height: clamp(44px, 9cqh, 52px);
+  }
+
+  /* okno Več in rdeči karton (štetje) morata iti v nizek zaslon brez drsenja */
+  .np-plast {
+    padding: 12px;
+  }
+
+  .np-plast__okno {
+    width: min(560px, 100%);
+    gap: clamp(8px, 1.8cqh, 14px);
+    padding: clamp(14px, 3cqh, 24px) 24px;
+  }
+
+  .np-plast__naslov {
+    font-size: clamp(22px, 4.6cqh, 28px);
+  }
+
+  .np-plast__sklop {
+    gap: 6px;
+    padding-bottom: clamp(8px, 1.8cqh, 14px);
+  }
+
+  .np-plast .np-gumb {
+    min-height: clamp(44px, 9.6cqh, 56px);
+  }
+
+  /* meni Več (Listek) mora iti v nizek zaslon */
+  .np-l__meni-okno {
+    max-height: calc(100% - 24px);
+    overflow: auto;
+    gap: 16px;
+    padding: 20px 24px;
+  }
+
+  .np-l__meni-gumb {
+    height: clamp(48px, 10cqh, 64px);
+  }
+
+  .np-l__meni-preklici {
+    height: clamp(44px, 9cqh, 56px);
   }
 }
 
@@ -43332,5 +43928,331 @@ a.matrika__ime:hover {
     max-height: 90%;
     overflow-y: auto;
     scrollbar-width: none;
+  }
+}
+
+/* ---------- Naprava mize: povezava z mizo (prenova 13. 12. 2026) ----------
+   Stran /naprava brez povezave in /n/:koda (NapravaPovezava.tsx). Vse na sredini v
+   enem stolpcu, ležeče in pokončno; velikosti sledijo višini vsebnika (cqh), da gre
+   stolpec na zaslon tablice brez drsenja. Ležeča tablica (640–800 px visoka) ima vse v
+   enem stolpcu; šele pod 600 px (telefon ležeče) gre tipkovnica v desni stolpec. Koda je zapisana kot okenca obrazca: tanek okvir in
+   debela spodnja črta, kamor se »piše«; »–« med četvericama je kot na zaslonu
+   organizatorja (ABCD-EFGH). */
+.np-pov__vrh {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(10px, 1.6cqh, 20px) clamp(16px, 4cqw, 40px);
+  border-bottom: 1px solid var(--barva-crta);
+}
+
+.np-pov__znamka {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.np-pov__ime {
+  display: block;
+  font: 800 22px / 1 var(--pisava-display);
+  letter-spacing: -0.02em;
+  margin-bottom: 3px;
+}
+
+.np-pov__ura {
+  font: 600 clamp(28px, 5cqh, 44px) / 1 var(--pisava-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.np-pov__dvopicje--ugasnjeno {
+  color: var(--barva-crta-stranska);
+}
+
+.np-pov__sredina {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  overflow-y: auto;
+  padding: clamp(14px, 2.5cqh, 40px) clamp(16px, 4cqw, 40px);
+}
+
+.np-pov__vsebina {
+  width: min(100%, 640px);
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2cqh, 28px);
+}
+
+.np-pov__naslov h1 {
+  margin: 0 0 8px;
+  font: 800 clamp(28px, 4.6cqh, 44px) / 1.05 var(--pisava-display);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.np-pov__naslov .np-drobno {
+  font-size: clamp(15px, 2.2cqh, 18px);
+}
+
+/* Osem okenc: 4 + »–« + 4, čez celo širino stolpca. */
+.np-koda {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto repeat(4, minmax(0, 1fr));
+  gap: clamp(6px, 1.2cqw, 10px);
+  align-items: stretch;
+}
+
+.np-koda__cetverica {
+  display: contents;
+}
+
+.np-koda__okence {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(56px, 9.5cqh, 100px);
+  border: 1px solid var(--barva-crta-stranska);
+  border-bottom: 4px solid var(--barva-crnilo);
+  background: var(--barva-bela);
+  font: 600 clamp(26px, min(5.6cqh, 7cqw), 52px) / 1 var(--pisava-mono);
+  color: var(--barva-crnilo);
+  transition: background-color 120ms, border-color 120ms;
+}
+
+.np-koda__okence--trenutno {
+  border-color: var(--barva-glavna);
+  border-bottom-color: var(--barva-glavna);
+  background: var(--barva-glavna-mehko);
+}
+
+/* utripajoč kazalec v okencu, kamor gre naslednji znak */
+.np-koda__okence--trenutno::after {
+  content: '';
+  width: 3px;
+  height: 46%;
+  background: var(--barva-glavna);
+  animation: np-kazalec 1s steps(1) infinite;
+}
+
+@keyframes np-kazalec {
+  50% {
+    opacity: 0;
+  }
+}
+
+.np-koda__crta {
+  align-self: center;
+  padding: 0 2px;
+  font: 600 clamp(26px, 5cqh, 44px) / 1 var(--pisava-mono);
+  color: var(--barva-crnilo-4);
+}
+
+.np-koda--povezujem .np-koda__okence {
+  border-color: var(--barva-glavna-crta);
+  border-bottom-color: var(--barva-glavna);
+  background: var(--barva-glavna-mehko);
+  color: var(--barva-glavna-tekst);
+}
+
+.np-koda--napaka .np-koda__okence {
+  border-color: var(--barva-negativna-srednje);
+  border-bottom-color: var(--barva-negativna);
+  background: var(--barva-negativna-mehko);
+  color: var(--barva-negativna-tekst);
+}
+
+.np-pov__status {
+  min-height: 1.45em;
+  margin-top: calc(-1 * clamp(4px, 1cqh, 14px)) !important;
+  font: 500 clamp(15px, 2.2cqh, 18px) / 1.45 var(--pisava-telo);
+  color: var(--barva-crnilo-3);
+}
+
+.np-pov__status--povezujem {
+  color: var(--barva-glavna-tekst);
+  font-weight: 700;
+}
+
+.np-pov__status--napaka {
+  color: var(--barva-negativna-tekst);
+  font-weight: 700;
+}
+
+/* Tipkovnica: osem stolpcev kot osem znakov kode. */
+.np-tipkovnica {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: clamp(5px, 0.9cqh, 10px);
+}
+
+.np-tipkovnica__tipka {
+  height: clamp(44px, 6.6cqh, 80px);
+  padding: 0;
+  border: 1px solid var(--barva-crta-stranska);
+  border-radius: 0;
+  background: var(--barva-bela);
+  color: var(--barva-crnilo);
+  font: 600 clamp(20px, min(3.6cqh, 5cqw), 32px) / 1 var(--pisava-mono);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.np-tipkovnica__tipka:active:not(:disabled) {
+  border-color: var(--barva-glavna);
+  background: var(--barva-glavna);
+  color: var(--barva-na-glavni);
+}
+
+.np-tipkovnica__tipka:disabled {
+  background: var(--barva-papir);
+  color: var(--barva-crnilo-5);
+  cursor: default;
+}
+
+.np-tipkovnica__tipka--ukaz {
+  background: var(--barva-polnilo);
+  font: 600 clamp(16px, 2.4cqh, 20px) / 1 var(--pisava-telo);
+}
+
+.np-tipkovnica__tipka--pocisti {
+  grid-column: span 3;
+}
+
+.np-tipkovnica__tipka--brisi {
+  grid-column: span 5;
+}
+
+.np-tipkovnica__tipka--ukaz:disabled {
+  background: var(--barva-papir);
+}
+
+/* »ali« med tipkovnico in kamero: črta, beseda, črta */
+.np-pov__qr {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.6cqh, 20px);
+}
+
+.np-pov__ali {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  font: 500 12px / 1 var(--pisava-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--barva-crnilo-3);
+}
+
+.np-pov__ali::before,
+.np-pov__ali::after {
+  content: '';
+  border-top: 1px solid var(--barva-crta);
+}
+
+.np-pov__qr-gumb {
+  min-height: clamp(52px, 7cqh, 80px);
+  font-size: clamp(18px, 2.8cqh, 22px);
+}
+
+/* Nizek ležeč zaslon (telefon ležeče): tipkovnica v desni stolpec. */
+@container naprava (orientation: landscape) and (max-height: 600px) {
+  .np-pov__vsebina {
+    width: min(100%, 1040px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    align-content: center;
+    column-gap: clamp(24px, 4cqw, 48px);
+  }
+
+  .np-pov__vsebina > * {
+    grid-column: 1;
+  }
+
+  .np-pov__vsebina > .np-tipkovnica {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    align-self: center;
+  }
+
+  .np-tipkovnica__tipka {
+    height: clamp(40px, 11cqh, 64px);
+    font-size: clamp(18px, 5cqh, 28px);
+  }
+
+  .np-koda__okence {
+    height: clamp(48px, 14cqh, 80px);
+    font-size: clamp(22px, min(7cqh, 3.4cqw), 40px);
+  }
+}
+
+/* Kamera za kodo QR čez cel zaslon naprave. */
+.np-kamera {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: var(--barva-crnilo);
+  color: var(--barva-papir);
+}
+
+.np-kamera__slika {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* štirje vogali okvirja, kamor naj pride koda */
+.np-kamera__okvir {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: min(62cqw, 52cqh);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+
+.np-kamera__okvir span {
+  position: absolute;
+  width: 18%;
+  height: 18%;
+  border: 0 solid var(--barva-papir);
+}
+
+.np-kamera__okvir span:nth-child(1) { top: 0; left: 0; border-width: 5px 0 0 5px; }
+.np-kamera__okvir span:nth-child(2) { top: 0; right: 0; border-width: 5px 5px 0 0; }
+.np-kamera__okvir span:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 5px 5px; }
+.np-kamera__okvir span:nth-child(4) { bottom: 0; right: 0; border-width: 0 5px 5px 0; }
+
+.np-kamera__spodaj {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(16px, 3cqh, 28px) clamp(16px, 4cqw, 40px);
+  background: var(--barva-crnilo);
+}
+
+.np-kamera__besedilo {
+  flex: 1 1 260px;
+  font: 600 clamp(17px, 2.6cqh, 22px) / 1.35 var(--pisava-telo);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .np-koda__okence--trenutno::after {
+    animation: none;
   }
 }

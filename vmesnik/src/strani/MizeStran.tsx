@@ -8,7 +8,8 @@
    za igralce« je ločena stran za TV v dvorani (MizeZaslonStran).
 
    Kaj je prosto in v kakšnem vrstnem redu, odloči strežnik (PredlogTekem); stran se osveži
-   vsake 4 s (med vlečenjem ne) in ob sprostitvi mize kratko pisne. Izid se vpiše v istem
+   vsake 4 s (med vlečenjem ne); ob sprostitvi mize zazveni gong, ob opozorilu naprave
+   (»ni prišel«, 3. rdeči karton) kratek dvojni pisk. Izid se vpiše v istem
    oknu kot drugod (VnosRezultataOkno), vpis pa mizo sprosti sam. Vsak klic, premik in
    »Pokliči vse« se konča s sporočilom z razveljavitvijo (6 s). Telefon ima pomanjšan tloris
    (tapneš mizo, nato tekmo). */
@@ -47,6 +48,7 @@ import {
   najdljeIgra,
   oznakaMize,
   privzetiSodnik,
+  novaOpozorila,
   priimkiTekme,
   prosteMize,
   prviPredlogi,
@@ -144,27 +146,31 @@ export function MizeStran() {
   }, [])
   useEffect(() => () => window.clearTimeout(casovnikSporocila.current), [])
 
-  /* Sproščene mize: pisk in poudarek. Primerjava s prejšnjo osvežitvijo, zato
-     stran ne piska, ko se odpre. Pisk sledi tudi organizatorjevemu vnosu izida:
-     zvok pove, da je miza prosta, ne kdo jo je sprostil. */
+  /* Sproščene mize: gong in poudarek; novo opozorilo naprave (»ni prišel«, 3. rdeči):
+     dvojni pisk (lastnik 13. 12. 2026: zvoka se morata razlikovati). Primerjava s
+     prejšnjo osvežitvijo, zato stran ne zvoni, ko se odpre. Gong sledi tudi
+     organizatorjevemu vnosu izida: pove, da je miza prosta, ne kdo jo je sprostil. */
   const [pisk, nastaviPisk] = useState(() => beriPisk())
-  const piskni = usePisk()
+  const zvoki = useZvokiMiz()
   const prejsnje = useRef<MizaDto[] | undefined>(undefined)
   const [poudarjene, nastaviPoudarjene] = useState<Map<number, number>>(new Map())
   useEffect(() => {
     const zdaj = pregled.data?.mize
     if (!zdaj) return
     const sproscene = sprosceneMize(prejsnje.current, zdaj)
+    const opozorila = novaOpozorila(prejsnje.current, zdaj)
     prejsnje.current = zdaj
+    if (pisk && opozorila.length > 0) zvoki.pisk()
     if (sproscene.length === 0) return
-    if (pisk) piskni()
+    // gong za piskom, da se zvoka ne prekrijeta
+    if (pisk) zvoki.gong(opozorila.length > 0 ? 0.8 : 0)
     const do_ = Date.now() + POUDAREK_MS
     nastaviPoudarjene((p) => {
       const nov = new Map(p)
       sproscene.forEach((st) => nov.set(st, do_))
       return nov
     })
-  }, [pregled.data, pisk, piskni])
+  }, [pregled.data, pisk, zvoki])
   useEffect(() => {
     if (poudarjene.size === 0) return
     const casovnik = window.setTimeout(() => {
@@ -760,9 +766,11 @@ function zapisiPisk(vklopljen: boolean) {
   }
 }
 
-/* Kratek dvojni pisk. Brskalnik dovoli zvok šele po dejanju uporabnika, zato se
-   zvočni kontekst ustvari ob prvem kliku na strani (organizator na strani klika). */
-function usePisk(): () => void {
+/* Zvoka strani Mize (lastnik 13. 12. 2026): gong razglasa (visok–nizek, dvakrat) =
+   miza je prosta; kratek dvojni pisk = opozorilo naprave, ki čaka organizatorja.
+   Brskalnik dovoli zvok šele po dejanju uporabnika, zato se zvočni kontekst ustvari
+   ob prvem kliku ali tipki na strani (organizator na strani klika). */
+function useZvokiMiz(): { gong: (zamik?: number) => void; pisk: () => void } {
   const kontekst = useRef<AudioContext | null>(null)
   useEffect(() => {
     const obDotiku = () => {
@@ -774,20 +782,39 @@ function usePisk(): () => void {
       }
     }
     window.addEventListener('pointerdown', obDotiku)
-    return () => window.removeEventListener('pointerdown', obDotiku)
+    window.addEventListener('keydown', obDotiku)
+    return () => {
+      window.removeEventListener('pointerdown', obDotiku)
+      window.removeEventListener('keydown', obDotiku)
+    }
   }, [])
-  return useCallback(() => {
-    const k = kontekst.current
-    if (!k) return
-    for (const zamik of [0, 0.25]) {
-      const ton = k.createOscillator()
-      const glasnost = k.createGain()
-      ton.frequency.value = 880
-      glasnost.gain.value = 0.15
-      ton.connect(glasnost)
-      glasnost.connect(k.destination)
-      ton.start(k.currentTime + zamik)
-      ton.stop(k.currentTime + zamik + 0.15)
+  return useMemo(() => {
+    /* En ton: hiter nastop, nato bodisi enakomerno (pisk) bodisi izzveni (gong). */
+    const ton = (frekvenca: number, zacetek: number, trajanje: number, jakost: number, izzveni: boolean) => {
+      const k = kontekst.current
+      if (!k) return
+      const o = k.createOscillator()
+      const g = k.createGain()
+      o.frequency.value = frekvenca
+      const t = k.currentTime + zacetek
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(jakost, t + 0.01)
+      if (!izzveni) g.gain.setValueAtTime(jakost, t + trajanje - 0.02)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + trajanje)
+      o.connect(g).connect(k.destination)
+      o.start(t)
+      o.stop(t + trajanje + 0.02)
+    }
+    return {
+      gong: (zamik = 0) => {
+        for (const r of [zamik, zamik + 1.3]) {
+          ton(659, r, 0.6, 0.35, true)
+          ton(523, r + 0.45, 0.8, 0.35, true)
+        }
+      },
+      pisk: () => {
+        for (const z of [0, 0.25]) ton(880, z, 0.15, 0.15, false)
+      },
     }
   }, [])
 }

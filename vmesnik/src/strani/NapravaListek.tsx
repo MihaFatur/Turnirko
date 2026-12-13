@@ -2,7 +2,7 @@
    lastnik 8. 12. 2026). Zaslon je narejen po papirnatem sodniškem listku: vsak niz je
    vrstica, igralec 1 (A) levo, 2 (B) desno, kot stojita za mizo. Ves čas so vidni imena,
    klubi, točke vseh nizov, dobljeni nizi, time-outa in kartoni; med fazami tekme se
-   menja samo desni stolpec (ura, tipkovnica, gumba).
+   menja samo »oder« ob listku (pokončno pod njim, ležeče desno).
 
    Sodnik sam natipka točke obeh igralcev v polji niza (pomozno/naprava.ts: tipka,
    brisi, naprej). »Konec N. niza« takoj zažene odmor in odpre vpis; potrjen niz zapre
@@ -15,7 +15,8 @@
 
    Štetje točk (nacin TOCKE) ta zaslon ne riše: NapravaStran tedaj pokaže zaslon štetja.
 
-   Pokončno (telefon in pokončna tablica, lastnik 13. 12. 2026) je pod listkom »oder«, ki
+   Pokončno (telefon in pokončna tablica, lastnik 13. 12. 2026) je pod listkom »oder«
+   (ležeče je isti oder v desnem stolpcu, zgradba je ista, razlikuje se samo CSS), ki
    pokaže eno stvar faze na sredini: pred tekmo prvi servis z digitalnim žrebom, med
    ogrevanjem in time-outom veliko uro, med igro »N. niz se igra« s serviserjem niza, med
    vpisom tipkovnico 3 × 4, po koncu izid (predajo z besedo) in neobvezno potrditev
@@ -510,39 +511,11 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
           {kazni(2)}
         </div>
 
-        {/* tablica: ura, tipkovnica (vedno vidna) in gumba v stolpcu */}
-        <div className="np-l__desno">
-          <div className="np-l__ura">
-            <span className="np-l__oz">{oznaka}</span>
-            {np && (
-              <div className="np-l__ura-tek">
-                <span className="np-l__ura-cas np-l__ura-cas--caka">{cakaS !== null ? mmss(cakaS) : ''}</span>
-                <span className="np-l__caka">{npBesedilo}</span>
-              </div>
-            )}
-            {ura && c && (
-              <div className="np-l__ura-tek">
-                <span className={`np-l__ura-cas${razredUre}`}>{ura.cas}</span>
-                <div className="np-l__trak"><div className={`np-l__trak-polnilo${razredUre}`} style={{ width: ura.delez }} /></div>
-                {pripis}
-              </div>
-            )}
-          </div>
-          <div className={tipkovnicaRazred}>
-            {STEVKE.map(stevka)}
-            {tipkaBrisi}
-            {stevka('0')}
-            {tipkaNaprej}
-          </div>
-          <div className="np-l__gumbi">
-            {gumbDrugotni}
-            {gumbGlavni}
-          </div>
-        </div>
-
-        {/* pokončno (telefon, pokončna tablica): med vpisom in pri »ni prišel« vrstica z
-            oznako in uro (vpis še s servisom niza in tipkovnico 3 × 4), sicer oder faze na
-            sredini; gumba spodaj v vrsti */}
+        {/* Pokončno pod listkom, ležeče desno od njega (lastnik 13. 12. 2026: ležeče je
+            pokončna, razdeljena na dva stolpca; prejšnji stalni desni stolpec s tipkovnico je
+            šel pod rob zaslona). Med vpisom in pri »ni prišel« vrstica z oznako in uro (vpis
+            še s servisom niza in tipkovnico 3 × 4), sicer oder faze na sredini; gumba spodaj
+            v vrsti. */}
         <div className="np-l__dejanje">
           {np || v ? (
             <>

@@ -366,7 +366,7 @@ export function CrnaVrstica({
           </span>
           <label className="mize__stikalo">
             <input type="checkbox" checked={urejanje.pisk} onChange={(d) => urejanje.naPisk(d.target.checked)} />
-            Pisk ob prosti mizi
+            Zvok ob prosti mizi in opozorilu
           </label>
           {/* Način vodenja (lastnik 29. 11. 2026): tekme gredo na tablice in telefone sodnikov
               ob mizah namesto na listke; miza brez naprave dobi ob klicu listek. */}

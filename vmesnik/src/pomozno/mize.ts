@@ -2,7 +2,7 @@
    kdo je predlagan in v kakšnem vrstnem redu, odloči strežnik (PredlogTekem);
    tu je samo prikaz: minute, imena, privzeti sodnik in sproščene mize. */
 import { imeUdelezenca, priimekUdelezenca } from '../api/tipi'
-import type { KandidatMizeDto, MizaDto, MizeTurnirjaDto, OsebaMizeDto, TekmaMizeDto, Udelezenec } from '../api/tipi'
+import type { KandidatMizeDto, MizaDto, MizeTurnirjaDto, OsebaMizeDto, PotekDto, TekmaMizeDto, Udelezenec } from '../api/tipi'
 
 /* Meja »predolgo« (prenova tlorisa, 24. 11. 2026): tekma, ki na mizi traja vsaj toliko
    minut, je na tlorisu rjasto označena (ne velja za ekipno srečanje, ki je dolgo že po
@@ -69,6 +69,41 @@ export function sprosceneMize(prej: MizaDto[] | undefined, zdaj: MizaDto[]): num
   if (!prej) return []
   const zasedene = new Set(prej.filter((m) => m.tekma !== null).map((m) => m.stevilka))
   return zdaj.filter((m) => m.tekma === null && !m.izklopljena && zasedene.has(m.stevilka)).map((m) => m.stevilka)
+}
+
+/* Mize z novim opozorilom naprave od prejšnje osvežitve (pisk; lastnik 13. 12. 2026):
+   sodnik je (znova) javil, da igralec ni prišel, ali je igralec dobil 3. ali višji rdeči
+   karton (poziv organizatorju). Vsako javljanje zapiska enkrat; ob odprtju strani ne. */
+export function novaOpozorila(prej: MizaDto[] | undefined, zdaj: MizaDto[]): number[] {
+  if (!prej) return []
+  const prejsnji = new Map<string, PotekDto>()
+  for (const [kljuc, p] of potekiNaMizah(prej)) prejsnji.set(kljuc, p)
+  const mize = new Set<number>()
+  for (const [kljuc, p, miza] of potekiNaMizah(zdaj)) {
+    const q = prejsnji.get(kljuc)
+    const javljen = (x: PotekDto | undefined) => (x?.niPrisel ? (x.niPriselJavljen ?? 1) : 0)
+    const rdeci = (x: PotekDto | undefined, s: 1 | 2) => (s === 1 ? x?.rdeci1 : x?.rdeci2) ?? 0
+    if (javljen(p) > javljen(q)) mize.add(miza)
+    for (const s of [1, 2] as const) {
+      if (rdeci(p, s) >= 3 && rdeci(p, s) > rdeci(q, s)) mize.add(miza)
+    }
+  }
+  return [...mize].sort((a, b) => a - b)
+}
+
+/* Poteki naprav na mizah: [ključ tekme, potek, miza]. Tekme ekipnega srečanja nimajo
+   lastnega id-ja v pregledu Miz, zato jih loči oznaka (A-X, dvojice). */
+function potekiNaMizah(mize: MizaDto[]): [string, PotekDto, number][] {
+  const izid: [string, PotekDto, number][] = []
+  for (const m of mize) {
+    const t = m.tekma
+    if (!t) continue
+    if (t.potek) izid.push([`${t.tekma.id}`, t.potek, m.stevilka])
+    for (const i of t.ekipnoNaMizah?.igre ?? []) {
+      if (i.potek) izid.push([`${t.tekma.id}:${i.oznaka}`, i.potek, i.miza])
+    }
+  }
+  return izid
 }
 
 /* Prvi predlog vsake proste mize (gumb »Pokliči predloge«): [miza, kandidat]. */

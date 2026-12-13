@@ -298,7 +298,7 @@ export const REZULTATI: Clanek[] = [
       {
         tip: 'odstavek',
         besedilo:
-          'Nastavitev vklopiš v načinu **Uredi dvorano** (tam sta še **Počitek** in **Pisk ob prosti mizi**). Kdor sodi, ni predlagan za igro, dokler tekma ni končana. V oknu klica sodnika zamenjaš s katerimkoli igralcem turnirja ali polje izprazniš.',
+          'Nastavitev vklopiš v načinu **Uredi dvorano** (tam sta še **Počitek** in **Zvok ob prosti mizi in opozorilu**). Kdor sodi, ni predlagan za igro, dokler tekma ni končana. V oknu klica sodnika zamenjaš s katerimkoli igralcem turnirja ali polje izprazniš.',
       },
       {
         tip: 'seznam',
@@ -320,7 +320,7 @@ export const REZULTATI: Clanek[] = [
         tip: 'koraki',
         postavke: [
           'V **Uredi dvorano** odkljukaj **Naprave na mizah**. V črni vrstici se pokaže gumb **Naprave**.',
-          'V oknu **Naprave** pri mizi pritisni **Poveži napravo**. Na tablici odpri kamero in slikaj kodo QR, ali v brskalniku odpri stran **/naprava** in vpiši kodo pod njo. Koda velja 15 minut in samo enkrat; naprava ostane povezana do konca zadnjega dne turnirja.',
+          'V oknu **Naprave** pri mizi pritisni **Poveži napravo**. Na tablici odpri kamero in slikaj kodo QR, ali v brskalniku odpri stran **/naprava** in kodo pod njo vpiši na tipkovnici na zaslonu (naprava se poveže sama, ko je vpisan zadnji znak) ali tam tapni **Slikaj kodo QR**. Koda velja 15 minut in samo enkrat; naprava ostane povezana do konca zadnjega dne turnirja.',
           'Tekmo pokliči kot sicer. Naprava mize zapiska in pokaže igralca, klub in kategorijo. Zaslon je narejen po papirnatem sodniškem listku. Sodnik začne z **Ogrevanje · 2:00** (to je začetek tekme) ali **Začni 1. niz**.',
           'Po vsakem nizu sodnik tapne **Konec N. niza** in natipka točke obeh igralcev; odmor 1 minuta teče med vpisom. Že vpisan niz popravi s tapom nanj. Namesto vpisa nizov lahko sodnik v meniju **Več** izbere štetje točk v živo; takrat naprava kaže tudi servis.',
           'Ob koncu sodnik pritisne **Podpiši in oddaj**. Izid je takoj vpisan, miza se sprosti in dobiš predlog naslednje tekme. Napako popraviš s popravkom rezultata kot sicer.',
@@ -330,6 +330,7 @@ export const REZULTATI: Clanek[] = [
         tip: 'seznam',
         postavke: [
           'Na tlorisu vidiš izid v nizih, točke niza, ki se igra, in časovnik (ogrevanje, odmor, time-out). Karton je barvna ploščica ob imenu igralca na mizi. Rdeče opozorilo o tretjem rdečem kartonu pomeni: pojdi k mizi.',
+          'Stran Mize ima dva zvoka: **gong** pomeni, da se je miza sprostila, **kratek dvojni pisk** pa novo opozorilo z naprave (igralec ni prišel, tretji rdeči karton). Brskalnik zvok dovoli šele, ko na strani enkrat klikneš. Oba izklopiš s stikalom v **Uredi dvorano**.',
           'Ko igralec ne pride k mizi, sodnik to javi na napravi in pod mizo se pokaže **X ni prišel**: pokliči ga še enkrat, sodnik čaka. Če pride, sodnik tekmo začne. Če ga tudi po klicu ni, sodnik tapne **Še vedno ni prišel** in pod mizo izbereš **Pokliči še enkrat** (sodnik spet čaka) ali **Brez boja**: zmaga nasprotnik, izid velja takoj in miza se sprosti. Pri ekipnem srečanju to urediš v zapisniku srečanja.',
           'Kartoni gredo po pravilih ITTF: rumeni je opomin, prvi rdeči da nasprotniku 1 točko, drugi 2, tretji pokliče tebe.',
           'Miza brez povezane naprave ima oznako **Brez naprave**; ob klicu na tako mizo je kljukica **Natisni listek** že vklopljena. Vlečenje in **Pokliči vse predloge** ne tiskata.',

@@ -117,10 +117,9 @@ function vTocke(p: PotekDto, stanje: string): PotekDto {
 
 /* Kliki, ki pripravijo lokalno stanje zaslona (števke, popravek, meni). */
 const KLIKI: Record<string, [string, number][]> = {
-  odmor: [['.np-l__desno .np-l__tipka', 0], ['.np-l__desno .np-l__tipka', 0]],
-  'odmor-veljaven': [['.np-l__desno .np-l__tipka', 0], ['.np-l__desno .np-l__tipka', 0], ['.np-l__desno .np-l__tipka', 6]],
-  'odmor-neveljaven': [['.np-l__desno .np-l__tipka', 0], ['.np-l__desno .np-l__tipka', 0], ['.np-l__desno .np-l__tipka', 0],
-    ['.np-l__desno .np-l__tipka', 10]],
+  odmor: [['.np-l__tipka', 0], ['.np-l__tipka', 0]],
+  'odmor-veljaven': [['.np-l__tipka', 0], ['.np-l__tipka', 0], ['.np-l__tipka', 6]],
+  'odmor-neveljaven': [['.np-l__tipka', 0], ['.np-l__tipka', 0], ['.np-l__tipka', 0], ['.np-l__tipka', 10]],
   popravek: [['.np-l__tocke', 0], ['.np-l__tocke', 1]],
   predaja: [['.np-l__vec', 0], ['.np-l__meni-gumb', 1]],
   vec: [['.np-l__vec', 0]],

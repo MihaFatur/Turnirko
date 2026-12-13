@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { KandidatMizeDto, MizaDto, MizeTurnirjaDto, TekmaMizeDto } from '../api/tipi'
+import type { KandidatMizeDto, MizaDto, MizeTurnirjaDto, PotekDto, TekmaMizeDto } from '../api/tipi'
+import { prazenPotek } from './naprava'
 import {
   MEJA_PREDOLGO_MIN,
   drugaMizaEkipnega,
@@ -12,6 +13,7 @@ import {
   mizSklon,
   mizeTekme,
   najdljeIgra,
+  novaOpozorila,
   oznakaMize,
   predMinutami,
   priimekNaMizi,
@@ -130,6 +132,54 @@ describe('proste in sproščene mize', () => {
     expect(sprosceneMize([zasedena, miza(2)], [miza(1), miza(2)])).toEqual([1])
     // izklopljena miza ne piska
     expect(sprosceneMize([zasedena], [miza(1, { izklopljena: true })])).toEqual([])
+  })
+})
+
+/* Pisk ob opozorilu naprave (lastnik 13. 12. 2026): vsako javljanje »ni prišel« in vsak
+   rdeči karton od tretjega naprej zapiska enkrat. */
+describe('novaOpozorila', () => {
+  const sPotekom = (st: number, p: Partial<PotekDto>) =>
+    miza(st, { tekma: { ...tekma(st * 10, [1, 2], st), potek: { ...prazenPotek(), ...p } } })
+
+  it('ob odprtju strani ne piska', () => {
+    expect(novaOpozorila(undefined, [sPotekom(1, { niPrisel: 1, niPriselJavljen: 1 })])).toEqual([])
+  })
+
+  it('vsako javljanje »ni prišel« zapiska enkrat', () => {
+    const brez = sPotekom(2, {})
+    const prvic = sPotekom(2, { niPrisel: 1, niPriselJavljen: 1 })
+    const drugic = sPotekom(2, { niPrisel: 1, niPriselJavljen: 2 })
+    expect(novaOpozorila([brez], [prvic])).toEqual([2])
+    expect(novaOpozorila([prvic], [prvic])).toEqual([])
+    expect(novaOpozorila([prvic], [drugic])).toEqual([2])
+    // tekma, ki je ob prejšnji osvežitvi še ni bilo na mizi
+    expect(novaOpozorila([miza(2)], [prvic])).toEqual([2])
+    // starejši zapis brez števca šteje kot prvo javljanje
+    expect(novaOpozorila([brez], [sPotekom(2, { niPrisel: 2 })])).toEqual([2])
+    // igralec je prišel: brez piska
+    expect(novaOpozorila([prvic], [brez])).toEqual([])
+  })
+
+  it('rdeči karton zapiska šele od tretjega naprej', () => {
+    expect(novaOpozorila([sPotekom(3, { rdeci1: 1 })], [sPotekom(3, { rdeci1: 2 })])).toEqual([])
+    expect(novaOpozorila([sPotekom(3, { rdeci2: 2 })], [sPotekom(3, { rdeci2: 3 })])).toEqual([3])
+    expect(novaOpozorila([sPotekom(3, { rdeci2: 3 })], [sPotekom(3, { rdeci2: 3 })])).toEqual([])
+  })
+
+  it('tekme ekipnega srečanja loči po oznaki in miza je miza tekme', () => {
+    const srecanje = (p: Partial<PotekDto>) => miza(4, {
+      tekma: {
+        ...tekma(40, [1, 2], 4), ekipno: true,
+        ekipnoNaMizah: {
+          dobljene1: 0, dobljene2: 0,
+          igre: [
+            { miza: 4, oznaka: 'A-X', priimek1: 'Novak', priimek2: 'Kovač', potek: prazenPotek(), potekOb: null },
+            { miza: 5, oznaka: 'B-Y', priimek1: 'Zajc', priimek2: 'Kos', potek: { ...prazenPotek(), ...p }, potekOb: null },
+          ],
+        },
+      },
+    })
+    expect(novaOpozorila([srecanje({})], [srecanje({ niPrisel: 2, niPriselJavljen: 1 })])).toEqual([5])
   })
 })
 
