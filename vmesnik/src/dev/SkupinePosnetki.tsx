@@ -9,7 +9,8 @@
 
    Parametri:
      stanje=zaprto | matrika-A | matrika-C | matrika-D | po-kolih-D | okno-krog-treh |
-            okno-krog-dveh | ekipno
+            okno-krog-dveh | ekipno | matrika-B | velika-F | velika-G
+     velika-*: doda skupini F (6 igralcev) in G (5 igralcev) z dolgimi imeni in klubi.
      Na telefonu (okno ≤ 640 px) isti ključi izberejo skupino na traku (zaprto pomeni
      privzeto izbiro). Okno kroga se odpre s pravim klikom na oklepaj oz. mesto, da
      posnetek preveri tudi to pot. */
@@ -23,7 +24,7 @@ import { useTelefon } from '../pomozno/telefon'
 import { VZivoKontekst } from '../pomozno/vZivo'
 import { mrezaSkupin, tekmeVZivo } from './skupinePodatki'
 
-const STANJA: Record<string, { skupina: string | null; pogled: PogledSkupine; okno?: boolean }> = {
+const STANJA: Record<string, { skupina: string | null; pogled: PogledSkupine; okno?: boolean; velike?: boolean }> = {
   zaprto: { skupina: null, pogled: 'matrika' },
   'matrika-A': { skupina: 'A', pogled: 'matrika' },
   'matrika-C': { skupina: 'C', pogled: 'matrika' },
@@ -32,6 +33,9 @@ const STANJA: Record<string, { skupina: string | null; pogled: PogledSkupine; ok
   'okno-krog-treh': { skupina: 'A', pogled: 'matrika', okno: true },
   'okno-krog-dveh': { skupina: 'C', pogled: 'matrika', okno: true },
   ekipno: { skupina: 'A', pogled: 'matrika' },
+  'matrika-B': { skupina: 'B', pogled: 'matrika' },
+  'velika-F': { skupina: 'F', pogled: 'matrika', velike: true },
+  'velika-G': { skupina: 'G', pogled: 'matrika', velike: true },
 }
 
 /* Maketa ima pod glavo 24 px in med podnavigacijo in ploščicami 24 px; na telefonu ni
@@ -51,7 +55,8 @@ export default function SkupinePosnetki() {
   const jeTelefon = useTelefon()
   useNazaj('/turnirji/1', '3. OTT Fužinar', true)
 
-  const podatki = useMemo(() => mrezaSkupin(ekipno), [ekipno])
+  const velike = stanje.velike === true
+  const podatki = useMemo(() => mrezaSkupin(ekipno, velike), [ekipno, velike])
   const vZivo = useMemo(() => tekmeVZivo(podatki), [podatki])
   const izbrana = podatki.skupine.find((s) => s.oznaka === stanje.skupina)?.id ?? null
   const tekem = podatki.tekme.length

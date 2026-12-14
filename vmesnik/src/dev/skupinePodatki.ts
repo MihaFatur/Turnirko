@@ -39,6 +39,46 @@ const IG: Record<Kljuc, [string, string, string, number]> = {
   kralj: ['Svit', 'Kralj', 'Fužinar', 1388],
 }
 
+/* Dodatni igralci za velike skupine (stanji velika-F, velika-G): dolga imena in klubi, kot
+   jih imajo pravi turnirji, ker so na telefonu ravno ti razširjali vrstice matrike. */
+const IG_VELIKE: Record<Kljuc, [string, string, string, number]> = {
+  golavsek: ['Aleksander', 'Golavšek Kovačič', 'NTK Fužinar Ravne na Koroškem', 1702],
+  presern: ['Maksimilijan', 'Prešeren', 'Namiznoteniški klub Ljubljana', 1655],
+  stefancic: ['Jan Luka', 'Štefančič', 'ŠD Arrigoni Izola', 1599],
+  rebernik: ['Benjamin', 'Rebernik', 'NTK Savinja Žalec', 1540],
+  zupancic: ['Nik', 'Zupančič Hrovat', 'NTK Krka Novo mesto', 1497],
+  vodopivec: ['Tadej', 'Vodopivec', 'NK Tempo Velenje', 1450],
+  bratusa: ['Lovro', 'Bratuša', 'NTK Maribor', 1610],
+  cerar: ['Vid', 'Cerar', 'NTK Olimpija Ljubljana', 1575],
+  dolinsek: ['Urban', 'Dolinšek', 'NTK Kajuh Slovenija Šoštanj', 1512],
+  erzen: ['Gašper', 'Eržen', 'NTK Ilirija', 1489],
+  ferk: ['Matija', 'Ferk', 'NTK Sobota', 1433],
+}
+
+const VELIKE: Skupina[] = [
+  {
+    oznaka: 'F',
+    red: ['golavsek', 'presern', 'stefancic', 'rebernik', 'zupancic', 'vodopivec'],
+    tekme: [
+      [1, 'golavsek', 'vodopivec', 3, 0], [1, 'presern', 'zupancic', 3, 1], [1, 'stefancic', 'rebernik', 3, 2],
+      [2, 'golavsek', 'zupancic', 3, 1], [2, 'vodopivec', 'rebernik', 1, 3], [2, 'presern', 'stefancic', 3, 2],
+      [3, 'golavsek', 'rebernik', 3, 0], [3, 'zupancic', 'stefancic', 2, 3], [3, 'vodopivec', 'presern', 0, 3],
+      [4, 'golavsek', 'stefancic', 2, 1, 'vigri'], [4, 'rebernik', 'presern', 0, 0, 'ni'], [4, 'zupancic', 'vodopivec', 0, 0, 'ni'],
+      [5, 'golavsek', 'presern', 0, 0, 'ni'], [5, 'stefancic', 'vodopivec', 0, 0, 'ni'], [5, 'rebernik', 'zupancic', 0, 0, 'ni'],
+    ],
+  },
+  {
+    oznaka: 'G',
+    red: ['bratusa', 'cerar', 'dolinsek', 'erzen', 'ferk'],
+    tekme: [
+      [1, 'bratusa', 'cerar', 3, 1], [1, 'dolinsek', 'erzen', 3, 2], [2, 'bratusa', 'dolinsek', 3, 0],
+      [2, 'cerar', 'ferk', 3, 1], [3, 'bratusa', 'erzen', 3, 2], [3, 'dolinsek', 'ferk', 3, 0],
+      [4, 'bratusa', 'ferk', 3, 0], [4, 'cerar', 'erzen', 3, 1], [5, 'cerar', 'dolinsek', 3, 2],
+      [5, 'erzen', 'ferk', 3, 1],
+    ],
+  },
+]
+
 const EKIPE: Record<Kljuc, [string, string[]]> = {
   fuz: ['NTK Fužinar 1', ['Abraham', 'Kranjc', 'Kralj']],
   krk: ['NTK Krka 2', ['Hribar', 'Petek']],
@@ -119,14 +159,14 @@ interface Oseba {
   kader: string[]
 }
 
-function osebe(ekipno: boolean): Map<Kljuc, Oseba> {
+function osebe(ekipno: boolean, velike = false): Map<Kljuc, Oseba> {
   const m = new Map<Kljuc, Oseba>()
   if (ekipno) {
     Object.entries(EKIPE).forEach(([k, [ime, kader]], i) =>
       m.set(k, { id: 101 + i, polno: ime, ime: null, priimek: ime, klub: null, rating: null, kader }),
     )
   } else {
-    Object.entries(IG).forEach(([k, [ime, priimek, klub, rating]], i) =>
+    Object.entries({ ...IG, ...(velike ? IG_VELIKE : {}) }).forEach(([k, [ime, priimek, klub, rating]], i) =>
       m.set(k, { id: i + 1, polno: `${ime} ${priimek}`, ime, priimek, klub, rating, kader: [] }),
     )
   }
@@ -192,8 +232,13 @@ function izkupicki(s: Skupina, med?: Kljuc[]): Map<Kljuc, Izkupicek> {
   return m
 }
 
-function zgradi(sk: Skupina[], ekipno: boolean, prviId: number): { skupine: SkupinaDto[]; tekme: TekmaDto[] } {
-  const os = osebe(ekipno)
+function zgradi(
+  sk: Skupina[],
+  ekipno: boolean,
+  prviId: number,
+  velike = false,
+): { skupine: SkupinaDto[]; tekme: TekmaDto[] } {
+  const os = osebe(ekipno, velike)
   const skupine: SkupinaDto[] = []
   const tekme: TekmaDto[] = []
   sk.forEach((s, g) => {
@@ -335,9 +380,12 @@ function dogodek(ekipno: boolean, steviloSkupin: number): DogodekDto {
   } as unknown as DogodekDto
 }
 
-export function mrezaSkupin(ekipno: boolean): MrezaDto {
-  const { skupine, tekme } = ekipno ? zgradi([EKIPNA], true, 600) : zgradi(SKUPINE, false, 500)
-  const os = osebe(ekipno)
+/* velike: doda skupini F (6 igralcev, v teku) in G (5 igralcev, končana) z dolgimi imeni. */
+export function mrezaSkupin(ekipno: boolean, velike = false): MrezaDto {
+  const { skupine, tekme } = ekipno
+    ? zgradi([EKIPNA], true, 600)
+    : zgradi(velike ? [...SKUPINE, ...VELIKE] : SKUPINE, false, 500, velike)
+  const os = osebe(ekipno, velike)
   return {
     dogodek: dogodek(ekipno, skupine.length),
     prijave: [...os.values()].map((o) => prijava(o, ekipno)),

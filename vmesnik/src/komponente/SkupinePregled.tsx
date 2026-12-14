@@ -11,7 +11,7 @@
    Na namizju je odprta največ ena skupina (ponoven klik jo zapre), privzeto nobena. Na
    telefonu (≤ 640 px) je izbirnik skupin vodoraven trak in izbrana je vedno ena. Izbira
    pogleda (Matrika / Po kolih) velja za vse skupine. */
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { KrogDto, MrezaDto, SkupinaDto, TekmaDto } from '../api/tipi'
@@ -158,24 +158,44 @@ export function SkupinePregled({
     if (!prikazana) return null
     return (
       <div className="skupine-pogled skupine-pogled--telefon">
-        <div className="skupine-trak" role="group" aria-label="Skupine">
-          {vseSkupine.map((s) => {
-            const je = s === prikazana
-            return (
-              <button
-                key={s.dto.id}
-                type="button"
-                className={'skupine-trak__gumb' + (je ? ' skupine-trak__gumb--izbran' : '')}
-                aria-pressed={je}
-                aria-label={`Skupina ${s.dto.oznaka}, ${OZNAKA_STANJA[s.stanje.stanje].toLowerCase()}`}
-                onClick={() => nastaviIzbrano(s.dto.id)}
+        {sekcije.map((sekcija) => {
+          const skupine = sekcija.skupine.map((dto) => poId.get(dto.id)!)
+          /* Do pet skupin gre v eno vrsto (tudi na 360 px). Več jih stoji v mreži manjših
+             ploščic, da gledalec vidi vse naenkrat; vodoravni trak je skril vse od šeste
+             naprej in nič ni kazalo, da so tam. */
+          const mreza = skupine.length > 5
+          return (
+            <div key={sekcija.kljuc} className="skupine-trak-sklop">
+              {sekcija.naslov && <p className="skupine-trak__sekcija">{sekcija.naslov}</p>}
+              <div
+                className={'skupine-trak' + (mreza ? ' skupine-trak--mreza' : '')}
+                role="group"
+                aria-label={sekcija.naslov ?? 'Skupine'}
               >
-                <span className="skupine-trak__oznaka">{s.dto.oznaka}</span>
-                <Palica stanje={s.stanje} razred="skupine-trak__palica" />
-              </button>
-            )
-          })}
-        </div>
+                {skupine.map((s) => {
+                  const je = s === prikazana
+                  return (
+                    <button
+                      key={s.dto.id}
+                      type="button"
+                      className={'skupine-trak__gumb' + (je ? ' skupine-trak__gumb--izbran' : '')}
+                      aria-pressed={je}
+                      aria-label={`Skupina ${s.dto.oznaka}, ${OZNAKA_STANJA[s.stanje.stanje].toLowerCase()}`}
+                      onClick={() => nastaviIzbrano(s.dto.id)}
+                    >
+                      <span
+                        className={'skupine-trak__oznaka' + (s.dto.oznaka.length > 2 ? ' skupine-trak__oznaka--dolga' : '')}
+                      >
+                        {s.dto.oznaka}
+                      </span>
+                      <Palica stanje={s.stanje} razred="skupine-trak__palica" />
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })}
         <div className="skupine-pogled__naslov-tel">
           <h2 className="skupine-pogled__ime-tel">Skupina {prikazana.dto.oznaka}</h2>
           <span className="skupine-pogled__meta-tel">{metaSkupine(prikazana.opis, prikazana.stanje, napreduje)}</span>
@@ -539,7 +559,7 @@ function CelicaMatrike({
         : dobljeni(vZivo.nizi)
       izid = celica.prvi ? `${d[1]}:${d[2]}` : `${d[2]}:${d[1]}`
     }
-    vsebina = telefon ? (izid ?? 'v igri') : (
+    vsebina = telefon ? (izid ?? <span className="matrika-tel__vigri-oznaka">v igri</span>) : (
       <>
         {izid && <span className="matrika__vigri-izid">{izid}</span>}
         <span className="matrika__vigri-oznaka">v igri</span>
@@ -571,94 +591,167 @@ function CelicaMatrike({
 
 /* ---------- Matrika (telefon) ---------- */
 
+/* Najožja vrstica, ki še gre brez drsenja: mesto 36 + ime vsaj 64 + celice po 38 z
+   razmikom 2 + Z–P 40 + trije razmiki po 8 (mora se ujemati z mrežo .matrika-tel__vrstica). */
+function sirinaBrezDrsenja(stClanov: number): number {
+  return 36 + 64 + stClanov * 40 - 2 + 40 + 3 * 8
+}
+
+/* Vse vrstice matrike so enako široke (sicer bi dolgo ime ali klub vrstico raztegnil in
+   izidi ne bi stali pod svojo številko). Ko celice ne gredo v širino telefona, tabela
+   drsi vodoravno, mesto in ime pa stojita; robova povesta, da je levo ali desno še kaj. */
+function useDrsenjeMatrike(stClanov: number) {
+  const tabela = useRef<HTMLDivElement>(null)
+  const [stanje, nastaviStanje] = useState({ drsi: false, levo: false, desno: false })
+  useLayoutEffect(() => {
+    const element = tabela.current
+    if (!element) return
+    const posodobi = () => {
+      const drsi = element.clientWidth < sirinaBrezDrsenja(stClanov)
+      const levo = element.scrollLeft > 1
+      const desno = element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+      nastaviStanje((prej) =>
+        prej.drsi === drsi && prej.levo === levo && prej.desno === desno ? prej : { drsi, levo, desno },
+      )
+    }
+    posodobi()
+    /* Glava se razširi, ko se prižge drsenje (ime dobi več prostora): šele takrat je
+       znano, ali je desno še kaj. */
+    const opazovalec = new ResizeObserver(posodobi)
+    opazovalec.observe(element)
+    const glava = element.querySelector('.matrika-tel__glava')
+    if (glava) opazovalec.observe(glava)
+    element.addEventListener('scroll', posodobi, { passive: true })
+    return () => {
+      opazovalec.disconnect()
+      element.removeEventListener('scroll', posodobi)
+    }
+  }, [stClanov])
+  return [tabela, stanje] as const
+}
+
 function MatrikaTelefon({ skupina, napreduje, ekipno, klik, odpriKrog }: LastnostiMatrike) {
   const { clani } = skupina
   const idNapisa = `matrika-tel-${skupina.dto.id}`
   const imaKrog = clani.some((c) => c.krog !== null)
+  const [tabela, drsenje] = useDrsenjeMatrike(clani.length)
+  /* Ime in klub sta v eni vrstici odrezana; tap na igralca pokaže polno ime in cel podnapis. */
+  const [odprti, nastaviOdprte] = useState<ReadonlySet<number>>(() => new Set())
+  const preklopi = (idPrijave: number) =>
+    nastaviOdprte((prej) => {
+      const nov = new Set(prej)
+      if (!nov.delete(idPrijave)) nov.add(idPrijave)
+      return nov
+    })
   return (
     <div className="matrika-tel">
-      <div className="matrika-tel__tabela" role="table" aria-labelledby={idNapisa}>
-        <span id={idNapisa} className="samo-za-bralnik">
-          Skupina {skupina.dto.oznaka}: vrstica je {ekipno ? 'ekipa' : 'igralec'}, stolpec nasprotnik
-        </span>
-        <div className="matrika-tel__glava" role="row">
-          <span className="matrika-tel__glava-mesto" role="columnheader">#</span>
-          <span role="columnheader">{ekipno ? 'Ekipa' : 'Igralec'}</span>
-          <span className="matrika-tel__stolpci" role="none">
-            {clani.map((c) => (
-              <span key={c.idPrijave} className="matrika-tel__stolpec" role="columnheader" aria-label={c.priimek}>
-                {c.mesto}
-              </span>
-            ))}
+      <div
+        className={
+          'matrika-tel__okvir'
+          + (drsenje.levo ? ' matrika-tel__okvir--levo' : '')
+          + (drsenje.desno ? ' matrika-tel__okvir--desno' : '')
+        }
+      >
+        <div
+          ref={tabela}
+          className={'matrika-tel__tabela' + (drsenje.drsi ? ' matrika-tel__tabela--drsi' : '')}
+          style={{ '--clanov': clani.length } as CSSProperties}
+          role="table"
+          aria-labelledby={idNapisa}
+        >
+          <span id={idNapisa} className="samo-za-bralnik">
+            Skupina {skupina.dto.oznaka}: vrstica je {ekipno ? 'ekipa' : 'igralec'}, stolpec nasprotnik
           </span>
-          <span className="matrika-tel__glava-bilanca" role="columnheader">Z–P</span>
-        </div>
-        {clani.map((clan) => {
-          const vrsta = vrstaMesta(clan.mesto, skupina.stanje.stanje, napreduje)
-          const kvadrat = (
-            <span
-              className={
-                `matrika-tel__kvadrat matrika-tel__kvadrat--${vrsta}`
-                + (clan.krog !== null && vrsta === 'ostali' ? ' matrika-tel__kvadrat--krog' : '')
-              }
-            >
-              {clan.mesto}
+          <div className="matrika-tel__glava" role="row">
+            <span className="matrika-tel__glava-mesto" role="columnheader">#</span>
+            <span className="matrika-tel__glava-ime" role="columnheader">{ekipno ? 'Ekipa' : 'Igralec'}</span>
+            <span className="matrika-tel__stolpci" role="none">
+              {clani.map((c) => (
+                <span key={c.idPrijave} className="matrika-tel__stolpec" role="columnheader" aria-label={c.priimek}>
+                  {c.mesto}
+                </span>
+              ))}
             </span>
-          )
-          const podnapis = [
-            clan.podnapis,
-            clan.ratingi.length > 0 ? clan.ratingi.join(' / ') : null,
-          ].filter(Boolean).join(' · ')
-          return (
-            <div key={clan.idPrijave} role="none">
-              <div className="matrika-tel__vrstica" role="row">
-                {clan.legaVKrogu ? (
-                  <button
-                    type="button"
-                    className={`matrika-tel__mesto matrika-tel__mesto--krog matrika-tel__mesto--${clan.legaVKrogu}`}
-                    aria-label={`${clan.mesto}. mesto, ${opisKroga(skupina, clan.idPrijave)}`}
-                    onClick={() => odpriKrog(skupina, clan.idPrijave)}
-                  >
-                    <span className="matrika-tel__crta" aria-hidden="true" />
-                    <span className="matrika-tel__kljuka" aria-hidden="true" />
-                    {kvadrat}
-                    <span className="matrika-tel__stopinja" aria-hidden="true">°</span>
-                  </button>
-                ) : (
-                  <span className="matrika-tel__mesto" role="cell">{kvadrat}</span>
-                )}
-                <span className="matrika-tel__igralec" role="rowheader">
-                  <span className="matrika-tel__ime">{clan.kratko}</span>
-                  {podnapis && <span className="matrika-tel__pod">{podnapis}</span>}
-                </span>
-                <span className="matrika-tel__celice" role="none">
-                  {clani.map((nasprotnik) => (
-                    <CelicaMatrike
-                      key={nasprotnik.idPrijave}
-                      celica={celicaMatrike(skupina.tekme, clan.idPrijave, nasprotnik.idPrijave)}
-                      clan={clan}
-                      nasprotnik={nasprotnik}
-                      klik={klik}
-                      telefon
-                    />
-                  ))}
-                </span>
-                <span className="matrika-tel__bilanca" role="cell">
-                  {clan.zmage}–{clan.porazi}
-                </span>
-              </div>
-              {imaCrto(skupina, napreduje, clan) && (
-                <div
-                  className={'matrika-tel__rez' + (skupina.stanje.stanje === 'koncana' ? '' : ' matrika__rez--v-teku')}
-                  aria-hidden="true"
-                >
-                  <span className="matrika-tel__rez-oznaka">{besediloNapredovanja(skupina.stanje, napreduje!, true)}</span>
-                  <span className="matrika__rez-crta" />
+            <span className="matrika-tel__glava-bilanca" role="columnheader">Z–P</span>
+          </div>
+          {clani.map((clan) => {
+            const vrsta = vrstaMesta(clan.mesto, skupina.stanje.stanje, napreduje)
+            const kvadrat = (
+              <span
+                className={
+                  `matrika-tel__kvadrat matrika-tel__kvadrat--${vrsta}`
+                  + (clan.krog !== null && vrsta === 'ostali' ? ' matrika-tel__kvadrat--krog' : '')
+                }
+              >
+                {clan.mesto}
+              </span>
+            )
+            /* Rating stoji za klubom in se ne odreže: pri dolgem klubu se skrajša samo klub. */
+            const rating = clan.ratingi.length > 0 ? clan.ratingi.join(' / ') : null
+            const odprt = odprti.has(clan.idPrijave)
+            return (
+              <div key={clan.idPrijave} role="none">
+                <div className="matrika-tel__vrstica" role="row">
+                  {clan.legaVKrogu ? (
+                    <button
+                      type="button"
+                      className={`matrika-tel__mesto matrika-tel__mesto--krog matrika-tel__mesto--${clan.legaVKrogu}`}
+                      aria-label={`${clan.mesto}. mesto, ${opisKroga(skupina, clan.idPrijave)}`}
+                      onClick={() => odpriKrog(skupina, clan.idPrijave)}
+                    >
+                      <span className="matrika-tel__crta" aria-hidden="true" />
+                      <span className="matrika-tel__kljuka" aria-hidden="true" />
+                      {kvadrat}
+                      <span className="matrika-tel__stopinja" aria-hidden="true">°</span>
+                    </button>
+                  ) : (
+                    <span className="matrika-tel__mesto" role="cell">{kvadrat}</span>
+                  )}
+                  <span className="matrika-tel__igralec" role="rowheader">
+                    <button
+                      type="button"
+                      className={'matrika-tel__razsiri' + (odprt ? ' matrika-tel__razsiri--odprt' : '')}
+                      aria-expanded={odprt}
+                      onClick={() => preklopi(clan.idPrijave)}
+                    >
+                      <span className="matrika-tel__ime">{odprt ? clan.polno : clan.kratko}</span>
+                      {(clan.podnapis || rating) && (
+                        <span className="matrika-tel__pod">
+                          {clan.podnapis && <span className="matrika-tel__klub">{clan.podnapis}</span>}
+                          {rating && <span className="matrika-tel__rating">{clan.podnapis ? ` · ${rating}` : rating}</span>}
+                        </span>
+                      )}
+                    </button>
+                  </span>
+                  <span className="matrika-tel__celice" role="none">
+                    {clani.map((nasprotnik) => (
+                      <CelicaMatrike
+                        key={nasprotnik.idPrijave}
+                        celica={celicaMatrike(skupina.tekme, clan.idPrijave, nasprotnik.idPrijave)}
+                        clan={clan}
+                        nasprotnik={nasprotnik}
+                        klik={klik}
+                        telefon
+                      />
+                    ))}
+                  </span>
+                  <span className="matrika-tel__bilanca" role="cell">
+                    {clan.zmage}–{clan.porazi}
+                  </span>
                 </div>
-              )}
-            </div>
-          )
-        })}
+                {imaCrto(skupina, napreduje, clan) && (
+                  <div
+                    className={'matrika-tel__rez' + (skupina.stanje.stanje === 'koncana' ? '' : ' matrika__rez--v-teku')}
+                    aria-hidden="true"
+                  >
+                    <span className="matrika-tel__rez-oznaka">{besediloNapredovanja(skupina.stanje, napreduje!, true)}</span>
+                    <span className="matrika__rez-crta" />
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
       </div>
       <div className="matrika-tel__legenda">
         <PostavkaTel znak="zmaga">Zmaga</PostavkaTel>

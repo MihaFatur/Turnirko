@@ -186,9 +186,22 @@
   pogledu Po kolih upoštevata isti `KlikTekme` kot seznam tekem (organizatorju
   vnos, gledalcu točke); tekma v igri kaže živi izid iz `VZivoKontekst`. Ime
   v matriki vodi na profil igralca (pri dvojicah in ekipah ni povezave). Na
-  telefonu so ploščice vodoraven trak, zavihki podnavigacije pa so poravnani
-  levo (`justify-content: flex-start`; namizni `space-between` jih je pri
-  390 px raztegnil čez vso širino).
+  telefonu so ploščice do 5 skupin vodoraven trak, pri več skupinah mreža
+  manjših ploščic čez vso širino (vse vidne naenkrat; trak je skril vse od
+  šeste naprej); stopnje (Predtekmovanje / Finalne skupine) imajo vsaka svoj
+  napis. Zavihki podnavigacije so poravnani levo (`justify-content:
+  flex-start`; namizni `space-between` jih je pri 390 px raztegnil čez vso
+  širino).
+- **Matrika na telefonu ima vse vrstice enako široke** (`MatrikaTelefon`,
+  14. 12. 2026). Prej je vsaka vrstica dobila `min-width: max-content`, zato jo
+  je dolgo ime ali klub raztegnil in izidi niso stali pod številko nasprotnika.
+  Zdaj širino določita število članov (`--clanov`) in širina vsebnika; ime in
+  klub se odrežeta s »…«, rating za klubom ostane cel, tap na igralca pokaže
+  polno ime in cel podnapis. Ko celice ne gredo v širino (5 ali več igralcev
+  na ožjem telefonu, `sirinaBrezDrsenja`), tabela drsi vodoravno, mesto in ime
+  pa stojita (`position: sticky`); prelivanje desno pove, da je tam še kaj.
+  Preverjanje: `/dev/skupine?stanje=velika-F` (6 igralcev, dolga imena) in
+  `velika-G` (5 igralcev).
 - **Zapisnik srečanja na telefonu ni tabela** (`ZapisnikMobi` v
   `SrecanjeStran`, razdelek »Zapisnik na telefonu« v `slog.css`; oktober 2026).
   Tabela petih stolpcev je bila pri 375 px široka 500 px: stolpec gostov je
