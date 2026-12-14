@@ -54,15 +54,19 @@ import {
   kljucTekme,
   naslednjaIgra,
   jePoslana,
+  kazenOdvzema,
   kazenRdecega,
   kdoServira,
   konecNizaVeljaven,
   mmss,
   nastaviNacin,
+  nastaviRumeni,
   nastaviServisNiza,
   odstraniZadnjiNiz,
+  odvzemiRdeci,
   odvzemiTocko,
   opisNaprave,
+  pozabiRdeci,
   prazenPotek,
   preberiNapravo,
   preberiTekme,
@@ -77,11 +81,15 @@ import {
   timeout,
   vUroNaprave,
   vzemiTimeout,
+  zacetniNacin,
   zacni,
   zacniOgrevanje,
   zapisiNapravo,
+  zapisiRdeci,
   zapisiTekme,
+  zapomniNacin,
   zmagovalecTekme,
+  type RdeciVNizih,
   type Stran,
   type TekmaNaNapravi,
   type ZapisNaprave,
@@ -100,6 +108,10 @@ import { PovezavaZaslon, Ura } from './NapravaPovezava'
 
 /* Naprava sprašuje strežnik na toliko (nova tekma na mizi, premik, preklic). */
 const OSVEZEVANJE_MS = 3000
+
+/* Črno sporočilo (karton, zavrnjen vpis) se po toliko zapre samo (lastnik 14. 12. 2026:
+   sodnik ga ni smel zapirati z V redu sredi igre). */
+const SPOROCILO_MS = 5000
 
 /* ---------- povezava naprave (/n/:koda) ---------- */
 
@@ -124,14 +136,16 @@ const NAVODILO_POVEZAVE = 'Organizator na strani Mize odpre Naprave in pri mizi 
 
 /* ---------- stran naprave (/naprava) ---------- */
 
-/* Okno čez zaslon štetja točk (meni »Več« ali potrditev rdečega kartona). */
-type Posebno = null | 'meni' | { rdeci: Stran } | 'predaja' | 'niPrisel'
+/* Okno čez zaslon štetja točk: meni »Več«, rdeči karton (dodaj ali odvzemi), odvzem
+   rumenega. */
+type Posebno = null | 'meni' | { rdeci: Stran } | { rumeni: Stran }
 
-/* Nova tekma na napravi iz stanja strežnika (prevzem potek druge naprave iste mize). */
-function novaLokalna(t: TekmaNapraveDto, zamik: number): TekmaNaNapravi {
+/* Nova tekma na napravi iz stanja strežnika (prevzem potek druge naprave iste mize).
+   Tekma, ki je sodnik še ni začel, dobi način, s katerim tablica začne (zacetniNacin). */
+function novaLokalna(t: TekmaNapraveDto, zamik: number, nacin: PotekDto['nacin']): TekmaNaNapravi {
   return {
     tekma: t,
-    potek: t.potek ? vUroNaprave(t.potek, zamik) : prazenPotek(),
+    potek: t.potek ? vUroNaprave(t.potek, zamik) : prazenPotek(nacin),
     razlicica: t.razlicica,
     poslana: t.razlicica,
     konec: null,
@@ -185,6 +199,11 @@ export function NapravaStran() {
 
   const opozori = useCallback((s: string) => nastaviSporocilo(s), [])
   useZaklepNaprave(opozori)
+  useEffect(() => {
+    if (!sporocilo) return
+    const id = window.setTimeout(() => nastaviSporocilo(null), SPOROCILO_MS)
+    return () => window.clearTimeout(id)
+  }, [sporocilo])
 
   const posiljam = useRef(false)
   const ponovitev = useRef<number | null>(null)
@@ -208,6 +227,7 @@ export function NapravaStran() {
     (s: NapravaStanjeDto) => {
       zamik.current = s.casStreznika - Date.now()
       nastaviStanje(s)
+      const nacin = zacetniNacin(s.porazenecSodi === true)
       const dovoljene = dovoljeneTekme(s)
       // tekme, ki jih miza ne vodi več in nimajo neposlanega (končane na pultu, premaknjene)
       let nove = tekme.current.map((x) =>
@@ -220,7 +240,7 @@ export function NapravaStran() {
         const k = kljucTekme(t)
         const lokalna = nove.find((x) => kljucTekme(x.tekma) === k)
         if (!lokalna || lokalna.zavrnjeno !== null) {
-          nove = [...nove.filter((x) => kljucTekme(x.tekma) !== k), novaLokalna(t, zamik.current)]
+          nove = [...nove.filter((x) => kljucTekme(x.tekma) !== k), novaLokalna(t, zamik.current, nacin)]
           if (!lokalna) piskni(2)
           nastaviPredajo(null)
           nastaviPosebno(null)
@@ -256,7 +276,7 @@ export function NapravaStran() {
           const vodena = sr.igre.find((i) => i.stanje === 'CAKA' && i.miza === s.miza)
           if (vodena) {
             const td = tekmaIgre(sr, vodena)
-            nove = [...nove.filter((x) => kljucTekme(x.tekma) !== kljucTekme(td)), novaLokalna(td, zamik.current)]
+            nove = [...nove.filter((x) => kljucTekme(x.tekma) !== kljucTekme(td)), novaLokalna(td, zamik.current, nacin)]
             nastaviKljucTrenutne(kljucTekme(td))
           } else {
             nastaviKljucTrenutne(null)
@@ -395,13 +415,27 @@ export function NapravaStran() {
   const zavrnjena = tekme.current.find((t) => t.zavrnjeno)
   const srecanje = stanje?.srecanje ?? null
 
-  /* Sprememba poteka trenutne tekme: zapis na napravo, nato pošiljanje. */
-  const spremeni = (f: (p: PotekDto) => PotekDto) => {
+  /* Sprememba poteka trenutne tekme: zapis na napravo, nato pošiljanje. Rdeči karton
+     pri štetju točk spremeni še zapis nizov rdečih (samo na napravi). */
+  const spremeni = (f: (p: PotekDto) => PotekDto, rdeciVNizih?: (z: RdeciVNizih | undefined) => RdeciVNizih) => {
     if (!trenutna) return
     const potek = f(trenutna.potek)
     if (potek === trenutna.potek) return
-    posodobi(kljucTekme(trenutna.tekma), (x) => ({ ...x, potek, razlicica: x.razlicica + 1, shranjenoOb: Date.now() }))
+    posodobi(kljucTekme(trenutna.tekma), (x) => ({
+      ...x,
+      potek,
+      ...(rdeciVNizih ? { rdeciVNizih: rdeciVNizih(x.rdeciVNizih) } : {}),
+      razlicica: x.razlicica + 1,
+      shranjenoOb: Date.now(),
+    }))
     void posiljaj()
+  }
+
+  /* Sodnik izbere način vpisa: tablica si ga zapomni za naslednje tekme, razen ko sodi
+     poraženec (tedaj vsaka tekma začne z vpisom niza; lastnik 14. 12. 2026). */
+  const izberiNacin = (n: PotekDto['nacin']) => {
+    spremeni((x) => nastaviNacin(x, n))
+    if (stanje?.porazenecSodi !== true) zapomniNacin(n)
   }
 
   const koncaj = (vrsta: 'IGRANO' | 'PREDAJA', predal: Stran | null) => {
@@ -425,7 +459,7 @@ export function NapravaStran() {
     const td = tekmaIgre(srecanje, igra)
     const k = kljucTekme(td)
     if (!tekme.current.some((x) => kljucTekme(x.tekma) === k && x.zavrnjeno === null)) {
-      const nova = novaLokalna(td, zamik.current)
+      const nova = novaLokalna(td, zamik.current, zacetniNacin(stanje?.porazenecSodi === true))
       if (!td.potek) nova.potek = prenesiKartone(nova.potek, td, kartoniSrecanja(srecanje, lokalniPoteki))
       shrani([...tekme.current.filter((x) => kljucTekme(x.tekma) !== k), nova])
     }
@@ -464,10 +498,6 @@ export function NapravaStran() {
     if (x.tekma.idIgre && x.zavrnjeno === null) lokalniPoteki.set(x.tekma.idIgre, x.potek)
   }
 
-  const glava = (
-    <Glava miza={miza} tekma={trenutna?.tekma ?? null} srecanje={srecanje} povezava={povezava} neposlanih={neposlanih} />
-  )
-
   const stanjePovezave: StanjePovezave = !povezava
     ? { besedilo: neposlanih > 0 ? 'Brez povezave · shranjeno na napravi' : 'Brez povezave', kratko: 'Brez povezave', napaka: true }
     : neposlanih > 0
@@ -475,11 +505,16 @@ export function NapravaStran() {
       : { besedilo: 'Shranjeno', kratko: null, napaka: false }
 
   /* Time-out, kartona in Več: pokončno v nogi, ležeče pri štetju točk pod števcem igralca
-     (semafor v treh stolpcih, lastnik 13. 12. 2026). */
+     (semafor v treh stolpcih, lastnik 13. 12. 2026). Tap na dani rumeni ga odvzame po
+     potrditvi (lastnik 14. 12. 2026: karton, dan po pomoti); rdeči ima odvzem v svojem oknu. */
   const dejanja = (s: Stran) => trenutna && (
     <DejanjaIgralca p={trenutna.potek} stran={s}
       onTimeout={() => spremeni((x) => vzemiTimeout(x, s, Date.now()))}
       onRumeni={() => {
+        if (rumeni(trenutna.potek, s)) {
+          nastaviPosebno({ rumeni: s })
+          return
+        }
         spremeni((x) => dajRumeni(x, s))
         nastaviSporocilo(`Rumeni karton (opomin): ${priimek(trenutna.tekma, s)}. Naslednji prekršek je rdeči karton.`)
       }}
@@ -496,6 +531,8 @@ export function NapravaStran() {
   let vIgri = false
   // štetje točk teče: izid nizov je ob števcih, trak pod odrom ni potreben
   let stetje = false
+  // pred tekmo pri štetju točk je Več desno zgoraj v glavi (kot na Listku), med igro spodaj
+  let vecVGlavi = false
   if (zavrnjena) {
     oder = <ZavrnjenoZaslon t={zavrnjena} onZapri={() => posodobi(kljucTekme(zavrnjena.tekma), (x) => ({ ...x, zavrnjeno: '' }))} />
   } else if (!trenutna && srecanje?.postava) {
@@ -521,11 +558,12 @@ export function NapravaStran() {
   } else if (trenutna.potek.nacin === 'NIZ') {
     listek = (
       <Listek key={kljucTekme(trenutna.tekma)} miza={miza} t={trenutna.tekma} p={trenutna.potek} srecanje={srecanje}
-        povezava={stanjePovezave} spremeni={spremeni} koncaj={koncaj} />
+        povezava={stanjePovezave} spremeni={spremeni} koncaj={koncaj} onNacin={izberiNacin} />
     )
   } else {
     /* štetje točk (predlog C, pokončno prenovljeno 13. 12. 2026): pred tekmo, ura, žreb
-       servisa PO ogrevanju (pri štetju je serviser potreben), števca, konec */
+       servisa PO ogrevanju (pri štetju je serviser potreben), števca, konec. Predaja ima
+       prednost pred zaslonom pred tekmo: Več je tam že pred začetkom. */
     const t = trenutna.tekma
     const p = trenutna.potek
     vIgri = true
@@ -535,14 +573,15 @@ export function NapravaStran() {
           onSeVedno={() => spremeni((x) => seVednoNiPrisel(x, Date.now()))} />
       )
       vIgri = false
-    } else if (p.zacetekOb === null && p.nizi.length === 0) {
+    } else if (!predaja && p.zacetekOb === null && p.nizi.length === 0) {
       const opomini = srecanje && t.idIgre
         ? kartoniSrecanja(srecanje, lokalniPoteki).filter((k) =>
           k.igra !== srecanje.igre.find((i) => i.id === t.idIgre)?.oznaka
           && [t.igralec1.priimek, t.igralec2.priimek].some((pr) => pr.split(' / ').includes(k.priimek)))
         : []
-      oder = <PredTekmo t={t} p={p} spremeni={spremeni} opomini={opomini} />
+      oder = <PredTekmo t={t} spremeni={spremeni} opomini={opomini} />
       vIgri = false
+      vecVGlavi = true
     } else if (predaja || zmagovalecTekme(p.nizi, t.nizovZaZmago)) {
       oder = (
         <PotrditevKonca t={t} p={p} predal={predaja}
@@ -588,7 +627,8 @@ export function NapravaStran() {
   return (
     <div className="np-okvir">
       <div className="np">
-        {glava}
+        <Glava miza={miza} tekma={tr?.tekma ?? null} srecanje={srecanje} povezava={povezava} neposlanih={neposlanih}
+          vec={vecVGlavi ? () => nastaviPosebno('meni') : null} />
         <div className="np-c__oder">{oder}</div>
         {vIgri && tr && (
           <>
@@ -627,16 +667,33 @@ export function NapravaStran() {
         {posebno && tr && (
           <Plast t={tr.tekma} p={tr.potek} posebno={posebno} zapri={() => nastaviPosebno(null)}
             spremeni={spremeni}
+            onNacin={(n) => {
+              izberiNacin(n)
+              nastaviPosebno(null)
+            }}
+            kazenOdvzema={(s) => kazenOdvzema(tr.potek, s, tr.rdeciVNizih)}
             onRdeci={(s) => {
               const n = rdeci(tr.potek, s) + 1
               const kazen = kazenRdecega(n)
-              spremeni((x) => dajRdeci(x, s))
+              spremeni((x) => dajRdeci(x, s), (z) => zapisiRdeci(z, tr.potek, s))
               const nasprotnik = priimek(tr.tekma, druga(s))
               nastaviSporocilo(kazen === 0
                 ? `${n}. rdeči karton: ${priimek(tr.tekma, s)}. Pokliči organizatorja (vrhovnega sodnika).`
                 : tr.potek.nacin === 'TOCKE'
                   ? `Rdeči karton: ${priimek(tr.tekma, s)}. ${nasprotnik} dobi ${kazen} ${sklonTock(kazen)} (prišteto).`
                   : `Rdeči karton: ${priimek(tr.tekma, s)}. ${nasprotnik} dobi ${kazen} ${sklonTock(kazen)}. Upoštevaj ${kazen === 1 ? 'jo' : 'ju'} v izidu niza.`)
+              nastaviPosebno(null)
+            }}
+            onOdvzemiRdeci={(s) => {
+              const odstej = kazenOdvzema(tr.potek, s, tr.rdeciVNizih)
+              spremeni((x) => odvzemiRdeci(x, s, odstej), (z) => pozabiRdeci(z, tr.potek, s))
+              nastaviSporocilo(`Rdeči karton odvzet: ${priimek(tr.tekma, s)}.${odstej > 0
+                ? ` ${priimek(tr.tekma, druga(s))} ima ${odstej} ${sklonTock(odstej)} manj.` : ''}`)
+              nastaviPosebno(null)
+            }}
+            onOdvzemiRumeni={(s) => {
+              spremeni((x) => nastaviRumeni(x, s, false))
+              nastaviSporocilo(`Rumeni karton odvzet: ${priimek(tr.tekma, s)}.`)
               nastaviPosebno(null)
             }}
             onPredaja={(s) => {
@@ -693,12 +750,13 @@ function PovezavaZnacka({ povezava, neposlanih }: { povezava: boolean; neposlani
   return <span className={`np-povezava${stanje.razred}`} role="status">{stanje.besedilo}</span>
 }
 
-function Glava({ miza, tekma, srecanje, povezava, neposlanih }: {
+/* vec = gumb Več desno zgoraj (štetje točk pred tekmo, kot na Listku; lastnik 14. 12. 2026) */
+function Glava({ miza, tekma, srecanje, povezava, neposlanih, vec = null }: {
   miza: number; tekma: TekmaNapraveDto | null; srecanje: SrecanjeNapraveDto | null; povezava: boolean
-  neposlanih: number
+  neposlanih: number; vec?: (() => void) | null
 }) {
   return (
-    <header className="np-glava">
+    <header className={`np-glava${vec ? ' np-glava--vec' : ''}`}>
       <div className="np-glava__miza">
         <span className="np-oznaka">Miza</span>
         <span className="np-glava__stevilka">{miza}</span>
@@ -726,6 +784,7 @@ function Glava({ miza, tekma, srecanje, povezava, neposlanih }: {
         )}
       </div>
       <PovezavaZnacka povezava={povezava} neposlanih={neposlanih} />
+      {vec && <button type="button" className="np-l__vec np-glava__vec" onClick={vec}>Več</button>}
     </header>
   )
 }
@@ -740,7 +799,7 @@ function DejanjaIgralca({ p, stran, onTimeout, onRumeni, onRdeci }: {
         {timeout(p, stran) ? 'Time-out porabljen' : 'Time-out'}
       </button>
       <button type="button" className={`np-gumb np-gumb--dejanje np-karton np-karton--rumen${rumeni(p, stran) ? ' np-karton--dan' : ''}`}
-        disabled={rumeni(p, stran)} onClick={onRumeni}>
+        aria-pressed={rumeni(p, stran)} onClick={onRumeni}>
         <span className="np-karton__barva" aria-hidden="true" />
         {rumeni(p, stran) ? 'Rumeni dan' : 'Rumeni'}
       </button>
@@ -753,13 +812,13 @@ function DejanjaIgralca({ p, stran, onTimeout, onRumeni, onRdeci }: {
   )
 }
 
-function IzbirnikNacina({ p, spremeni }: { p: PotekDto; spremeni: (f: (p: PotekDto) => PotekDto) => void }) {
+function IzbirnikNacina({ p, izberi }: { p: PotekDto; izberi: (n: PotekDto['nacin']) => void }) {
   return (
     <div className="np-izbirnik" role="group" aria-label="Način vpisa">
       {(['NIZ', 'TOCKE'] as const).map((n) => (
         <button key={n} type="button"
           className={`np-izbirnik__gumb${p.nacin === n ? ' np-izbirnik__gumb--aktiven' : ''}`}
-          aria-pressed={p.nacin === n} onClick={() => spremeni((x) => nastaviNacin(x, n))}>
+          aria-pressed={p.nacin === n} onClick={() => izberi(n)}>
           {n === 'NIZ' ? 'Vpis niza' : 'Štetje točk'}
         </button>
       ))}
@@ -769,8 +828,10 @@ function IzbirnikNacina({ p, spremeni }: { p: PotekDto; spremeni: (f: (p: PotekD
 
 type Opomin = ReturnType<typeof kartoniSrecanja>[number]
 
-function PredTekmo({ t, p, spremeni, opomini = [] }: {
-  t: TekmaNapraveDto; p: PotekDto; spremeni: (f: (p: PotekDto) => PotekDto) => void; opomini?: Opomin[]
+/* Pred tekmo pri štetju točk. Način vpisa je v meniju Več desno zgoraj (lastnik 14. 12.
+   2026), tam sta tudi predaja in »igralec ni prišel«, ko sodnik čaka igralca. */
+function PredTekmo({ t, spremeni, opomini = [] }: {
+  t: TekmaNapraveDto; spremeni: (f: (p: PotekDto) => PotekDto) => void; opomini?: Opomin[]
 }) {
   return (
     <div className="np-pred">
@@ -791,7 +852,6 @@ function PredTekmo({ t, p, spremeni, opomini = [] }: {
         })}
       </div>
       <div className="np-pred__nastavitve">
-        <IzbirnikNacina p={p} spremeni={spremeni} />
         <span className="np-drobno">Najprej ogrevanje, nato žreb za prvi servis.</span>
       </div>
       <div className="np-pred__gumbi">
@@ -1019,7 +1079,11 @@ function PotrditevKonca({ t, p, predal, onPotrdi, onPopravi }: {
    zadnji stolpec nizi) s kategorijo, klubi, kartoni, uro vpisa in trajanjem; po ekipnem
    srečanju samo izid ekip. Spodaj pas za poraženca, ki po pravilu »poraženec sodi« sodi
    naslednjo tekmo (sicer pasu ni). V glavi ura po uri strežnika in koliko je miza prosta.
-   Predvidene naslednje tekme ni: tablica pokaže tekmo šele, ko jo organizator pokliče. */
+   Predvidene naslednje tekme ni: tablica pokaže tekmo šele, ko jo organizator pokliče.
+   Pike za »Čakam na naslednjo tekmo« se prižigajo in ugašajo (lastnik 14. 12. 2026: zaslon
+   je živ, ni zamrznjen). Priprava tablice je na zaslonu samo pred prvo tekmo na mizi
+   (lastnik 14. 12. 2026: po tekmi je sodnika vabila h klikanju); pozneje jo organizator
+   odpre z dolgim pritiskom na številko mize. */
 function CakaZaslon({ miza, stanje, povezava, neposlanih, prikaz, zamik, onPriprava }: {
   miza: number; stanje: NapravaStanjeDto | null; povezava: boolean; neposlanih: number; prikaz: Prikaz
   zamik: number; onPriprava: () => void
@@ -1028,6 +1092,8 @@ function CakaZaslon({ miza, stanje, povezava, neposlanih, prikaz, zamik, onPripr
   const z = stanje?.zadnja ?? null
   const prostaOd = stanje?.prostaOdMs ?? null
   const sodnik = stanje?.sodnikNaslednje ?? null
+  const predPrvo = stanje !== null && z === null
+  const dolgPritisk = useDolgPritisk(PRIPRAVA_PRITISK_MS, onPriprava)
   return (
     <div className="np-cz">
       <header className="np-cz__glava">
@@ -1040,11 +1106,14 @@ function CakaZaslon({ miza, stanje, povezava, neposlanih, prikaz, zamik, onPripr
       </header>
 
       <div className="np-cz__telo">
-        <section className="np-cz__miza" aria-label={`Miza ${miza}`}>
+        <section className="np-cz__miza" aria-label={`Miza ${miza}`} {...dolgPritisk}>
           <span className="np-oznaka np-cz__miza-oz">Miza</span>
           <span className="np-cz__stevilka">{miza}</span>
           <div className="np-cz__stanje">
-            <p className="np-cz__caka">Čakam na naslednjo tekmo</p>
+            <p className="np-cz__caka">
+              Čakam na naslednjo tekmo
+              <span className="np-cz__pike" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
+            </p>
             {prostaOd !== null && zdaj >= prostaOd && (
               <p className="np-cz__prosta">Prosta {trajanjeBesedilo(zdaj - prostaOd)}</p>
             )}
@@ -1063,7 +1132,7 @@ function CakaZaslon({ miza, stanje, povezava, neposlanih, prikaz, zamik, onPripr
             </div>
           )}
           <p className="np-drobno">Ko organizator pokliče tekmo na to mizo, se pokaže tukaj in tablica zapiska.</p>
-          {prikaz === 'BRSKALNIK' ? (
+          {predPrvo && (prikaz === 'BRSKALNIK' ? (
             <div className="np-caka__priprava">
               <span>Turnirko je odprt v brskalniku: sodnik ga lahko po pomoti zapre.</span>
               <button type="button" className="np-gumb" onClick={onPriprava}>Priprava tablice</button>
@@ -1072,7 +1141,7 @@ function CakaZaslon({ miza, stanje, povezava, neposlanih, prikaz, zamik, onPripr
             <button type="button" className="np-gumb np-gumb--tiho np-cz__priprava" onClick={onPriprava}>
               Priprava tablice
             </button>
-          )}
+          ))}
         </section>
       </div>
 
@@ -1083,6 +1152,31 @@ function CakaZaslon({ miza, stanje, povezava, neposlanih, prikaz, zamik, onPripr
       )}
     </div>
   )
+}
+
+/* Dolg pritisk na številko mize odpre Pripravo tablice tudi po prvi tekmi: organizator jo
+   najde, sodnik pa se je po pomoti ne dotakne (kratek dotik ne naredi nič). */
+const PRIPRAVA_PRITISK_MS = 2000
+
+function useDolgPritisk(ms: number, ob: () => void) {
+  const casovnik = useRef<number | null>(null)
+  const ustavi = useCallback(() => {
+    if (casovnik.current !== null) window.clearTimeout(casovnik.current)
+    casovnik.current = null
+  }, [])
+  useEffect(() => ustavi, [ustavi])
+  return {
+    onPointerDown: () => {
+      ustavi()
+      casovnik.current = window.setTimeout(() => {
+        casovnik.current = null
+        ob()
+      }, ms)
+    },
+    onPointerUp: ustavi,
+    onPointerLeave: ustavi,
+    onPointerCancel: ustavi,
+  }
 }
 
 /* »manj kot minuto«, »3 min«, »1 h 5 min« */
@@ -1235,10 +1329,15 @@ function ZavrnjenoZaslon({ t, onZapri }: { t: TekmaNaNapravi; onZapri: () => voi
   )
 }
 
-function Plast({ t, p, posebno, zapri, spremeni, onRdeci, onPredaja, onNiPrisel, onPopravi }: {
+function Plast({ t, p, posebno, zapri, spremeni, onNacin, kazenOdvzema, onRdeci, onOdvzemiRdeci, onOdvzemiRumeni,
+  onPredaja, onNiPrisel, onPopravi }: {
   t: TekmaNapraveDto; p: PotekDto; posebno: Exclude<Posebno, null>; zapri: () => void
   spremeni: (f: (p: PotekDto) => PotekDto) => void
-  onRdeci: (s: Stran) => void; onPredaja: (s: Stran) => void; onNiPrisel: (s: Stran) => void; onPopravi: () => void
+  onNacin: (n: PotekDto['nacin']) => void
+  /* koliko točk odvzem zadnjega rdečega strani odšteje nasprotniku */
+  kazenOdvzema: (s: Stran) => number
+  onRdeci: (s: Stran) => void; onOdvzemiRdeci: (s: Stran) => void; onOdvzemiRumeni: (s: Stran) => void
+  onPredaja: (s: Stran) => void; onNiPrisel: (s: Stran) => void; onPopravi: () => void
 }) {
   let vsebina: ReactNode
   if (posebno === 'meni') {
@@ -1248,9 +1347,10 @@ function Plast({ t, p, posebno, zapri, spremeni, onRdeci, onPredaja, onNiPrisel,
         <p className="np-plast__naslov">Več</p>
         <div className="np-plast__sklop">
           <span className="np-oznaka">Način vpisa</span>
-          <IzbirnikNacina p={p} spremeni={spremeni} />
+          <IzbirnikNacina p={p} izberi={onNacin} />
         </div>
-        {p.nizi.length === 0 && !(p.tocke && p.tocke.tocke1 + p.tocke.tocke2 > 0) && (
+        {/* pred tekmo je ogrevanje na zaslonu; tu je za tekmo, začeto brez njega */}
+        {p.zacetekOb !== null && p.nizi.length === 0 && !(p.tocke && p.tocke.tocke1 + p.tocke.tocke2 > 0) && (
           <button type="button" className="np-gumb np-gumb--siroko" onClick={() => { spremeni((x) => zacniOgrevanje(x, Date.now())); zapri() }}>
             Ogrevanje · 2 min
           </button>
@@ -1264,24 +1364,53 @@ function Plast({ t, p, posebno, zapri, spremeni, onRdeci, onPredaja, onNiPrisel,
         )}
       </>
     )
-  } else if (typeof posebno === 'object') {
+  } else if ('rumeni' in posebno) {
+    /* rumeni, dan po pomoti (lastnik 14. 12. 2026) */
+    const s = posebno.rumeni
+    vsebina = (
+      <>
+        <p className="np-plast__naslov">Odvzemi rumeni karton: {priimek(t, s)}?</p>
+        <p className="np-plast__besedilo">Za karton, dan po pomoti. Opomin se izbriše.</p>
+        <button type="button" className="np-gumb np-gumb--siroko" onClick={() => onOdvzemiRumeni(s)}>
+          Da, odvzemi rumeni karton
+        </button>
+      </>
+    )
+  } else {
     const s = posebno.rdeci
-    const kazen = kazenRdecega(rdeci(p, s) + 1)
+    const r = rdeci(p, s)
+    const kazen = kazenRdecega(r + 1)
+    const odstej = r > 0 ? kazenOdvzema(s) : 0
     vsebina = (
       <>
         <p className="np-plast__naslov">Rdeči karton: {priimek(t, s)}?</p>
         <p className="np-plast__besedilo">
           {kazen > 0
-            ? `${priimek(t, druga(s))} dobi ${kazen} kazensko ${sklonTock(kazen)}.`
+            ? `${priimek(t, druga(s))} dobi ${kazen} ${kazen === 1 ? 'kazensko' : 'kazenski'} ${sklonTock(kazen)}.`
             : 'Tretji rdeči karton: pokliči organizatorja (vrhovnega sodnika).'}
         </p>
         <button type="button" className="np-gumb np-gumb--nevaren np-gumb--siroko" onClick={() => onRdeci(s)}>
           Da, rdeči karton
         </button>
+        {/* rdeči, dan po pomoti (lastnik 14. 12. 2026): odvzem zadnjega s kaznijo vred,
+            dokler niz teče */}
+        {r > 0 && (
+          <div className="np-plast__sklop np-plast__odvzem">
+            <span className="np-oznaka">Dan po pomoti?</span>
+            <button type="button" className="np-gumb np-gumb--siroko" onClick={() => onOdvzemiRdeci(s)}>
+              Odvzemi {r > 1 ? `${r}. ` : ''}rdeči karton
+            </button>
+            <span className="np-drobno">
+              {odstej > 0
+                ? `${priimek(t, druga(s))} ima nato ${odstej} ${sklonTock(odstej)} manj.`
+                : kazenRdecega(r) > 0 && p.nacin === 'TOCKE'
+                  ? 'Kazenske točke, ki jih je karton prinesel, ostanejo v izidu.'
+                  : 'Kazenskih točk ta odvzem ne spremeni.'}
+            </span>
+          </div>
+        )}
       </>
     )
-  } else {
-    vsebina = null
   }
   return (
     <div className="np-plast" onClick={zapri}>

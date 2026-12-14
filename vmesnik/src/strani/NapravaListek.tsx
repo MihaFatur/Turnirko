@@ -42,7 +42,6 @@ import {
   mmss,
   naDobljeneNize,
   naprej,
-  nastaviNacin,
   nastaviRdeci,
   nastaviRumeni,
   nastaviServisNiza,
@@ -94,7 +93,7 @@ interface Gumb {
   napaka?: boolean
 }
 
-export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
+export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNacin }: {
   miza: number
   t: TekmaNapraveDto
   p: PotekDto
@@ -102,6 +101,8 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
   povezava: StanjePovezave
   spremeni: (f: (p: PotekDto) => PotekDto) => void
   koncaj: (vrsta: 'IGRANO' | 'PREDAJA', predal: Stran | null) => void
+  /* izbira načina vpisa v meniju Več (tablica si jo zapomni za naslednje tekme) */
+  onNacin: (n: PotekDto['nacin']) => void
 }) {
   const [vpis, nastaviVpis] = useState<VnosListka | null>(null)
   const [meni, nastaviMeni] = useState(false)
@@ -594,7 +595,7 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj }: {
                   <button key={n} type="button" aria-pressed={p.nacin === n}
                     className={`np-l__meni-gumb${p.nacin === n ? ' np-l__meni-gumb--izbran' : ''}`}
                     onClick={() => {
-                      spremeni((x) => nastaviNacin(x, n))
+                      onNacin(n)
                       nastaviMeni(false)
                     }}>
                     {n === 'NIZ' ? 'Vpis niza' : 'Štetje točk'}

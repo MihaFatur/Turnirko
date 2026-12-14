@@ -21,14 +21,17 @@ public final class NapravaDto {
        izracuna zamik). opomba = zakaj tekme na mizi naprava ne vodi (izklopljeno).
        Prosta miza (zaslon cakanja, lastnik 14. 12. 2026): prostaOdMs = konec zadnje
        tekme na mizi danes, sodnikNaslednje = porazenec, ki naj sodi naslednjo tekmo
-       (»porazenec sodi«, isti izracun kot na strani Mize); oboje null, ko ni znano. */
+       (»porazenec sodi«, isti izracun kot na strani Mize); oboje null, ko ni znano.
+       porazenecSodi = turnir posamicne tekme na mizi ima vklopljeno »Porazenec sodi«:
+       naprava tekmo zacne z vpisom niza, sicer z nacinom, ki ga je sodnik na njej izbral
+       zadnji (lastnik 14. 12. 2026); pri srecanju in prosti mizi false. */
     public record Stanje(int miza, String imeTurnirja, boolean vklopljeno, long casStreznika,
                          Tekma tekma, Srecanje srecanje, String opomba, Zadnja zadnja,
-                         Long prostaOdMs, String sodnikNaslednje) {
+                         Long prostaOdMs, String sodnikNaslednje, boolean porazenecSodi) {
 
         public Stanje(int miza, String imeTurnirja, boolean vklopljeno, long casStreznika,
                       Tekma tekma, Srecanje srecanje, String opomba, Zadnja zadnja) {
-            this(miza, imeTurnirja, vklopljeno, casStreznika, tekma, srecanje, opomba, zadnja, null, null);
+            this(miza, imeTurnirja, vklopljeno, casStreznika, tekma, srecanje, opomba, zadnja, null, null, false);
         }
     }
 

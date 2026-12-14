@@ -50,6 +50,7 @@ import {
   privzetiSodnik,
   novaOpozorila,
   priimkiTekme,
+  prisliIgralci,
   prosteMize,
   prviPredlogi,
   razlogiZasedenosti,
@@ -67,6 +68,8 @@ const OSVEZITEV_MS = 4000
 const POUDAREK_MS = 30_000
 /* Kako dolgo stoji sporočilo z razveljavitvijo. */
 const SPOROCILO_MS = 6000
+/* Kako dolgo stoji zeleno »X je prišel« pod mizo (lastnik 14. 12. 2026: kratko). */
+const PRISEL_MS = 10_000
 const KLJUC_PISKA = 'turnirko-mize-pisk'
 
 /* Poklic kandidata na mizo z vlečenjem, klikom na telefonu ali »Pokliči vse«. */
@@ -147,23 +150,36 @@ export function MizeStran() {
   useEffect(() => () => window.clearTimeout(casovnikSporocila.current), [])
 
   /* Sproščene mize: gong in poudarek; novo opozorilo naprave (»ni prišel«, 3. rdeči):
-     dvojni pisk (lastnik 13. 12. 2026: zvoka se morata razlikovati). Primerjava s
-     prejšnjo osvežitvijo, zato stran ne zvoni, ko se odpre. Gong sledi tudi
-     organizatorjevemu vnosu izida: pove, da je miza prosta, ne kdo jo je sprostil. */
+     dvojni pisk (lastnik 13. 12. 2026: zvoka se morata razlikovati). Igralec, javljen kot
+     »ni prišel«, je vendarle prišel: zeleno obvestilo pod mizo in isti dvojni pisk
+     (lastnik 14. 12. 2026). Primerjava s prejšnjo osvežitvijo, zato stran ne zvoni, ko
+     se odpre. Gong sledi tudi organizatorjevemu vnosu izida: pove, da je miza prosta, ne
+     kdo jo je sprostil. */
   const [pisk, nastaviPisk] = useState(() => beriPisk())
   const zvoki = useZvokiMiz()
   const prejsnje = useRef<MizaDto[] | undefined>(undefined)
   const [poudarjene, nastaviPoudarjene] = useState<Map<number, number>>(new Map())
+  const [prisli, nastaviPrisle] = useState<Map<number, { priimek: string; do: number }>>(new Map())
   useEffect(() => {
     const zdaj = pregled.data?.mize
     if (!zdaj) return
     const sproscene = sprosceneMize(prejsnje.current, zdaj)
     const opozorila = novaOpozorila(prejsnje.current, zdaj)
+    const prihodi = prisliIgralci(prejsnje.current, zdaj)
     prejsnje.current = zdaj
-    if (pisk && opozorila.length > 0) zvoki.pisk()
+    const piskaj = opozorila.length > 0 || prihodi.length > 0
+    if (pisk && piskaj) zvoki.pisk()
+    if (prihodi.length > 0) {
+      const do_ = Date.now() + PRISEL_MS
+      nastaviPrisle((p) => {
+        const nov = new Map(p)
+        prihodi.forEach(([st, priimek]) => nov.set(st, { priimek, do: do_ }))
+        return nov
+      })
+    }
     if (sproscene.length === 0) return
     // gong za piskom, da se zvoka ne prekrijeta
-    if (pisk) zvoki.gong(opozorila.length > 0 ? 0.8 : 0)
+    if (pisk) zvoki.gong(piskaj ? 0.8 : 0)
     const do_ = Date.now() + POUDAREK_MS
     nastaviPoudarjene((p) => {
       const nov = new Map(p)
@@ -180,6 +196,16 @@ export function MizeStran() {
     return () => window.clearTimeout(casovnik)
   }, [poudarjene])
   const poudarjeneMize = useMemo(() => new Set(poudarjene.keys()), [poudarjene])
+  useEffect(() => {
+    if (prisli.size === 0) return
+    const prvi = Math.min(...[...prisli.values()].map((x) => x.do))
+    const casovnik = window.setTimeout(() => {
+      const zdaj = Date.now()
+      nastaviPrisle((p) => new Map([...p].filter(([, x]) => x.do > zdaj)))
+    }, Math.max(0, prvi - Date.now()) + 50)
+    return () => window.clearTimeout(casovnik)
+  }, [prisli])
+  const prisliNaMizah = useMemo(() => new Map([...prisli].map(([st, x]) => [st, x.priimek])), [prisli])
 
   /* ---------- nastavitve dvorane ---------- */
 
@@ -721,6 +747,7 @@ export function MizeStran() {
             podatki={podatki}
             predlogi={predlogi}
             poudarjene={poudarjeneMize}
+            prisli={prisliNaMizah}
             urejanje={urejanje}
             vlecem={vlecem !== null}
             nadMizo={nadMizo}

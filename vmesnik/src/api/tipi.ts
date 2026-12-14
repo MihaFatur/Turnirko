@@ -3922,6 +3922,9 @@ export interface NapravaStanjeDto {
      naj sodi naslednjo (»poraženec sodi«, kot na strani Mize); null = ni znano */
   prostaOdMs?: number | null
   sodnikNaslednje?: string | null
+  /* turnir s tekmo na mizi ima vklopljeno »Poraženec sodi«: tekma začne z vpisom niza,
+     sicer z načinom, ki ga je sodnik na tablici izbral zadnji (lastnik 14. 12. 2026) */
+  porazenecSodi?: boolean
 }
 
 export interface NapravaMizeDto {

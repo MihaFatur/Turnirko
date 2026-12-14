@@ -26,6 +26,12 @@
    samo izid ekip; »caka-prazno« = tablica še ni vodila tekme; »caka-brskalnik« = kot
    »caka«, Turnirko odprt v zavihku brskalnika.
 
+   14. 12. 2026 (popravki lastnika): »nova« = tekma, ki jo je organizator pravkar poklical
+   (brez poteka na napravi in strežniku): začne z zapomnjenim načinom tablice, z
+   &porazenec=1 (»Poraženec sodi«) vedno z vpisom niza. S štetjem točk: »vec-pred« = meni
+   Več desno zgoraj pred tekmo, »odvzemi-rumeni« = okno za odvzem rumenega, »odvzemi-rdeci«
+   = okno rdečega z odvzemom (rdeči dan v nizu, ki teče: kazen se odšteje).
+
    Pozor: harness prepiše localStorage naprave mize na tem izvoru (razvojni strežnik). */
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -79,6 +85,8 @@ function potekZa(stanje: string): PotekDto {
     ({ ...igra, zacetekOb: pred(tekma), casovnik: { vrsta: 'ODMOR', zacetekOb: pred(odmor), trajanje: 60 } })
   switch (stanje) {
     case 'kartoni':
+    case 'odvzemi-rumeni':
+    case 'odvzemi-rdeci':
       return { ...igra, rumeni2: true, rdeci2: 1 }
     case 'timeout':
       return {
@@ -133,11 +141,15 @@ const KLIKI: Record<string, [string, number][]> = {
   ekipno: [['.np-srecanje .np-gumb--glavni', 0]],
 }
 
-/* Štetje točk ima meni Več v nogi (Plast), predaja je prvi par gumbov strani. */
+/* Štetje točk ima meni Več v nogi (Plast), predaja je prvi par gumbov strani; pred tekmo
+   je Več desno zgoraj. Karton: prvi par v DOM-u je pod števcema (ležeče), drugi v nogi. */
 const KLIKI_TOCKE: Record<string, [string, number][]> = {
   ...KLIKI,
   predaja: [['.np-c__vec', 0], ['.np-plast__strani .np-gumb', 1]],
   vec: [['.np-c__vec', 0]],
+  'vec-pred': [['.np-glava__vec', 0]],
+  'odvzemi-rumeni': [['.np-karton--rumen', 1]],
+  'odvzemi-rdeci': [['.np-karton--rdec', 1]],
 }
 
 const igralec = (priimek: string, ime: string, klub: string) => ({ ime, priimek, klub })
@@ -202,9 +214,9 @@ let pripravljeno: string | null = null
 const okno = window as unknown as { __pripravljeno?: boolean }
 
 /* Tekma in potek na napravi pred prvim izrisom; napravaApi iz pomnilnika. */
-function pripravi(stanje: string, tocke: boolean) {
-  if (pripravljeno === stanje + tocke) return
-  pripravljeno = stanje + tocke
+function pripravi(stanje: string, tocke: boolean, porazenec: boolean) {
+  if (pripravljeno === stanje + tocke + porazenec) return
+  pripravljeno = stanje + tocke + porazenec
   okno.__pripravljeno = false
   const brez = stanje === 'brez-povezave'
   const potek = tocke ? vTocke(potekZa(stanje), stanje) : potekZa(stanje)
@@ -218,6 +230,8 @@ function pripravi(stanje: string, tocke: boolean) {
     konec: null,
     zavrnjeno: null,
     shranjenoOb: ZDAJ,
+    // rdeči karton Ribiča je bil dan v nizu, ki teče (3. niz, indeks 2)
+    ...(stanje === 'odvzemi-rdeci' ? { rdeciVNizih: { 2: { 1: 2 } } } : {}),
   }])
   const osnova = (): NapravaStanjeDto => ({
     miza: 7,
@@ -230,6 +244,10 @@ function pripravi(stanje: string, tocke: boolean) {
     zadnja: null,
   })
   let stanjeMize = osnova
+  if (stanje === 'nova') {
+    zapisiTekme([])
+    stanjeMize = () => ({ ...osnova(), tekma: { ...TEKMA, potek: null, razlicica: 0 }, porazenecSodi: porazenec })
+  }
   if (stanje === 'ekipno') {
     zapisiTekme([])
     stanjeMize = () => ({ ...osnova(), tekma: null, srecanje: SRECANJE })
@@ -253,7 +271,7 @@ export default function NapravaListekPosnetki() {
   const [iskanje] = useSearchParams()
   const stanje = iskanje.get('stanje') ?? 'pred'
   const tocke = iskanje.get('nacin') === 'TOCKE'
-  pripravi(stanje, tocke)
+  pripravi(stanje, tocke, iskanje.get('porazenec') === '1')
 
   useEffect(() => {
     let ziv = true

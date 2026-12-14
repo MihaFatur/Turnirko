@@ -391,6 +391,7 @@ export function Tloris({
   podatki,
   predlogi,
   poudarjene,
+  prisli,
   urejanje,
   vlecem,
   nadMizo,
@@ -401,6 +402,8 @@ export function Tloris({
   /* Prvi predlog proste mize (številka mize → kandidat). */
   predlogi: Map<number, KandidatMizeDto>
   poudarjene: Set<number>
+  /* mize, kjer je igralec, javljen kot »ni prišel«, pravkar prišel (miza → priimek) */
+  prisli: Map<number, string>
   urejanje: boolean
   vlecem: boolean
   nadMizo: number | null
@@ -420,6 +423,7 @@ export function Tloris({
             zamikUre={zamikUre}
             predlog={predlogi.get(m.stevilka)}
             poudarjena={poudarjene.has(m.stevilka)}
+            prisel={prisli.get(m.stevilka)}
             urejanje={urejanje}
             vlecem={vlecem}
             nadMizo={nadMizo === m.stevilka}
@@ -445,6 +449,7 @@ function EnotaMize({
   zamikUre,
   predlog,
   poudarjena,
+  prisel,
   urejanje,
   vlecem,
   nadMizo,
@@ -459,6 +464,8 @@ function EnotaMize({
   naprave: boolean
   predlog: KandidatMizeDto | undefined
   poudarjena: boolean
+  /* priimek igralca, ki je po »ni prišel« pravkar prišel (zeleno pod mizo) */
+  prisel: string | undefined
   urejanje: boolean
   vlecem: boolean
   nadMizo: boolean
@@ -565,6 +572,13 @@ function EnotaMize({
         </div>
         {/* zunaj klikljive enote: gumba odločitve nista del klika »Vnesi izid« */}
         {naprave && <NiPriselNaMizi t={t} zamikUre={zamikUre} onOdloci={(o) => dejanja.niPrisel(t, o)} />}
+        {/* kratko zeleno na mestu rdečega »ni prišel« (lastnik 14. 12. 2026); novo javljanje
+            ima prednost */}
+        {naprave && prisel && !t.potek?.niPrisel && (
+          <div className="mize__prisel" role="status">
+            <span className="mize__ni-prisel-naslov">{prisel} je prišel</span>
+          </div>
+        )}
       </li>
     )
   }

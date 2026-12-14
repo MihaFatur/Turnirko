@@ -91,16 +91,35 @@ export function novaOpozorila(prej: MizaDto[] | undefined, zdaj: MizaDto[]): num
   return [...mize].sort((a, b) => a - b)
 }
 
-/* Poteki naprav na mizah: [ključ tekme, potek, miza]. Tekme ekipnega srečanja nimajo
-   lastnega id-ja v pregledu Miz, zato jih loči oznaka (A-X, dvojice). */
-function potekiNaMizah(mize: MizaDto[]): [string, PotekDto, number][] {
-  const izid: [string, PotekDto, number][] = []
+/* Igralci, ki so od prejšnje osvežitve vendarle prišli (lastnik 14. 12. 2026): sodnik je
+   javil »ni prišel«, nato tapnil, da je igralec prišel, in tekma je še na mizi. Organizator
+   dobi pod mizo kratko zeleno obvestilo in isti dvojni pisk kot ob javljanju. Brez boja
+   tekmo z mize odnese, zato tam prihoda ni. Vrne [miza, priimek igralca, ki je prišel]. */
+export function prisliIgralci(prej: MizaDto[] | undefined, zdaj: MizaDto[]): [number, string][] {
+  if (!prej) return []
+  const prejsnji = new Map<string, PotekDto>()
+  for (const [kljuc, p] of potekiNaMizah(prej)) prejsnji.set(kljuc, p)
+  const izid: [number, string][] = []
+  for (const [kljuc, p, miza, priimek] of potekiNaMizah(zdaj)) {
+    const manjkal = prejsnji.get(kljuc)?.niPrisel
+    if (manjkal && !p.niPrisel) izid.push([miza, priimek(manjkal)])
+  }
+  return izid
+}
+
+/* Poteki naprav na mizah: [ključ tekme, potek, miza, priimek strani]. Tekme ekipnega
+   srečanja nimajo lastnega id-ja v pregledu Miz, zato jih loči oznaka (A-X, dvojice). */
+function potekiNaMizah(mize: MizaDto[]): [string, PotekDto, number, (s: 1 | 2) => string][] {
+  const izid: [string, PotekDto, number, (s: 1 | 2) => string][] = []
   for (const m of mize) {
     const t = m.tekma
     if (!t) continue
-    if (t.potek) izid.push([`${t.tekma.id}`, t.potek, m.stevilka])
+    if (t.potek) {
+      izid.push([`${t.tekma.id}`, t.potek, m.stevilka,
+        (s) => priimekNaMizi(s === 1 ? t.tekma.udelezenec1 : t.tekma.udelezenec2)])
+    }
     for (const i of t.ekipnoNaMizah?.igre ?? []) {
-      if (i.potek) izid.push([`${t.tekma.id}:${i.oznaka}`, i.potek, i.miza])
+      if (i.potek) izid.push([`${t.tekma.id}:${i.oznaka}`, i.potek, i.miza, (s) => (s === 1 ? i.priimek1 : i.priimek2)])
     }
   }
   return izid

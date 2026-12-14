@@ -322,7 +322,7 @@ export const REZULTATI: Clanek[] = [
           'V **Uredi dvorano** odkljukaj **Naprave na mizah**. V črni vrstici se pokaže gumb **Naprave**.',
           'V oknu **Naprave** pri mizi pritisni **Poveži napravo**. Na tablici odpri kamero in slikaj kodo QR, ali v brskalniku odpri stran **/naprava** in kodo pod njo vpiši na tipkovnici na zaslonu (naprava se poveže sama, ko je vpisan zadnji znak) ali tam tapni **Slikaj kodo QR**. Koda velja 15 minut in samo enkrat; naprava ostane povezana do konca zadnjega dne turnirja.',
           'Tekmo pokliči kot sicer. Naprava mize zapiska in pokaže igralca, klub in kategorijo. Zaslon je narejen po papirnatem sodniškem listku. Sodnik začne z **Ogrevanje · 2:00** (to je začetek tekme) ali **Začni 1. niz**.',
-          'Po vsakem nizu sodnik tapne **Konec N. niza** in natipka točke obeh igralcev; odmor 1 minuta teče med vpisom. Že vpisan niz popravi s tapom nanj. Namesto vpisa nizov lahko sodnik v meniju **Več** izbere štetje točk v živo; takrat naprava kaže tudi servis.',
+          'Po vsakem nizu sodnik tapne **Konec N. niza** in natipka točke obeh igralcev; odmor 1 minuta teče med vpisom. Že vpisan niz popravi s tapom nanj. Namesto vpisa nizov lahko sodnik v meniju **Več** izbere štetje točk v živo; takrat naprava kaže tudi servis. Tablica si izbiro zapomni za naslednje tekme; ko je vklopljeno **Poraženec sodi**, vsaka tekma začne z vpisom nizov.',
           'Ob koncu sodnik pritisne **Podpiši in oddaj**. Izid je takoj vpisan, miza se sprosti in dobiš predlog naslednje tekme. Napako popraviš s popravkom rezultata kot sicer. Do naslednjega klica tablica kaže številko mize, listek zadnje tekme (nizi, kartoni, ura vpisa) in, ko je vklopljeno **Poraženec sodi**, kdo naj ostane pri mizi in sodi naslednjo tekmo.',
         ],
       },
@@ -330,9 +330,9 @@ export const REZULTATI: Clanek[] = [
         tip: 'seznam',
         postavke: [
           'Na tlorisu vidiš izid v nizih, točke niza, ki se igra, in časovnik (ogrevanje, odmor, time-out). Karton je barvna ploščica ob imenu igralca na mizi. Rdeče opozorilo o tretjem rdečem kartonu pomeni: pojdi k mizi.',
-          'Stran Mize ima dva zvoka: **gong** pomeni, da se je miza sprostila, **kratek dvojni pisk** pa novo opozorilo z naprave (igralec ni prišel, tretji rdeči karton). Brskalnik zvok dovoli šele, ko na strani enkrat klikneš. Oba izklopiš s stikalom v **Uredi dvorano**.',
-          'Ko igralec ne pride k mizi, sodnik to javi na napravi in pod mizo se pokaže **X ni prišel**: pokliči ga še enkrat, sodnik čaka. Če pride, sodnik tekmo začne. Če ga tudi po klicu ni, sodnik tapne **Še vedno ni prišel** in pod mizo izbereš **Pokliči še enkrat** (sodnik spet čaka) ali **Brez boja**: zmaga nasprotnik, izid velja takoj in miza se sprosti. Pri ekipnem srečanju to urediš v zapisniku srečanja.',
-          'Kartoni gredo po pravilih ITTF: rumeni je opomin, prvi rdeči da nasprotniku 1 točko, drugi 2, tretji pokliče tebe.',
+          'Stran Mize ima dva zvoka: **gong** pomeni, da se je miza sprostila, **kratek dvojni pisk** pa novo opozorilo z naprave (igralec ni prišel, javljeni igralec je prišel, tretji rdeči karton). Brskalnik zvok dovoli šele, ko na strani enkrat klikneš. Oba izklopiš s stikalom v **Uredi dvorano**.',
+          'Ko igralec ne pride k mizi, sodnik to javi na napravi in pod mizo se pokaže **X ni prišel**: pokliči ga še enkrat, sodnik čaka. Ko pride, sodnik to tapne na napravi in pod mizo se za 10 sekund pokaže zeleno **X je prišel**. Če ga tudi po klicu ni, sodnik tapne **Še vedno ni prišel** in pod mizo izbereš **Pokliči še enkrat** (sodnik spet čaka) ali **Brez boja**: zmaga nasprotnik, izid velja takoj in miza se sprosti. Pri ekipnem srečanju to urediš v zapisniku srečanja.',
+          'Kartoni gredo po pravilih ITTF: rumeni je opomin, prvi rdeči da nasprotniku 1 točko, drugi 2, tretji pokliče tebe. Karton, dan po pomoti, sodnik na napravi odvzame.',
           'Miza brez povezane naprave ima oznako **Brez naprave**; ob klicu na tako mizo je kljukica **Natisni listek** že vklopljena. Vlečenje in **Pokliči vse predloge** ne tiskata.',
           '**Naprava brez povezave** pomeni, da se tablica dlje ni oglasila. Sodnik lahko igra naprej: vse, kar vpiše, ostane na napravi in odide, ko je povezava nazaj. Če tablici zmanjka baterije, pri mizi pritisni **Zamenjaj napravo** in poveži drugo; nadaljuje tam, kjer je strežnik nazadnje dobil podatke.',
           'Gledalci na strani turnirja vidijo blok **Zdaj na mizah** in izid v živo pri tekmi v skupini in mreži.',
@@ -366,7 +366,7 @@ export const REZULTATI: Clanek[] = [
       {
         tip: 'koraki',
         postavke: [
-          'Poveži tablico z mizo, nato na zaslonu čakanja pritisni **Priprava tablice**.',
+          'Poveži tablico z mizo, nato na zaslonu čakanja pred prvo tekmo pritisni **Priprava tablice**. Pozneje se okno odpre, če dve sekundi držiš številko mize.',
           'Pritisni **Namesti** ali v Chromu odpri meni (tri pike) in izberi **Namesti aplikacijo**. Turnirko odpri z ikono **Sodnik** na začetnem zaslonu; miza ostane povezana.',
           'Enkrat na tablici vklopi pripenjanje: v Nastavitvah v iskalnik vpiši »pripni« (Samsung: Varnost in zasebnost → Več varnostnih nastavitev → Pripni aplikacije) in vklopi **Pred odpenjanjem zahtevaj PIN**.',
           'V Turnirku odpri nedavne aplikacije, tapni ikono Turnirka nad oknom in izberi **Pripni**.',

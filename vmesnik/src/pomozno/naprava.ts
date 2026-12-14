@@ -161,6 +161,43 @@ export function dajRdeci(p: PotekDto, s: Stran): PotekDto {
   return { ...p, tocke, ...(s === 1 ? { rdeci1: n } : { rdeci2: n }) }
 }
 
+/* Karton, dan po pomoti, se pri štetju točk odvzame (lastnik 14. 12. 2026). Rdeči je
+   nasprotniku prištel kazen v nizu, ki je takrat tekel; strežnik tega ne hrani, zato si
+   naprava zapomni niz vsakega rdečega (strani → zaporedna številka kartona → niz, 0 = 1.
+   niz). Brez zapisa (prevzem z druge naprave, karton z Listka) kazen ostane. */
+export type RdeciVNizih = Partial<Record<Stran, Record<number, number>>>
+
+export function zapisiRdeci(z: RdeciVNizih | undefined, p: PotekDto, s: Stran): RdeciVNizih {
+  return { ...z, [s]: { ...z?.[s], [rdeci(p, s) + 1]: p.nizi.length } }
+}
+
+/* Koliko točk odvzem zadnjega rdečega kartona strani odšteje nasprotniku: kazen tega
+   kartona, če je bil dan pri štetju točk v nizu, ki še teče (tudi po »Popravi zadnji
+   niz«, ki niz vrne v števec), največ toliko, kolikor jih nasprotnik ima. */
+export function kazenOdvzema(p: PotekDto, s: Stran, z: RdeciVNizih | undefined): number {
+  const n = rdeci(p, s)
+  const kazen = kazenRdecega(n)
+  if (p.nacin !== 'TOCKE' || !p.tocke || kazen === 0 || z?.[s]?.[n] !== p.nizi.length) return 0
+  return Math.min(kazen, tockeStrani(p.tocke, druga(s)))
+}
+
+export function odvzemiRdeci(p: PotekDto, s: Stran, odstej: number): PotekDto {
+  const n = rdeci(p, s)
+  if (n === 0) return p
+  let tocke = p.tocke
+  if (tocke && odstej > 0) {
+    tocke = druga(s) === 1 ? { ...tocke, tocke1: tocke.tocke1 - odstej } : { ...tocke, tocke2: tocke.tocke2 - odstej }
+  }
+  return { ...p, tocke, ...(s === 1 ? { rdeci1: n - 1 } : { rdeci2: n - 1 }) }
+}
+
+/* Zapis po odvzemu zadnjega rdečega: niz tega kartona se pozabi. */
+export function pozabiRdeci(z: RdeciVNizih | undefined, p: PotekDto, s: Stran): RdeciVNizih {
+  const strani = { ...z?.[s] }
+  delete strani[rdeci(p, s)]
+  return { ...z, [s]: strani }
+}
+
 export function dodajTocko(p: PotekDto, s: Stran, zdaj: number): PotekDto {
   const t = p.tocke ?? { tocke1: 0, tocke2: 0 }
   return {
@@ -452,7 +489,33 @@ export interface TekmaNaNapravi {
   konec: null | { vrsta: 'IGRANO' | 'PREDAJA'; predal: Stran | null; poslan: boolean }
   zavrnjeno: string | null
   shranjenoOb: number
+  /* niz vsakega rdečega kartona pri štetju točk (odvzem kartona s kaznijo vred) */
+  rdeciVNizih?: RdeciVNizih
 }
+
+/* Način vpisa, ki ga je sodnik izbral zadnji (lastnik 14. 12. 2026): sodnik, ki šteje
+   točke, ne preklaplja pri vsaki tekmi. Privzeto vpis niza. Ko sodi poraženec, vsaka
+   tekma začne z vpisom niza (sodnik je vsakič drug) in njegova izbira se ne zapomni. */
+const KLJUC_NACINA = 'turnirko-naprava-nacin'
+
+export function zapomnjenNacin(): PotekDto['nacin'] {
+  try {
+    return localStorage.getItem(KLJUC_NACINA) === 'TOCKE' ? 'TOCKE' : 'NIZ'
+  } catch {
+    return 'NIZ'
+  }
+}
+
+export function zapomniNacin(nacin: PotekDto['nacin']) {
+  try {
+    localStorage.setItem(KLJUC_NACINA, nacin)
+  } catch {
+    // brez shrambe tekma začne z vpisom niza
+  }
+}
+
+export const zacetniNacin = (porazenecSodi: boolean): PotekDto['nacin'] =>
+  (porazenecSodi ? 'NIZ' : zapomnjenNacin())
 
 export function preberiNapravo(): ZapisNaprave | null {
   try {

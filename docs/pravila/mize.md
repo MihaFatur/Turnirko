@@ -336,11 +336,22 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   nasprotnik) in sprosti mizo; naprava na zaslonu čakanja pokaže »X zmaga brez boja«.
   Če je igralec medtem prišel (potek brez `niPrisel`), strežnik odločitev zavrne (409).
   Pri tekmi ekipnega srečanja ostane en korak: pult pokaže »ni prišel · uredi v
-  zapisniku«.
+  zapisniku«. **Prihod** (lastnik 14. 12. 2026): ko potek, ki je imel `niPrisel`, pride
+  brez njega in je tekma še na mizi, pult pokaže zeleno »X je prišel« pod mizo (isto
+  mesto in oblika kot rdeče, 10 s, `prisliIgralci` v `pomozno/mize.ts`) z dvojnim piskom.
+  Ob odprtju strani, ob brez boja (miza prosta) in pri tekmi, ki je še ni javil, nič.
 - Kartoni po ITTF: rumeni = opomin (enkrat), rdeči 1. = +1 točka nasprotniku, 2. = +2,
   3. = poziv organizatorju. Pri štetju točk naprava kazen prišteje sama; pri vpisu niza
   (Listek) kazenskih točk ne prišteje nihče, sodnik jih upošteva v izidu, ki ga natipka,
   tretjega rdečega v okencih ni. Kartoni so zapisani v poteku, na izid ne vplivajo drugače.
+- **Odvzem kartona, danega po pomoti** (lastnik 14. 12. 2026, štetje točk; na Listku so
+  kartoni že od prej okenca, ki jih drugi tap odznači): tap na »Rumeni dan« → »Odvzemi
+  rumeni karton?« (opomin se izbriše); okno rdečega ima »Odvzemi N. rdeči karton«.
+  Kazenske točke se odštejejo **samo, če je niz, v katerem jih je karton dal, še v teku**
+  (`rdeciVNizih` v `turnirko-naprava-tekme`: številka kartona → niz; samo na tej napravi,
+  na strežnik ne gre; `kazenOdvzema`, `odvzemiRdeci`): v končanem nizu ostanejo v izidu
+  (sodnik ga popravi s tapom na niz), na nadomestni napravi jih odvzem ne spremeni.
+  Nikoli pod nič.
 
 ### Vmesnik
 
@@ -365,7 +376,12 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   natipka točke obeh igralcev (`tipka`/`brisi`/`naprej` v `pomozno/naprava.ts`), odmor
   teče med vpisom (`odpriOdmor`, `vpisiNiz`), vpisan niz popravi s tapom nanj (popravek,
   ki tekmo odloči prej, odreže kasnejše nize). Predaja, »ni prišel« in način vpisa so v
-  meniju **Več**. `PotekDto.timeoutNiz1/2` hrani niz, v katerem je stran vzela time-out
+  meniju **Več**. **Način si tablica zapomni** (lastnik 14. 12. 2026; `localStorage`
+  `turnirko-naprava-nacin`, `zacetniNacin`): nova tekma začne v načinu, ki ga je sodnik
+  nazadnje izbral (privzeto vpis niza); kadar sodi poraženec (`NapravaDto.Stanje.porazenecSodi`,
+  nastavitev turnirja, pri skupnih mizah glavnega), vedno vpis niza in izbira se takrat ne
+  zapomni. Črno sporočilo po kartonu ali odvzemu se zapre samo po 5 s (`SPOROCILO_MS`).
+  `PotekDto.timeoutNiz1/2` hrani niz, v katerem je stran vzela time-out
   (pod T na listku; starejši zapisi ga nimajo, strežnik ga zavrže, če time-outa ni).
   Harness: `/dev/naprava-listek?stanje=…&naprava=…` (`dev/NapravaListekPosnetki.tsx`,
   15 stanj, dodatno `zreb`, `potrjeno`, `vec`, `ekipno`; postavitev izbere velikost okna).
@@ -397,6 +413,10 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   štetja in po prvem nizu. **Konec** je na sredini: »Zmaga X« ali »X preda tekmo«, nizi
   v stolpcu (vsak niz vrstica, dobljene točke krepko, spodaj nizi skupaj), neobvezna
   potrditev igralcev, »Podpiši in oddaj«; noga s kartoni in Več se na koncu ne kaže.
+  **Pred tekmo** (pred ogrevanjem, lastnik 14. 12. 2026) je **Več desno zgoraj v glavi**
+  (`np-glava__vec`: način vpisa, predaja, ni prišel; brez Ogrevanja), ker spodnje noge
+  še ni in sodnik ni mogel javiti zamudnika; izbire načina na zaslonu ni več. Ko se
+  tekma začne, je Več spet spodaj kot prej.
   Skupni deli (`PrviServis`, `IzbiraServisa`, `PotrditevIgralcev`, `KartoniIgralca`)
   so v `NapravaListek.tsx`, njihov slog je v osnovi (ne v pokončnem bloku), ker jih
   štetje kaže v obeh položajih. Harness: `&nacin=TOCKE`, stanji `servis` in `zreb` sta
@@ -421,7 +441,8 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
 - **Zaslon čakanja** (`CakaZaslon` v `NapravaStran.tsx`, prenova 14. 12. 2026; od
   oddane tekme do klica nove). Odločitve lastnika: zaslon je za **sodnika, ki ostane pri
   mizi**. Glava: ime turnirja, ura (po strežniku), stanje povezave. **Ležeče** velika
-  številka mize v stolpcu levo (pod njo »Čakam na naslednjo tekmo« in »Prosta N min«),
+  številka mize v stolpcu levo (pod njo »Čakam na naslednjo tekmo« s tremi pikami, ki se
+  prižigajo in ugašajo, da je videti živ, in »Prosta N min«),
   desno **listek zadnje tekme**; **pokončno** miza v pasu na vrhu, listek pod njo. Listek
   je sodniški listek: vrstica na igralca (ime, priimek, klub, **samo kartoni**, brez
   time-outa), stolpec na niz (dobljen krepko, izgubljen bledo), zadnji stolpec nizi;
@@ -433,8 +454,12 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   `MizeStoritev.prostaMiza`, isti izračun `PredlogTekem` kot pult); sicer pasu ni.
   `prostaOdMs` = konec zadnje tekme na mizi danes. **Predvidene naslednje tekme ni**: tablica
   pokaže tekmo šele, ko jo organizator pokliče. Točke nizov so uradne (tabela `niz`, tudi po
-  popravku), kartoni in začetek pa s poteka naprave (`NapravaDto.Zadnja`). Harness: stanja
-  `caka`, `caka-predaja`, `caka-brez-boja`, `caka-ekipno`, `caka-prazno`, `caka-brskalnik`.
+  popravku), kartoni in začetek pa s poteka naprave (`NapravaDto.Zadnja`). **Priprava
+  tablice** je na zaslonu samo, dokler miza danes še ni imela tekme (`zadnja === null`);
+  potem je skrita za **dolgim pritiskom (2 s) na številko mize** (lastnik 14. 12. 2026:
+  zeleno polje z gumbom je sodnika vabilo k tapkanju, ko naj bi samo čakal). Harness:
+  stanja `caka`, `caka-predaja`, `caka-brez-boja`, `caka-ekipno`, `caka-prazno`,
+  `caka-brskalnik`.
 - **Stran Mize**: stikalo **Naprave na mizah** v Uredi dvorano, gumb **Naprave** (okno
   `OknoNaprav` s QR naslova `/n/<koda>` in kodo za ročni vpis), na tlorisu stanje naprave
   (»Brez naprave«, »Naprava brez povezave« po 30 s brez stika, »Koda čaka«) in potek
@@ -450,7 +475,8 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   (659 → 523 Hz, izzveni, dvakrat) = miza se je sprostila (`sprosceneMize`); **kratek dvojni
   pisk** (880 Hz, prej zvok proste mize) = novo opozorilo naprave (`novaOpozorila` v
   `pomozno/mize.ts`): vsako javljanje »ni prišel« (`niPriselJavljen` naraste, tudi pri tekmi
-  ekipnega srečanja, ključ = tekma + oznaka) in vsak rdeči karton od tretjega naprej. Vsako
+  ekipnega srečanja, ključ = tekma + oznaka), vsak prihod javljenega igralca (zeleno »X je
+  prišel«) in vsak rdeči karton od tretjega naprej. Vsako
   javljanje zapiska enkrat, brez ponavljanja; ob odprtju strani nič. Oba zvoka veljata za
   isto stikalo; če prideta hkrati, gong zazveni 0,8 s za piskom.
 - **Gledalec**: `GET /api/v1/turnirji/{id}/v-zivo` (javno, predpomnjeno 3 s, brez kartonov
@@ -491,7 +517,8 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   med tekmo drugam. Tablice so **Android**; izbrano »aplikacija + sistem«.
 - **Sistem**: Androidovo pripenjanje zaslona s PIN-om (organizator ga vklopi enkrat na
   tablici). Spletna stran ga ne more vklopiti ne preveriti; vodi ga okno **Priprava
-  tablice** na napravi (zaslon čakanja) in pomoč.
+  tablice** na napravi (zaslon čakanja pred prvo tekmo, pozneje dolg pritisk na številko
+  mize) in pomoč.
 - **Aplikacija** (`pomozno/zaklepNaprave.ts`): na `/naprava` in `/n/…` brskalnik dobi
   `/manifest-naprava.json` (»Turnirko sodnik«, `display: fullscreen`, `start_url`
   `/naprava?aplikacija=1`, `id` `/naprava`) in viewport brez povečave. Nameščena

@@ -14,6 +14,7 @@ import {
   mizeTekme,
   najdljeIgra,
   novaOpozorila,
+  prisliIgralci,
   oznakaMize,
   predMinutami,
   priimekNaMizi,
@@ -180,6 +181,42 @@ describe('novaOpozorila', () => {
       },
     })
     expect(novaOpozorila([srecanje({})], [srecanje({ niPrisel: 2, niPriselJavljen: 1 })])).toEqual([5])
+  })
+})
+
+/* Zeleno obvestilo pod mizo (lastnik 14. 12. 2026): igralec, ki ga je sodnik javil kot
+   »ni prišel«, je vendarle prišel. */
+describe('prisliIgralci', () => {
+  const sPotekom = (st: number, p: Partial<PotekDto>) =>
+    miza(st, { tekma: { ...tekma(st * 10, [1, 2], st), potek: { ...prazenPotek(), ...p } } })
+
+  it('igralec je prišel po javljanju ali po klicu organizatorja', () => {
+    const brez = sPotekom(2, {})
+    expect(prisliIgralci([sPotekom(2, { niPrisel: 2, niPriselJavljen: 1 })], [brez])).toEqual([[2, 'Kovač']])
+    expect(prisliIgralci([sPotekom(2, { niPrisel: 1, niPriselJavljen: 3 })], [brez])).toEqual([[2, 'Novak']])
+  })
+
+  it('brez prihoda ni obvestila', () => {
+    const manjka = sPotekom(2, { niPrisel: 1, niPriselJavljen: 1 })
+    // ob odprtju strani, še vedno manjka, znova javljen
+    expect(prisliIgralci(undefined, [sPotekom(2, {})])).toEqual([])
+    expect(prisliIgralci([manjka], [manjka])).toEqual([])
+    expect(prisliIgralci([manjka], [sPotekom(2, { niPrisel: 1, niPriselJavljen: 2 })])).toEqual([])
+    // brez boja: tekma je mizo zapustila
+    expect(prisliIgralci([manjka], [miza(2)])).toEqual([])
+  })
+
+  it('tekma ekipnega srečanja: priimek iz igre, miza igre', () => {
+    const srecanje = (p: Partial<PotekDto>) => miza(4, {
+      tekma: {
+        ...tekma(40, [1, 2], 4), ekipno: true,
+        ekipnoNaMizah: {
+          dobljene1: 0, dobljene2: 0,
+          igre: [{ miza: 5, oznaka: 'B-Y', priimek1: 'Zajc', priimek2: 'Kos', potek: { ...prazenPotek(), ...p }, potekOb: null }],
+        },
+      },
+    })
+    expect(prisliIgralci([srecanje({ niPrisel: 2 })], [srecanje({})])).toEqual([[5, 'Kos']])
   })
 })
 

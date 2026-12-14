@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { IgraNapraveDto, PotekDto, SrecanjeNapraveDto } from '../api/tipi'
 import {
@@ -31,6 +31,13 @@ import {
   vpisiNiz,
   vzemiTimeout,
   zmagovalecTekme,
+  kazenOdvzema,
+  odvzemiRdeci,
+  pozabiRdeci,
+  zacetniNacin,
+  zapisiRdeci,
+  zapomniNacin,
+  zapomnjenNacin,
   type VnosListka,
 } from './naprava'
 
@@ -143,6 +150,74 @@ describe('kartoni in time-out', () => {
 
   it('prva točka zapiše začetek igre', () => {
     expect(dodajTocko(prazenPotek('TOCKE'), 1, 42).zacetekOb).toBe(42)
+  })
+
+  /* Karton, dan po pomoti, pri štetju točk (lastnik 14. 12. 2026). */
+  it('odvzem rdečega v nizu, ki teče, odšteje njegovo kazen', () => {
+    let p: PotekDto = { ...prazenPotek('TOCKE'), tocke: { tocke1: 4, tocke2: 6 } }
+    let z = zapisiRdeci(undefined, p, 1)
+    p = dajRdeci(p, 1)
+    z = zapisiRdeci(z, p, 1)
+    p = dajRdeci(p, 1)
+    expect(p.tocke).toEqual({ tocke1: 4, tocke2: 9 })
+    // drugi rdeči je dal 2 točki, prvi 1
+    expect(kazenOdvzema(p, 1, z)).toBe(2)
+    p = odvzemiRdeci(p, 1, kazenOdvzema(p, 1, z))
+    z = pozabiRdeci(z, { ...p, rdeci1: 2 }, 1)
+    expect(p).toMatchObject({ rdeci1: 1, tocke: { tocke1: 4, tocke2: 7 } })
+    expect(kazenOdvzema(p, 1, z)).toBe(1)
+    p = odvzemiRdeci(p, 1, 1)
+    expect(p).toMatchObject({ rdeci1: 0, tocke: { tocke1: 4, tocke2: 6 } })
+    expect(odvzemiRdeci(p, 1, 1)).toBe(p)
+  })
+
+  it('kazen v končanem nizu ostane, po popravku zadnjega niza se odšteje', () => {
+    let p: PotekDto = { ...prazenPotek('TOCKE'), tocke: { tocke1: 9, tocke2: 10 } }
+    const z = zapisiRdeci(undefined, p, 1)
+    p = dajRdeci(p, 1)
+    p = dodajNiz(p, { tocke1: 9, tocke2: 11 }, 3, 0)
+    expect(kazenOdvzema(p, 1, z)).toBe(0)
+    p = odstraniZadnjiNiz(p).potek
+    expect(kazenOdvzema(p, 1, z)).toBe(1)
+  })
+
+  it('brez zapisa naprave (prevzem, Listek) in pri vpisu niza kazen ostane', () => {
+    const p = dajRdeci({ ...prazenPotek('TOCKE'), tocke: { tocke1: 0, tocke2: 0 } }, 2)
+    expect(kazenOdvzema(p, 2, undefined)).toBe(0)
+    const niz = dajRdeci(prazenPotek(), 2)
+    expect(kazenOdvzema(niz, 2, zapisiRdeci(undefined, prazenPotek(), 2))).toBe(0)
+    expect(odvzemiRdeci(niz, 2, 0)).toMatchObject({ rdeci2: 0, tocke: null })
+  })
+
+  it('kazen ne gre pod nič, tretji rdeči nima kazni', () => {
+    let p: PotekDto = { ...prazenPotek('TOCKE'), rdeci2: 1, tocke: { tocke1: 0, tocke2: 0 } }
+    const z = zapisiRdeci({ 2: { 1: 0 } }, p, 2)
+    p = dajRdeci(p, 2)
+    // sodnik je kazen že sam odvzel z −1 točka
+    p = { ...p, tocke: { tocke1: 1, tocke2: 0 } }
+    expect(kazenOdvzema(p, 2, z)).toBe(1)
+    const tretji = dajRdeci(p, 2)
+    expect(kazenOdvzema(tretji, 2, zapisiRdeci(z, p, 2))).toBe(0)
+  })
+})
+
+/* Tablica si zapomni način vpisa (lastnik 14. 12. 2026). */
+describe('začetni način tekme', () => {
+  it('privzeto vpis niza, nato zadnja izbira; ko sodi poraženec, vedno vpis niza', () => {
+    // testi tečejo v okolju node: shramba naprave v pomnilniku
+    const shramba = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => shramba.get(k) ?? null,
+      setItem: (k: string, v: string) => void shramba.set(k, v),
+    })
+    onTestFinished(() => void vi.unstubAllGlobals())
+    expect(zapomnjenNacin()).toBe('NIZ')
+    expect(zacetniNacin(false)).toBe('NIZ')
+    zapomniNacin('TOCKE')
+    expect(zacetniNacin(false)).toBe('TOCKE')
+    expect(zacetniNacin(true)).toBe('NIZ')
+    zapomniNacin('NIZ')
+    expect(zacetniNacin(false)).toBe('NIZ')
   })
 })
 

@@ -831,7 +831,7 @@ public class NapraveStoritev {
             return new NapravaDto.Stanje(n.getMiza(), ime, vklopljeno, cas, null, null,
                     vklopljeno ? null : IZKLOPLJENO, zadnja,
                     prosta == null || prosta.prostaOd() == null ? null : vMilisekunde(prosta.prostaOd()),
-                    prosta == null ? null : prosta.sodnik());
+                    prosta == null ? null : prosta.sodnik(), false);
         }
         if (!vklopljeno) {
             return new NapravaDto.Stanje(n.getMiza(), ime, false, cas, null, null, IZKLOPLJENO, zadnja);
@@ -851,7 +851,9 @@ public class NapraveStoritev {
                 t.getSodnik() == null ? null : t.getSodnik().polnoIme(), t.getPoklicanaOb(),
                 z == null ? null : izJson(z.getStanje()), z == null ? 0 : z.getRazlicica(),
                 z == null ? 0 : z.getPonovniKlici());
-        return new NapravaDto.Stanje(n.getMiza(), ime, true, cas, tekma, null, null, zadnja);
+        // nastavitev dvorane (pri skupnih mizah glavnega turnirja), kot na strani Mize
+        return new NapravaDto.Stanje(n.getMiza(), ime, true, cas, tekma, null, null, zadnja, null, null,
+                glavni.isPorazenecSodi());
     }
 
     /* Ekipno srecanje za napravo: izbira postave (ce je se ni) ali tekme po vrsti s

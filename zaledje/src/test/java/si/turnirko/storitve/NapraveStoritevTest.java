@@ -299,6 +299,8 @@ class NapraveStoritevTest extends IntegracijskiTest {
         List<Tekma> polfinala = pripravljene(dogodek);
         Tekma prvi = polfinala.get(0);
         mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+        // porazenec sodi: naprava tekmo zacne z vpisom niza (lastnik 14. 12. 2026)
+        assertTrue(naprave.stanje(new NapravaVnosi.Zeton(zeton), IP).porazenecSodi());
 
         // tekma je trajala 20 minut, gost je dobil rumeni karton
         long zdaj = System.currentTimeMillis();
@@ -337,6 +339,8 @@ class NapraveStoritevTest extends IntegracijskiTest {
         String zeton = povezi(idTurnir, 1);
         Tekma prvi = pripravljene(dogodek).get(0);
         mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+        // naprava zacne z nacinom, ki ga je sodnik izbral zadnji
+        assertFalse(naprave.stanje(new NapravaVnosi.Zeton(zeton), IP).porazenecSodi());
         naprave.konec(konec(zeton, prvi, 2, nizi(11, 7, 11, 9, 11, 5), NapravaVnosi.VrstaKonca.IGRANO, null), IP);
 
         NapravaDto.Stanje s = naprave.stanje(new NapravaVnosi.Zeton(zeton), IP);

@@ -38306,6 +38306,11 @@ a.mize-okno__gumb {
   border-bottom: 3px solid var(--barva-crnilo);
 }
 
+/* štetje točk pred tekmo: Več desno zgoraj, kot na Listku (lastnik 14. 12. 2026) */
+.np-glava--vec {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
 .np-glava__miza {
   display: flex;
   align-items: baseline;
@@ -39939,6 +39944,30 @@ html.np-zaklenjeno body {
   gap: 6px;
   border: 2px solid var(--barva-negativna);
   border-left-width: 6px;
+}
+
+/* Igralec je vendarle prišel (lastnik 14. 12. 2026): isto mesto in oblika kot rdeče
+   javljanje, zeleno (uspeh); stran ga po 10 s odstrani. */
+.mize__prisel {
+  display: flex;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--barva-poudarek);
+  background: var(--barva-poudarek-mehko);
+  color: var(--barva-poudarek-tekst);
+  animation: mize-prisel-pojav 0.25s ease-out;
+}
+
+@keyframes mize-prisel-pojav {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mize__prisel {
+    animation: none;
+  }
 }
 
 .mize__ni-prisel-glava {
@@ -44332,6 +44361,72 @@ a.matrika__ime:hover {
 .np-cz__caka {
   font: 800 clamp(22px, 3.2cqh, 30px) / 1.1 var(--pisava-display);
   letter-spacing: -0.02em;
+}
+
+/* Pike za »Čakam na naslednjo tekmo« (lastnik 14. 12. 2026): prižgejo se ena za drugo,
+   nato vse ugasnejo. Prostor imajo vedno, zato se besedilo ne premika. */
+.np-cz__pike {
+  white-space: nowrap;
+}
+
+.np-cz__pike span {
+  opacity: 0;
+  animation: 2.4s linear infinite;
+}
+
+.np-cz__pike span:nth-child(1) {
+  animation-name: np-cz-pika-1;
+}
+
+.np-cz__pike span:nth-child(2) {
+  animation-name: np-cz-pika-2;
+}
+
+.np-cz__pike span:nth-child(3) {
+  animation-name: np-cz-pika-3;
+}
+
+@keyframes np-cz-pika-1 {
+  0%, 8% {
+    opacity: 0;
+  }
+  14%, 82% {
+    opacity: 1;
+  }
+  90%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes np-cz-pika-2 {
+  0%, 28% {
+    opacity: 0;
+  }
+  34%, 82% {
+    opacity: 1;
+  }
+  90%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes np-cz-pika-3 {
+  0%, 48% {
+    opacity: 0;
+  }
+  54%, 82% {
+    opacity: 1;
+  }
+  90%, 100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .np-cz__pike span {
+    opacity: 1;
+    animation: none;
+  }
 }
 
 .np-cz__prosta {
