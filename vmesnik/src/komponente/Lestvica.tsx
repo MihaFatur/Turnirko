@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom'
 
 import type { KrogDto, VrsticaLestviceDto } from '../api/tipi'
 import { kratekKlub } from '../pomozno/oblikovanje'
+import { zabelezi } from '../pomozno/statistika'
 import { IzracunKrogaOkno } from './IzracunKrogaOkno'
 
 interface Lastnosti {
@@ -151,7 +152,10 @@ export function Lestvica({
         <button
           type="button"
           className="gumb gumb--majhen lestvica__krog-gumb"
-          onClick={() => nastaviIzracunOdprt(true)}
+          onClick={() => {
+            nastaviIzracunOdprt(true)
+            zabelezi('izracun-kroga-odprt', { kje: 'lestvica' })
+          }}
         >
           {krogi.length === 1 ? 'Kako je bil izračunan krog?' : 'Kako so bili izračunani krogi?'}
         </button>

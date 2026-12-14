@@ -1,7 +1,9 @@
 /* Dogodki za statistiko obiska (Umami na lastnem strežniku, glej docs/OBJAVA.md,
    razdelek 8). Umami sam šteje samo oglede strani; tu so dogodki, iz katerih se
-   vidi pot do računa in Premium: kdo je videl poziv, kdo je začel registracijo,
-   na katerem koraku je odnehal in kdo jo je končal.
+   vidi pot do računa in Premium: kdo je videl poziv, oglas ali maskoto, kdo je
+   začel registracijo, na katerem koraku je odnehal in kdo jo je končal; poleg
+   tega uporaba funkcij, ki niso svoja stran (izračun kroga). Seznam dogodkov:
+   docs/pravila/premium-igralca.md, »Dogodki Umami«.
 
    Pravila:
    - Brez osebnih podatkov: nikoli imena, e-pošte, id-ja igralca ali računa.

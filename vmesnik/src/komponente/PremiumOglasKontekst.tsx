@@ -32,10 +32,10 @@ import {
   type KontekstOglasa,
   type RazlicicaOglasa,
 } from '../pomozno/premiumOglas'
-import type { IzvorRegistracije } from '../pomozno/statistika'
+import { type IzvorRegistracije, zabelezi } from '../pomozno/statistika'
 import { useUvodKoncan } from '../pomozno/uvod'
 import { PozivRacuna } from './PozivRacuna'
-import { PremiumOglas } from './PremiumOglas'
+import { type IzidOglasa, PremiumOglas } from './PremiumOglas'
 import { PrijavaOkno } from './PrijavaOkno'
 import type { IgralecZaSpremljanje, LigaZaSpremljanje, PredizbranIgralec } from './RegistracijaTok'
 
@@ -71,6 +71,8 @@ export function usePremiumOglas(): Vrednost {
 interface OdprtOglas {
   kontekst: KontekstOglasa
   razlicica: RazlicicaOglasa
+  /* Odprt z `?oglas=…` za pregled: v statistiko ne gre. */
+  predogled?: boolean
 }
 
 /* Okno za gosta: registracija na koraku »Paket« z izbranim ciklom (oglas),
@@ -89,11 +91,11 @@ function predogledIzNaslova(): OdprtOglas | null {
   if (!razlicica) return null
   const izbrana = RAZLICICE.find((r) => r === razlicica)
   if (!izbrana) return null
-  return { kontekst: 'statistika', razlicica: izbrana }
+  return { kontekst: 'statistika', razlicica: izbrana, predogled: true }
 }
 
 export function PremiumOglasPonudnik({ children }: { children: ReactNode }) {
-  const { nalaganje } = useAvtentikacija()
+  const { nalaganje, uporabnik } = useAvtentikacija()
   /* Med uvodno animacijo se oglas ne pokaže; odprt (predogled ali klik po
      pristanku logotipa) počaka na njen konec. */
   const uvodKoncan = useUvodKoncan()
@@ -116,6 +118,25 @@ export function PremiumOglasPonudnik({ children }: { children: ReactNode }) {
   }, [nalaganje])
 
   const zapri = useCallback(() => nastaviOglas(null), [])
+
+  /* Statistika oglasa: prikaz šteje, ko je oglas res na zaslonu (po uvodu), in
+     enkrat na odprtje; izid pove, kaj je gledalec naredil. Različica gre zraven,
+     ker se izbira naključno — tako se vidi, katera od treh deluje bolje. */
+  const prijavljen = uporabnik !== null
+  const zabelezenOglas = useRef<OdprtOglas | null>(null)
+  useEffect(() => {
+    if (!oglas || !uvodKoncan || oglas.predogled || zabelezenOglas.current === oglas) return
+    zabelezenOglas.current = oglas
+    zabelezi('premium-oglas-prikazan', { kontekst: oglas.kontekst, razlicica: oglas.razlicica, prijavljen })
+  }, [oglas, uvodKoncan, prijavljen])
+
+  const obIzidu = useCallback(
+    (izid: IzidOglasa) => {
+      if (!oglas || oglas.predogled) return
+      zabelezi('premium-oglas-izid', { izid, kontekst: oglas.kontekst, razlicica: oglas.razlicica, prijavljen })
+    },
+    [oglas, prijavljen],
+  )
 
   const odpriRegistracijo = useCallback((moznosti: MoznostiRegistracije) => {
     nastaviOknoGosta({ nacin: 'kratka', moznosti })
@@ -143,6 +164,7 @@ export function PremiumOglasPonudnik({ children }: { children: ReactNode }) {
             nastaviOglas(null)
             nastaviOknoGosta({ nacin: 'prijava' })
           }}
+          obIzidu={obIzidu}
         />
       )}
       {oknoGosta && (

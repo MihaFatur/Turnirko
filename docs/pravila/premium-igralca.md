@@ -233,3 +233,11 @@
     `registracija-zacetek|korak|placilo|potrjena|opuscena` (lastnost `izvor`: meni,
     prijava, maskota, oglas, poziv, profil), `premium-nakup-zacetek`. Nakup sam je ogled
     `/narocnina?stanje=uspeh`.
+  - **Dogodki oglasa, maskote in izračuna kroga** (14. 12. 2026):
+    `premium-oglas-prikazan` (`kontekst`, `razlicica` 1a/1b/1c, `prijavljen`; enkrat na
+    odprtje, ko je oglas po uvodu res na zaslonu) in `premium-oglas-izid` (`izid`:
+    zaprto, racun, prijava, nakup, narocnina; šteje samo PRVO dejanje, da neuspelo
+    odprtje plačila ne da še »zaprto«); `maskota-nastop` in `maskota-klik` (`prizor`,
+    `napis` = številka predloge 1–5 kot v `?maskota&napis=`, pri kliku še
+    `prijavljen`); `izracun-kroga-odprt` (`kje`: lestvica = gumb pod lestvico,
+    skupine = oklepaj v matriki). Predogledi (`?oglas`, `?maskota`) ne štejejo.
