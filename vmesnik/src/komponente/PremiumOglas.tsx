@@ -93,6 +93,9 @@ interface Stanje {
   dokaz: PremiumDokazDto | null
   zapriViden: boolean
   onZapri: () => void
+  /* Povezava prijavljenega igralca na /narocnina: zapre oglas kot »Ne zdaj«,
+     za statistiko pa je to drug izid. */
+  onNarocnina: () => void
   onCta: () => void
   onDrugo: () => void
   poteka: boolean
@@ -242,7 +245,7 @@ function Povezava({ s }: { s: Stanje }) {
     )
   }
   return (
-    <Link to="/narocnina" className="premium-oglas__povezava" onClick={s.onZapri}>
+    <Link to="/narocnina" className="premium-oglas__povezava" onClick={s.onNarocnina}>
       {s.ctaDrugo}
     </Link>
   )
@@ -755,6 +758,9 @@ function KoncniIzid({ s, telefon }: { s: Stanje; telefon: boolean }) {
 
 /* ---------- Lupina ---------- */
 
+/* Kako je gledalec oglas zapustil (statistika, glej PremiumOglasKontekst). */
+export type IzidOglasa = 'zaprto' | 'racun' | 'prijava' | 'nakup' | 'narocnina'
+
 export interface LastnostiOglasa {
   kontekst: KontekstOglasa
   razlicica: RazlicicaOglasa
@@ -763,14 +769,18 @@ export interface LastnostiOglasa {
      v gostitelju in ne v oglasu, ker oglas ob tem izgine. */
   onUstvariRacun: (ciklus: CiklusPlacila) => void
   onPrijava: () => void
+  /* Prvo odločilno dejanje v oglasu. Šteje samo prvo: po neuspelem odprtju
+     plačila bi sicer isti obisk dal »nakup« in še »zaprto«. */
+  obIzidu?: (izid: IzidOglasa) => void
 }
 
 export function PremiumOglas({
   kontekst,
   razlicica,
-  onZapri,
+  onZapri: zapriOglas,
   onUstvariRacun,
   onPrijava,
+  obIzidu,
 }: LastnostiOglasa) {
   const { uporabnik } = useAvtentikacija()
   const telefon = useTelefonOglasa()
@@ -812,13 +822,40 @@ export function PremiumOglas({
     },
   })
 
+  const izidZabelezen = useRef(false)
+  const zabeleziIzid = useCallback(
+    (izid: IzidOglasa) => {
+      if (izidZabelezen.current) return
+      izidZabelezen.current = true
+      obIzidu?.(izid)
+    },
+    [obIzidu],
+  )
+
+  const onZapri = useCallback(() => {
+    zabeleziIzid('zaprto')
+    zapriOglas()
+  }, [zabeleziIzid, zapriOglas])
+
+  const onNarocnina = useCallback(() => {
+    zabeleziIzid('narocnina')
+    zapriOglas()
+  }, [zabeleziIzid, zapriOglas])
+
+  const onDrugo = useCallback(() => {
+    zabeleziIzid('prijava')
+    onPrijava()
+  }, [zabeleziIzid, onPrijava])
+
   const onCta = useCallback(() => {
     if (gost) {
+      zabeleziIzid('racun')
       onUstvariRacun(cikel)
     } else {
+      zabeleziIzid('nakup')
       nadgradi.mutate()
     }
-  }, [gost, cikel, onUstvariRacun, nadgradi])
+  }, [gost, cikel, onUstvariRacun, nadgradi, zabeleziIzid])
 
   /* »Ne zdaj« se pojavi po 2 s in šele takrat deluje Escape. */
   useEffect(() => {
@@ -914,8 +951,9 @@ export function PremiumOglas({
     dokaz: dokazZaPrikaz,
     zapriViden,
     onZapri,
+    onNarocnina,
     onCta,
-    onDrugo: onPrijava,
+    onDrugo,
     poteka: nadgradi.isPending || nadgradi.isSuccess,
     napaka: nadgradi.error ? opisNapake(nadgradi.error) : null,
     ctaRef,

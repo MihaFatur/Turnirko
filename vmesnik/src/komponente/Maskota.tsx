@@ -27,6 +27,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAvtentikacija } from '../avtentikacija/AvtentikacijaKontekst'
 import { NAPISI, besediloNapisa, cenaPremium, izmeriNapis } from '../pomozno/napisiMaskote'
 import { prizoriZaNapravo } from '../pomozno/prizoriMaskote'
+import { zabelezi } from '../pomozno/statistika'
 import {
   NAJVEC_NASTOPOV_NA_NALAGANJE,
   PONOVNI_POSKUS_MS,
@@ -66,6 +67,7 @@ export function Maskota() {
   const [nastop, nastaviNastop] = useState<Nastop | null>(null)
   const [registracija, nastaviRegistracijo] = useState(false)
   const predogledPokazan = useRef(false)
+  const oznakaNastopa = useRef<{ prizor: string; napis: number } | null>(null)
   /* Cena v napisu je odvisna od gledalca; urnik teče v časovniku, ki ne sme
      zamrzniti starega računa. */
   const uporabnikRef = useRef(uporabnik)
@@ -124,6 +126,7 @@ export function Maskota() {
       }
 
       let izbran: Nastop | null
+      let stevilkaNapisa = 0
       if (predogled) {
         /* Neznan prizor v naslovu (npr. odstranjena »lestev«) = katerikoli. */
         const zeljeni = prizori.filter((p) => p.id === predogled.prizor)
@@ -141,14 +144,24 @@ export function Maskota() {
           (id, predloga) => sestavi(id, predloga) !== null,
         )
         izbran = par ? sestavi(par.prizor, par.napis) : null
+        if (par) stevilkaNapisa = NAPISI.indexOf(par.napis) + 1
       }
 
       if (!izbran) {
         casovnik = window.setTimeout(poskusi, PONOVNI_POSKUS_MS)
         return
       }
-      if (predogled) predogledPokazan.current = true
       zabeleziNastop()
+      /* Statistika: prizor in številka napisa (kot `?maskota=…&napis=…`) pri
+         nastopu in kliku pokažeta, kateri napis ljudi pripelje do Premium.
+         Predogled ne šteje. */
+      if (predogled) {
+        predogledPokazan.current = true
+        oznakaNastopa.current = null
+      } else {
+        oznakaNastopa.current = { prizor: izbran.prizor.id, napis: stevilkaNapisa }
+        zabelezi('maskota-nastop', oznakaNastopa.current)
+      }
       nastaviNastop(izbran)
     }
 
@@ -169,6 +182,12 @@ export function Maskota() {
 
   const obKoncu = useCallback(() => nastaviNastop(null), [])
 
+  const zabeleziKlik = () => {
+    if (oznakaNastopa.current) {
+      zabelezi('maskota-klik', { ...oznakaNastopa.current, prijavljen: uporabnik !== null })
+    }
+  }
+
   const skupno = nastop
     ? {
         className: 'maskota',
@@ -185,7 +204,7 @@ export function Maskota() {
     <>
       {nastop && skupno && (
         uporabnik ? (
-          <Link to="/narocnina" {...skupno}>
+          <Link to="/narocnina" {...skupno} onClick={zabeleziKlik}>
             <PlatnoMaskote nastop={nastop} obKoncu={obKoncu} />
           </Link>
         ) : (
@@ -193,6 +212,7 @@ export function Maskota() {
             type="button"
             {...skupno}
             onClick={() => {
+              zabeleziKlik()
               nastaviNastop(null)
               nastaviRegistracijo(true)
             }}
