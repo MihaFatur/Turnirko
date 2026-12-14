@@ -63,6 +63,7 @@ import {
   zacni,
   zacniOgrevanje,
   zmagovalecTekme,
+  type Kartoni,
   type Stran,
   type VnosListka,
 } from '../pomozno/naprava'
@@ -701,7 +702,7 @@ export function PotrditevIgralcev({ t, izid }: { t: TekmaNapraveDto; izid: strin
 
 /* Kartona ob imenu igralca, ki ju je prejel (lastnik 13. 12. 2026): rumeni enkrat, rdeči
    po en za vsakega (nad tri s številom). */
-export function KartoniIgralca({ p, s }: { p: PotekDto; s: Stran }) {
+export function KartoniIgralca({ p, s }: { p: Kartoni; s: Stran }) {
   const ru = rumeni(p, s)
   const r = rdeci(p, s)
   if (!ru && r === 0) return null

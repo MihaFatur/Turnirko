@@ -170,6 +170,25 @@ public class MizeStoritev {
                 glavni.isNapraveNaMizah(), vTeku, zdaj, NapraveStoritev.vMilisekunde(zdaj), mize, kandidati, rocniRed, skupneDto(skupne, dogodki, zadnjeKoloSkupin));
     }
 
+    /* Prosta miza za napravo mize (zaslon cakanja, lastnik 14. 12. 2026): od kdaj je
+       prosta (konec zadnje tekme na njej danes) in porazenec, ki naj na njej sodi
+       naslednjo tekmo (polno ime). Isti izracun kot pregled strani Mize, da tablica in
+       organizator vidita istega sodnika. Brez preverbe lastnistva: klice ga
+       NapraveStoritev za napravo z veljavnim zetonom. */
+    @Transactional(readOnly = true)
+    public ProstaMiza prostaMiza(Long idGlavni, int miza) {
+        SkupneMize skupne = skupne(idGlavni);
+        LocalDateTime zdaj = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        List<Tekma> tekme = tekmaRepozitorij.zaMizeTurnirjev(skupne.idji(), zdaj.toLocalDate().atStartOfDay());
+        PredlogTekem.Rezultat rezultat = PredlogTekem.izracunaj(posnetek(tekme, false).vhod(),
+                nastavitve(skupne.glavni(), redDogodkov(skupne)), zdaj);
+        return rezultat.mize().stream().filter(m -> m.stevilka() == miza).findFirst()
+                .map(m -> new ProstaMiza(m.prostaOd(), m.cakajociSodnik() == null ? null : m.cakajociSodnik().ime()))
+                .orElse(new ProstaMiza(null, null));
+    }
+
+    public record ProstaMiza(LocalDateTime prostaOd, String sodnik) {}
+
     /* Rocni vrstni red vrste »Na vrsti« (V77): organizator je tekmo povlekel na drugo
        mesto, vmesnik poslje vrsto, kot jo je videl. Shranijo se samo tekme turnirjev s
        skupnimi mizami (dogodki v teku in tekme, koncane danes - isti posnetek kot
@@ -795,12 +814,18 @@ public class MizeStoritev {
     }
 
     private Posnetek posnetek(List<Tekma> tekme) {
+        return posnetek(tekme, true);
+    }
+
+    /* zaPrikaz = false: samo vhod za PredlogTekem (naprava mize), brez srecanj in potekov
+       za DTO strani Mize. */
+    private Posnetek posnetek(List<Tekma> tekme, boolean zaPrikaz) {
         Map<Long, Tekma> entitete = tekme.stream()
                 .collect(Collectors.toMap(Tekma::getId, Function.identity(), (a, b) -> a));
 
         List<Long> ekipne = tekme.stream().filter(t -> t.getDogodek().jeEkipno()).map(Tekma::getId).toList();
         Map<Long, Long> srecanja = new HashMap<>();
-        if (!ekipne.isEmpty()) {
+        if (zaPrikaz && !ekipne.isEmpty()) {
             srecanjeRepozitorij.srecanjaTekem(ekipne)
                     .forEach(v -> srecanja.put(((Number) v[0]).longValue(), ((Number) v[1]).longValue()));
         }
@@ -846,6 +871,9 @@ public class MizeStoritev {
                     t.getIdSkupina() == null ? null : skupine.get(t.getIdSkupina())));
         }
         List<Long> vIgri = tekme.stream().filter(t -> t.getStatus() == StatusTekme.V_IGRI).map(Tekma::getId).toList();
+        if (!zaPrikaz) {
+            return new Posnetek(vhod, entitete, skupine, srecanja, zadnjaKola, Map.of(), Map.of());
+        }
         return new Posnetek(vhod, entitete, skupine, srecanja, zadnjaKola, naprave.poteki(vIgri),
                 naprave.ekipnoNaMizah(ekipneVIgri));
     }

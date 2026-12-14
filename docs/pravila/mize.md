@@ -353,7 +353,11 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   ostane pod okenci. `/n/:koda` ima kodo že v okencih. **Slikaj kodo QR**: kamera v strani
   (`BarcodeDetector`, `kodaIzQr` sprejme samo `/n/<koda>` ali golo kodo), zato deluje tudi v
   nameščeni aplikaciji Sodnik; brez podpore brskalnika (Firefox, namizni Chrome na Windows)
-  gumba ni. Ura v kotu z utripajočim dvopičjem pove, da tablica ni zamrznjena.
+  gumba ni. Ura v kotu z utripajočim dvopičjem pove, da tablica ni zamrznjena. **Ura teče
+  po uri strežnika in se izpiše v slovenskem času** (`pomozno/uraNaprave.ts`; lastnik
+  14. 12. 2026: tablica je kazala 22:50 namesto 10:50, ker sta bila njena ura ali časovni
+  pas napačna): pred povezavo zamik izračuna iz glave `Date` odgovora strežnika, po
+  povezavi iz `casStreznika`; vedno `Europe/Ljubljana`, nikoli pas tablice.
 - **Naprava** (`strani/NapravaStran.tsx`, `/naprava`, `/n/:koda`): predlog C »Koraki«
   (lastnik 29. 11. 2026) za povezavo, postavo in štetje točk. Tekma v načinu vpisa niza
   (privzeto) teče na enem zaslonu **Listek** (`strani/NapravaListek.tsx`, predlog 3a,
@@ -405,14 +409,32 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   niza«; prejšnjega stalnega desnega stolpca s tipkovnico ni več). **Štetje točk** je
   semafor v treh stolpcih: vsak igralec ima svoj stolpec (ime, nizi, števec, −1 točka,
   pod njim time-out in kartona), na sredini niz, odigrani nizi, Konec niza in Več; noge
-  med štetjem ni (`np-c__noga--stetje`). Ura in žreb servisa: vsebina levo, gumb koraka
-  desno, izid nizov v eni vrsti, noga nižja. Pred tekmo igralca levo, način in gumba
+  med štetjem ni (`np-c__noga--stetje`). Ura (ogrevanje, time-out, odmor) in žreb
+  servisa: vsebina na sredini, gumb koraka **pod njo čez vso širino** kot pokončno (lastnik
+  14. 12. 2026; prej vsebina levo, gumb desno), izid nizov v eni vrsti, noga nižja. Pred tekmo igralca levo, način in gumba
   desno; konec izid levo, potrditev in oddaja desno (`np-konec__levo`/`__desno`, pokončno
   `display: contents`). Slog je v razdelku »Naprava mize: ležeči položaj« v `slog.css`.
   Ogrevanje (2 min) je začetek igre, sicer prvi vpis. Time-out 1 min enkrat na stran. Ob
   izteku časovnika zvok in vibriranje (zvok se odklene ob prvem dotiku), ob novi tekmi
   dvojni pisk. Wake Lock drži zaslon prižgan. Slog: razdelek »Naprava mize« v
   `slog.css` (`np-*`; kartona v svoji barvi sta izjema od DESIGN.md, potrdil lastnik).
+- **Zaslon čakanja** (`CakaZaslon` v `NapravaStran.tsx`, prenova 14. 12. 2026; od
+  oddane tekme do klica nove). Odločitve lastnika: zaslon je za **sodnika, ki ostane pri
+  mizi**. Glava: ime turnirja, ura (po strežniku), stanje povezave. **Ležeče** velika
+  številka mize v stolpcu levo (pod njo »Čakam na naslednjo tekmo« in »Prosta N min«),
+  desno **listek zadnje tekme**; **pokončno** miza v pasu na vrhu, listek pod njo. Listek
+  je sodniški listek: vrstica na igralca (ime, priimek, klub, **samo kartoni**, brez
+  time-outa), stolpec na niz (dobljen krepko, izgubljen bledo), zadnji stolpec nizi;
+  zmagovalec ima zeleno črto ob imenu; nad tabelo kategorija · del in »Vpisano ob HH:MM«,
+  pod njo predaja ali brez boja, trajanje tekme in »Izid lahko popravi samo organizator«.
+  Po ekipnem srečanju **samo izid ekip** (brez tekem srečanja). Spodaj modri pas
+  »X, ostani pri mizi: sodiš naslednjo tekmo«, ko po pravilu »poraženec sodi« poraženec res
+  čaka na sojenje na tej mizi (`NapravaDto.Stanje.sodnikNaslednje` iz
+  `MizeStoritev.prostaMiza`, isti izračun `PredlogTekem` kot pult); sicer pasu ni.
+  `prostaOdMs` = konec zadnje tekme na mizi danes. **Predvidene naslednje tekme ni**: tablica
+  pokaže tekmo šele, ko jo organizator pokliče. Točke nizov so uradne (tabela `niz`, tudi po
+  popravku), kartoni in začetek pa s poteka naprave (`NapravaDto.Zadnja`). Harness: stanja
+  `caka`, `caka-predaja`, `caka-brez-boja`, `caka-ekipno`, `caka-prazno`, `caka-brskalnik`.
 - **Stran Mize**: stikalo **Naprave na mizah** v Uredi dvorano, gumb **Naprave** (okno
   `OknoNaprav` s QR naslova `/n/<koda>` in kodo za ročni vpis), na tlorisu stanje naprave
   (»Brez naprave«, »Naprava brez povezave« po 30 s brez stika, »Koda čaka«) in potek

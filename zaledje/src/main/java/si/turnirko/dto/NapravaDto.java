@@ -18,9 +18,19 @@ public final class NapravaDto {
 
     /* Kar naprava vidi: svojo mizo in tekmo na njej (null = miza je prosta) ali ekipno
        srecanje (V82). casStreznika = ura streznika v milisekundah (naprava iz nje
-       izracuna zamik). opomba = zakaj tekme na mizi naprava ne vodi (izklopljeno). */
+       izracuna zamik). opomba = zakaj tekme na mizi naprava ne vodi (izklopljeno).
+       Prosta miza (zaslon cakanja, lastnik 14. 12. 2026): prostaOdMs = konec zadnje
+       tekme na mizi danes, sodnikNaslednje = porazenec, ki naj sodi naslednjo tekmo
+       (»porazenec sodi«, isti izracun kot na strani Mize); oboje null, ko ni znano. */
     public record Stanje(int miza, String imeTurnirja, boolean vklopljeno, long casStreznika,
-                         Tekma tekma, Srecanje srecanje, String opomba, Zadnja zadnja) {}
+                         Tekma tekma, Srecanje srecanje, String opomba, Zadnja zadnja,
+                         Long prostaOdMs, String sodnikNaslednje) {
+
+        public Stanje(int miza, String imeTurnirja, boolean vklopljeno, long casStreznika,
+                      Tekma tekma, Srecanje srecanje, String opomba, Zadnja zadnja) {
+            this(miza, imeTurnirja, vklopljeno, casStreznika, tekma, srecanje, opomba, zadnja, null, null);
+        }
+    }
 
     /* Tekma na mizi z vsem, kar je na zaslonu sodnika. potek = zadnje stanje, ki ga
        je dobil streznik (null = sodnik se ni zacel), razlicica = njegova razlicica. */
@@ -59,9 +69,18 @@ public final class NapravaDto {
 
     /* Zadnja tekma (ali ekipno srecanje), ki jo je ta naprava koncala (potrditev na
        zaslonu cakanja). Pri ekipnem so stevila dobljene tekme. brezBoja = organizator jo
-       je vpisal brez boja, ker igralca ni bilo (V84): nizi so tedaj pripisani. */
+       je vpisal brez boja, ker igralca ni bilo (V84): nizi so tedaj pripisani.
+       Listek na zaslonu cakanja (lastnik 14. 12. 2026): kategorija in del, imeni s
+       klubom, tocke nizov (uradne, tudi po popravku organizatorja; pri ekipnem in brez
+       boja prazno), zmagovalec (1, 2; 0 = ni znan), predaja, kartoni s poteka naprave,
+       kdaj je bil izid vpisan in koliko je tekma trajala (od ogrevanja ali prve tocke;
+       null = ni znano). */
     public record Zadnja(Long idTekme, String igralec1, String igralec2, int nizi1, int nizi2,
-                         boolean ekipno, boolean brezBoja) {}
+                         boolean ekipno, boolean brezBoja,
+                         String kategorija, String del, Igralec prvi, Igralec drugi,
+                         List<NizVnos> tocke, int zmagovalec, boolean predaja,
+                         boolean rumeni1, boolean rumeni2, int rdeci1, int rdeci2,
+                         Long koncanaObMs, Long trajanjeMs) {}
 
     /* Potek sprejet: razlicica, ki jo ima streznik (lahko je visja od poslane, ce je
        medtem pisala druga naprava). */

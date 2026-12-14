@@ -33,6 +33,7 @@ import type {
   PotekDto,
   SrecanjeNapraveDto,
   TekmaNapraveDto,
+  ZadnjaTekmaNapraveDto,
 } from '../api/tipi'
 import { napravaApi } from '../api/zahteve'
 import { useBudenZaslon } from '../pomozno/budenZaslon'
@@ -86,6 +87,7 @@ import {
   type ZapisNaprave,
 } from '../pomozno/naprava'
 import { useNaslovStrani } from '../pomozno/naslovStrani'
+import { uraIzpis, useZdaj } from '../pomozno/uraNaprave'
 import {
   prikazNaprave,
   sporociOdhod,
@@ -94,7 +96,7 @@ import {
   type Prikaz,
 } from '../pomozno/zaklepNaprave'
 import { KartoniIgralca, Listek, PotrditevIgralcev, PrviServis, type StanjePovezave } from './NapravaListek'
-import { PovezavaZaslon } from './NapravaPovezava'
+import { PovezavaZaslon, Ura } from './NapravaPovezava'
 
 /* Naprava sprašuje strežnik na toliko (nova tekma na mizi, premik, preklic). */
 const OSVEZEVANJE_MS = 3000
@@ -504,7 +506,16 @@ export function NapravaStran() {
   } else if (!trenutna && srecanje) {
     oder = <SrecanjeZaslon s={srecanje} miza={miza} lokalni={lokalniPoteki} onZacni={zacniIgro} />
   } else if (!trenutna) {
-    oder = <CakaZaslon miza={miza} stanje={stanje} povezava={povezava} prikaz={prikaz} onPriprava={() => nastaviPripravo(true)} />
+    return (
+      <div className="np-okvir">
+        <div className="np">
+          <CakaZaslon miza={miza} stanje={stanje} povezava={povezava} neposlanih={neposlanih} prikaz={prikaz}
+            zamik={zamik.current} onPriprava={() => nastaviPripravo(true)} />
+          {sporociloZaslonCakanja(sporocilo, () => nastaviSporocilo(null))}
+          {priprava && <PripravaTablice prikaz={prikaz} zapri={() => nastaviPripravo(false)} />}
+        </div>
+      </div>
+    )
   } else if (trenutna.konec) {
     oder = <PosiljanjeZaslon t={trenutna} povezava={povezava} />
   } else if (trenutna.potek.nacin === 'NIZ') {
@@ -560,14 +571,7 @@ export function NapravaStran() {
     }
   }
 
-  const sporociloZaslon = sporocilo && (
-    <div className="np-sporocilo" role="status">
-      <span>{sporocilo}</span>
-      <button type="button" className="np-gumb np-gumb--na-crni" onClick={() => nastaviSporocilo(null)}>
-        V redu
-      </button>
-    </div>
-  )
+  const sporociloZaslon = sporociloZaslonCakanja(sporocilo, () => nastaviSporocilo(null))
 
   if (listek) {
     return (
@@ -667,15 +671,32 @@ function ImeIgralca({ t, stran, velikost = 'srednje' }: { t: TekmaNapraveDto; st
   )
 }
 
-function Glava({ miza, tekma, srecanje, povezava, neposlanih }: {
-  miza: number; tekma: TekmaNapraveDto | null; srecanje: SrecanjeNapraveDto | null; povezava: boolean
-  neposlanih: number
-}) {
+/* Sporočilo čez zaslon (karton, zavrnjen vpis) z gumbom V redu. */
+function sporociloZaslonCakanja(sporocilo: string | null, zapri: () => void) {
+  return sporocilo && (
+    <div className="np-sporocilo" role="status">
+      <span>{sporocilo}</span>
+      <button type="button" className="np-gumb np-gumb--na-crni" onClick={zapri}>
+        V redu
+      </button>
+    </div>
+  )
+}
+
+/* »Shranjeno«, »Pošiljam …«, »Brez povezave«: desno v glavi vsakega zaslona naprave. */
+function PovezavaZnacka({ povezava, neposlanih }: { povezava: boolean; neposlanih: number }) {
   const stanje = !povezava
     ? { razred: ' np-povezava--ne', besedilo: neposlanih > 0 ? 'Brez povezave · shranjeno na napravi' : 'Brez povezave' }
     : neposlanih > 0
       ? { razred: ' np-povezava--posiljam', besedilo: 'Pošiljam …' }
       : { razred: '', besedilo: 'Shranjeno' }
+  return <span className={`np-povezava${stanje.razred}`} role="status">{stanje.besedilo}</span>
+}
+
+function Glava({ miza, tekma, srecanje, povezava, neposlanih }: {
+  miza: number; tekma: TekmaNapraveDto | null; srecanje: SrecanjeNapraveDto | null; povezava: boolean
+  neposlanih: number
+}) {
   return (
     <header className="np-glava">
       <div className="np-glava__miza">
@@ -704,7 +725,7 @@ function Glava({ miza, tekma, srecanje, povezava, neposlanih }: {
           <span className="np-glava__kategorija">Turnirko</span>
         )}
       </div>
-      <span className={`np-povezava${stanje.razred}`} role="status">{stanje.besedilo}</span>
+      <PovezavaZnacka povezava={povezava} neposlanih={neposlanih} />
     </header>
   )
 }
@@ -992,36 +1013,148 @@ function PotrditevKonca({ t, p, predal, onPotrdi, onPopravi }: {
   )
 }
 
-function CakaZaslon({ miza, stanje, povezava, prikaz, onPriprava }: {
-  miza: number; stanje: NapravaStanjeDto | null; povezava: boolean; prikaz: Prikaz; onPriprava: () => void
+/* Čakanje na naslednjo tekmo (prenova 14. 12. 2026, odločitve lastnika). Zaslon je za
+   sodnika, ki ostane pri mizi: miza je velika (ležeče stolpec levo, pokončno pas na vrhu),
+   ob njej listek zadnje tekme kot sodniški listek (vrstica na igralca, stolpec na niz,
+   zadnji stolpec nizi) s kategorijo, klubi, kartoni, uro vpisa in trajanjem; po ekipnem
+   srečanju samo izid ekip. Spodaj pas za poraženca, ki po pravilu »poraženec sodi« sodi
+   naslednjo tekmo (sicer pasu ni). V glavi ura po uri strežnika in koliko je miza prosta.
+   Predvidene naslednje tekme ni: tablica pokaže tekmo šele, ko jo organizator pokliče. */
+function CakaZaslon({ miza, stanje, povezava, neposlanih, prikaz, zamik, onPriprava }: {
+  miza: number; stanje: NapravaStanjeDto | null; povezava: boolean; neposlanih: number; prikaz: Prikaz
+  zamik: number; onPriprava: () => void
 }) {
-  const z = stanje?.zadnja
+  const zdaj = useZdaj(zamik)
+  const z = stanje?.zadnja ?? null
+  const prostaOd = stanje?.prostaOdMs ?? null
+  const sodnik = stanje?.sodnikNaslednje ?? null
   return (
-    <div className="np-caka">
-      <p className="np-oznaka">{stanje?.imeTurnirja ?? 'Miza'}</p>
-      <p className="np-caka__miza">{miza}</p>
-      <p className="np-caka__besedilo">Čakam na naslednjo tekmo.</p>
-      <p className="np-drobno">
-        Ko jo organizator pokliče na to mizo, se pokaže tukaj in naprava zapiska.
-        {!povezava && ' Zdaj ni povezave s strežnikom; preveri Wi-Fi ali mobilne podatke.'}
-      </p>
-      {stanje?.opomba && <p className="np-caka__opozorilo">{stanje.opomba}</p>}
-      {z && (
-        <p className="np-caka__zadnja">
-          {z.ekipno ? 'Zadnje srečanje' : 'Zadnja tekma'}: {z.igralec1} – {z.igralec2}{' '}
-          {z.brezBoja ? `· ${z.nizi1 > z.nizi2 ? z.igralec1 : z.igralec2} zmaga brez boja` : `${z.nizi1} : ${z.nizi2} · vpisano`}
-        </p>
-      )}
-      {prikaz === 'BRSKALNIK' ? (
-        <div className="np-caka__priprava">
-          <span>Turnirko je odprt v brskalniku: sodnik ga lahko po pomoti zapre.</span>
-          <button type="button" className="np-gumb" onClick={onPriprava}>Priprava tablice</button>
+    <div className="np-cz">
+      <header className="np-cz__glava">
+        <div className="np-cz__turnir">
+          <span className="np-oznaka">Naprava mize</span>
+          <span className="np-cz__ime-turnirja">{stanje?.imeTurnirja ?? 'Turnirko'}</span>
         </div>
-      ) : (
-        <button type="button" className="np-gumb np-gumb--tiho np-caka__celozaslonsko" onClick={onPriprava}>
-          Priprava tablice
-        </button>
+        <Ura zamik={zamik} razred="np-cz__ura" />
+        <PovezavaZnacka povezava={povezava} neposlanih={neposlanih} />
+      </header>
+
+      <div className="np-cz__telo">
+        <section className="np-cz__miza" aria-label={`Miza ${miza}`}>
+          <span className="np-oznaka np-cz__miza-oz">Miza</span>
+          <span className="np-cz__stevilka">{miza}</span>
+          <div className="np-cz__stanje">
+            <p className="np-cz__caka">Čakam na naslednjo tekmo</p>
+            {prostaOd !== null && zdaj >= prostaOd && (
+              <p className="np-cz__prosta">Prosta {trajanjeBesedilo(zdaj - prostaOd)}</p>
+            )}
+          </div>
+        </section>
+
+        <section className="np-cz__desno">
+          {stanje?.opomba && <p className="np-caka__opozorilo">{stanje.opomba}</p>}
+          {!povezava && (
+            <p className="np-caka__opozorilo">Ni povezave s strežnikom. Preveri Wi-Fi ali mobilne podatke.</p>
+          )}
+          {z ? <ListekZadnje z={z} /> : (
+            <div className="np-cz__prazno">
+              <span className="np-oznaka">Zadnja tekma</span>
+              <p>Ta tablica danes še ni vodila tekme.</p>
+            </div>
+          )}
+          <p className="np-drobno">Ko organizator pokliče tekmo na to mizo, se pokaže tukaj in tablica zapiska.</p>
+          {prikaz === 'BRSKALNIK' ? (
+            <div className="np-caka__priprava">
+              <span>Turnirko je odprt v brskalniku: sodnik ga lahko po pomoti zapre.</span>
+              <button type="button" className="np-gumb" onClick={onPriprava}>Priprava tablice</button>
+            </div>
+          ) : (
+            <button type="button" className="np-gumb np-gumb--tiho np-cz__priprava" onClick={onPriprava}>
+              Priprava tablice
+            </button>
+          )}
+        </section>
+      </div>
+
+      {sodnik && (
+        <footer className="np-cz__sodnik" role="status">
+          <p><strong>{sodnik}</strong>, ostani pri mizi: sodiš naslednjo tekmo.</p>
+        </footer>
       )}
+    </div>
+  )
+}
+
+/* »manj kot minuto«, »3 min«, »1 h 5 min« */
+function trajanjeBesedilo(ms: number): string {
+  const min = Math.floor(ms / 60_000)
+  if (min < 1) return 'manj kot minuto'
+  if (min < 60) return `${min} min`
+  return `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`
+}
+
+/* Listek zadnje tekme. Dobljen niz je pri igralcu krepak, izgubljen bled; zmagovalec ima
+   zeleno črto ob imenu (zelena = uspeh) in krepko število nizov. */
+function ListekZadnje({ z }: { z: ZadnjaTekmaNapraveDto }) {
+  const nizi = z.ekipno ? [] : z.tocke
+  const ime = (s: Stran) => (s === 1 ? z.prvi : z.drugi)
+  const skupaj = (s: Stran) => (s === 1 ? z.nizi1 : z.nizi2)
+  const porazenec: Stran | null = z.zmagovalec === 1 ? 2 : z.zmagovalec === 2 ? 1 : null
+  const pod = [
+    z.brezBoja && porazenec && `Brez boja: ${ime(porazenec).priimek} ni prišel.`,
+    z.predaja && porazenec && `${ime(porazenec).priimek} je predal tekmo.`,
+    z.trajanjeMs !== null && z.trajanjeMs > 0 && `Tekma je trajala ${Math.max(1, Math.round(z.trajanjeMs / 60_000))} min.`,
+    'Izid lahko popravi samo organizator.',
+  ].filter(Boolean).join(' ')
+  return (
+    <div className="np-cz__listek">
+      <div className="np-cz__listek-vrh">
+        <div className="np-cz__opis">
+          <span className="np-oznaka">{z.ekipno ? 'Zadnje srečanje' : 'Zadnja tekma'}</span>
+          <span className="np-cz__del">{[z.kategorija, z.del].filter(Boolean).join(' · ')}</span>
+        </div>
+        <span className="np-cz__vpisano">
+          Vpisano{z.koncanaObMs !== null && <> ob <span className="np-cz__vpisano-ura">{uraIzpis(z.koncanaObMs)}</span></>}
+        </span>
+      </div>
+      <table className="np-cz__tabela">
+        <thead>
+          <tr>
+            <th scope="col" className="np-cz__tabela-ime">{z.ekipno ? 'Ekipa' : 'Igralec'}</th>
+            {nizi.map((_, i) => <th key={i} scope="col">{i + 1}.</th>)}
+            <th scope="col" className="np-cz__tabela-skupaj">{z.ekipno ? 'Tekme' : 'Nizi'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {STRANI.map((s) => {
+            const i = ime(s)
+            return (
+              <tr key={s} className={z.zmagovalec === s ? 'np-cz__vrstica np-cz__vrstica--zmaga' : 'np-cz__vrstica'}>
+                <th scope="row" className="np-cz__igralec">
+                  <span className="np-cz__ime">
+                    <span className="np-ime">
+                      {i.ime && <span className="np-ime__ime">{i.ime} </span>}
+                      <span className="np-ime__priimek">{i.priimek}</span>
+                    </span>
+                    {!z.ekipno && <KartoniIgralca p={z} s={s} />}
+                  </span>
+                  {i.klub && <span className="np-cz__klub">{i.klub}</span>}
+                </th>
+                {nizi.map((n, k) => {
+                  const moje = s === 1 ? n.tocke1 : n.tocke2
+                  const tuje = s === 1 ? n.tocke2 : n.tocke1
+                  return <td key={k} className={moje > tuje ? 'np-cz__dobljen' : 'np-cz__izgubljen'}>{moje}</td>
+                })}
+                <td className="np-cz__skupaj">
+                  {skupaj(s)}
+                  {z.predaja && porazenec === s && <span className="np-cz__predaja">predaja</span>}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <p className="np-cz__pod">{pod}</p>
     </div>
   )
 }

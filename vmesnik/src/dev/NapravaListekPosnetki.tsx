@@ -21,11 +21,16 @@
    pritisnjenim Digitalnim žrebom, »potrjeno« je konec, ki ga je potrdil prvi igralec.
    Štetje točk (&nacin=TOCKE) ima ista stanja; predaja in meni gresta skozi njegov meni Več.
 
+   Zaslon čakanja (14. 12. 2026): »caka« = po tekmi 3 : 1 s kartonom, poraženec sodi
+   naslednjo; »caka-predaja« = predaja, brez sodnika; »caka-brez-boja«; »caka-ekipno« =
+   samo izid ekip; »caka-prazno« = tablica še ni vodila tekme; »caka-brskalnik« = kot
+   »caka«, Turnirko odprt v zavihku brskalnika.
+
    Pozor: harness prepiše localStorage naprave mize na tem izvoru (razvojni strežnik). */
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
-import type { NapravaStanjeDto, PotekDto, SrecanjeNapraveDto, TekmaNapraveDto } from '../api/tipi'
+import type { NapravaStanjeDto, PotekDto, SrecanjeNapraveDto, TekmaNapraveDto, ZadnjaTekmaNapraveDto } from '../api/tipi'
 import { napravaApi } from '../api/zahteve'
 import { prazenPotek, zapisiNapravo, zapisiTekme, zmagovalecTekme } from '../pomozno/naprava'
 import { NapravaStran } from '../strani/NapravaStran'
@@ -152,6 +157,47 @@ const SRECANJE: SrecanjeNapraveDto = {
   ],
 }
 
+/* Zadnja tekma na zaslonu čakanja: končana pred 3 min 20 s (09.56), trajala 24 min. */
+const ZADNJA: ZadnjaTekmaNapraveDto = {
+  idTekme: 700, igralec1: 'Žan Kovačič', igralec2: 'Luka Ribič', nizi1: 3, nizi2: 1, ekipno: false, brezBoja: false,
+  kategorija: 'Kadeti', del: 'Skupina 3 · 2. kolo',
+  prvi: { ime: 'Žan', priimek: 'Kovačič', klub: 'NTK Savinja' },
+  drugi: { ime: 'Luka', priimek: 'Ribič', klub: 'NTK Celje' },
+  tocke: [{ tocke1: 11, tocke2: 8 }, { tocke1: 9, tocke2: 11 }, { tocke1: 11, tocke2: 7 }, { tocke1: 12, tocke2: 10 }],
+  zmagovalec: 1, predaja: false, rumeni1: false, rumeni2: true, rdeci1: 0, rdeci2: 0,
+  koncanaObMs: pred(200), trajanjeMs: 24 * 60_000,
+}
+
+function zadnjaZa(stanje: string): Pick<NapravaStanjeDto, 'zadnja' | 'prostaOdMs' | 'sodnikNaslednje'> {
+  switch (stanje) {
+    case 'caka-prazno':
+      return { zadnja: null, prostaOdMs: null, sodnikNaslednje: null }
+    case 'caka-predaja':
+      return {
+        zadnja: { ...ZADNJA, nizi1: 1, nizi2: 2, zmagovalec: 2, predaja: true, rumeni2: false,
+          tocke: [{ tocke1: 11, tocke2: 8 }, { tocke1: 9, tocke2: 11 }, { tocke1: 6, tocke2: 11 }], trajanjeMs: 17 * 60_000 },
+        prostaOdMs: pred(75), sodnikNaslednje: null,
+      }
+    case 'caka-brez-boja':
+      return {
+        zadnja: { ...ZADNJA, nizi1: 3, nizi2: 0, brezBoja: true, tocke: [], rumeni2: false, trajanjeMs: null },
+        prostaOdMs: pred(30), sodnikNaslednje: null,
+      }
+    case 'caka-ekipno':
+      return {
+        zadnja: { ...ZADNJA, ekipno: true, igralec1: 'NTK Savinja', igralec2: 'NTK Celje', nizi1: 3, nizi2: 1,
+          kategorija: 'Kadeti ekipno', del: 'Polfinale', prvi: { ime: null, priimek: 'NTK Savinja', klub: null },
+          drugi: { ime: null, priimek: 'NTK Celje', klub: null }, tocke: [], rumeni2: false, trajanjeMs: null },
+        prostaOdMs: pred(400), sodnikNaslednje: null,
+      }
+    default:
+      return { zadnja: ZADNJA, prostaOdMs: pred(200), sodnikNaslednje: 'Luka Ribič' }
+  }
+}
+
+/* kot pomozno/zaklepNaprave.ts: zastavica nameščene aplikacije za ta zavihek */
+const KLJUC_APLIKACIJE = 'turnirko-naprava-aplikacija'
+
 let pripravljeno: string | null = null
 const okno = window as unknown as { __pripravljeno?: boolean }
 
@@ -187,6 +233,13 @@ function pripravi(stanje: string, tocke: boolean) {
   if (stanje === 'ekipno') {
     zapisiTekme([])
     stanjeMize = () => ({ ...osnova(), tekma: null, srecanje: SRECANJE })
+  }
+  if (stanje.startsWith('caka')) {
+    zapisiTekme([])
+    stanjeMize = () => ({ ...osnova(), tekma: null, ...zadnjaZa(stanje) })
+    // brezglavi Chrome je vedno »brskalnik«; razen v caka-brskalnik je Turnirko kot nameščena aplikacija
+    if (stanje === 'caka-brskalnik') sessionStorage.removeItem(KLJUC_APLIKACIJE)
+    else sessionStorage.setItem(KLJUC_APLIKACIJE, '1')
   }
   const ni = () => Promise.reject(new TypeError('Failed to fetch'))
   napravaApi.stanje = async () => (brez ? ni() : stanjeMize())

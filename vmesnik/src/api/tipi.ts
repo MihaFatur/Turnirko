@@ -3886,6 +3886,23 @@ export interface ZadnjaTekmaNapraveDto {
   ekipno: boolean
   /* organizator jo je vpisal brez boja, ker igralca ni bilo (V84) */
   brezBoja?: boolean
+  /* listek na zaslonu čakanja (lastnik 14. 12. 2026); pri ekipnem samo izid ekip */
+  kategorija: string
+  del: string
+  prvi: IgralecNapraveDto
+  drugi: IgralecNapraveDto
+  /* uradne točke nizov (tudi po popravku organizatorja); pri ekipnem in brez boja prazno */
+  tocke: NizVnos[]
+  /* 1, 2; 0 = ni znan */
+  zmagovalec: 0 | 1 | 2
+  predaja: boolean
+  rumeni1: boolean
+  rumeni2: boolean
+  rdeci1: number
+  rdeci2: number
+  /* kdaj je bil izid vpisan in koliko je tekma trajala (ms); null = ni znano */
+  koncanaObMs: number | null
+  trajanjeMs: number | null
 }
 
 export interface NapravaStanjeDto {
@@ -3901,6 +3918,10 @@ export interface NapravaStanjeDto {
   /* zakaj tekme na mizi naprava ne vodi */
   opomba: string | null
   zadnja: ZadnjaTekmaNapraveDto | null
+  /* prosta miza (zaslon čakanja): konec zadnje tekme na njej danes (ms) in poraženec, ki
+     naj sodi naslednjo (»poraženec sodi«, kot na strani Mize); null = ni znano */
+  prostaOdMs?: number | null
+  sodnikNaslednje?: string | null
 }
 
 export interface NapravaMizeDto {

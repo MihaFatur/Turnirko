@@ -287,6 +287,64 @@ class NapraveStoritevTest extends IntegracijskiTest {
         assertEquals(0, koncana.getDobljeniNizi2());
     }
 
+    // ---------- zaslon cakanja (lastnik 14. 12. 2026) ----------
+
+    @Test
+    void zaslonCakanjaListekZadnjeTekmeInSodnikNaslednje() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = dogodek.getTurnir().getId();
+        // porazenec sodi
+        mize.nastavi(idTurnir, new NastavitveMizVnos(2, List.of(), true, 3, true));
+        String zeton = povezi(idTurnir, 1);
+        List<Tekma> polfinala = pripravljene(dogodek);
+        Tekma prvi = polfinala.get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+
+        // tekma je trajala 20 minut, gost je dobil rumeni karton
+        long zdaj = System.currentTimeMillis();
+        PotekDto potek = new PotekDto(PotekDto.Nacin.NIZ, nizi(11, 7, 9, 11, 11, 5, 13, 11), null, null,
+                false, false, false, true, 0, 0, null, null, zdaj - 20 * 60_000L, null, null);
+        naprave.konec(new NapravaVnosi.Konec(zeton, prvi.getId(), 2, zdaj, potek,
+                NapravaVnosi.VrstaKonca.IGRANO, null), IP);
+
+        NapravaDto.Stanje s = naprave.stanje(new NapravaVnosi.Zeton(zeton), IP);
+        NapravaDto.Zadnja z = s.zadnja();
+        assertEquals(nizi(11, 7, 9, 11, 11, 5, 13, 11), z.tocke());
+        assertEquals(1, z.zmagovalec());
+        assertFalse(z.predaja());
+        assertFalse(z.rumeni1());
+        assertTrue(z.rumeni2());
+        assertEquals(dogodek.getIme(), z.kategorija());
+        assertEquals("polfinale", z.del());
+        assertEquals(prvi.getPrijava1().getIgralec().getPriimek(), z.prvi().priimek());
+        assertEquals(prvi.getPrijava2().getIgralec().getIme(), z.drugi().ime());
+        assertNotNull(z.koncanaObMs());
+        assertTrue(Math.abs(z.trajanjeMs() - 20 * 60_000L) < 5_000, "trajanje " + z.trajanjeMs());
+        assertNotNull(s.prostaOdMs());
+        // porazenec ostane pri mizi in sodi naslednjo
+        assertEquals(prvi.getPrijava2().getIgralec().polnoIme(), s.sodnikNaslednje());
+
+        // poklican je za sodnika na drugi mizi: na tej ne caka vec
+        mize.poklici(polfinala.get(1).getId(),
+                new KlicTekmeVnos(2, null, prvi.getPrijava2().getIgralec().getId()));
+        assertNull(naprave.stanje(new NapravaVnosi.Zeton(zeton), IP).sodnikNaslednje());
+    }
+
+    @Test
+    void zaslonCakanjaBrezSodnikaKoPorazenecNeSodi() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+        naprave.konec(konec(zeton, prvi, 2, nizi(11, 7, 11, 9, 11, 5), NapravaVnosi.VrstaKonca.IGRANO, null), IP);
+
+        NapravaDto.Stanje s = naprave.stanje(new NapravaVnosi.Zeton(zeton), IP);
+        assertNull(s.sodnikNaslednje());
+        assertNotNull(s.prostaOdMs());
+        assertEquals(3, s.zadnja().tocke().size());
+    }
+
     // ---------- igralec ni prisel (V84) ----------
 
     @Test

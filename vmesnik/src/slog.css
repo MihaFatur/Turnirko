@@ -38563,11 +38563,6 @@ a.mize-okno__gumb {
   padding: 32px 48px;
 }
 
-.np-caka__miza {
-  font: 800 220px / 0.8 var(--pisava-display);
-  letter-spacing: -0.05em;
-}
-
 .np-caka__besedilo {
   font: 800 36px / 1.1 var(--pisava-display);
   letter-spacing: -0.02em;
@@ -38700,11 +38695,6 @@ a.mize-okno__gumb {
   color: var(--barva-negativna-tekst);
   font-size: 16px;
   line-height: 1.5;
-}
-
-.np-caka__celozaslonsko {
-  align-self: flex-start;
-  margin-top: 16px;
 }
 
 .np-povezi {
@@ -39016,10 +39006,6 @@ a.mize-okno__gumb {
   .np-caka,
   .np-pred {
     padding: 24px 16px;
-  }
-
-  .np-caka__miza {
-    font-size: 160px;
   }
 
   .np-caka__besedilo {
@@ -41932,23 +41918,22 @@ html.np-zaklenjeno body {
     display: none;
   }
 
-  /* --- ura in žreb servisa: vsebina levo, gumb desno --- */
+  /* --- ura in žreb servisa (lastnik 14. 12. 2026): vsebina na sredini, gumb čez vso
+     širino spodaj kot pokončno (prej vsebina levo, gumb desno). Ura in gumb si delita
+     višino odra, zato sta nižja kot pokončno. --- */
   .np-c__casovnik,
   .np-c__servis {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(220px, 30cqw, 400px);
-    align-items: center;
-    gap: 16px clamp(24px, 4cqw, 56px);
+    gap: clamp(8px, 2cqh, 16px);
   }
 
   .np-c__ura .np-l__velika-ura-cas {
-    font-size: clamp(80px, min(30cqh, 22cqw), 280px);
+    font-size: clamp(64px, min(21cqh, 18cqw), 220px);
   }
 
   .np-c__spodaj,
   .np-c__casovnik .np-gumb--velik {
     min-width: 0;
-    min-height: clamp(80px, 22cqh, 160px);
+    min-height: clamp(56px, 12cqh, 104px);
     padding: 8px 16px;
     white-space: normal;
   }
@@ -44254,5 +44239,429 @@ a.matrika__ime:hover {
 @media (prefers-reduced-motion: reduce) {
   .np-koda__okence--trenutno::after {
     animation: none;
+  }
+}
+
+/* ---------- Naprava mize: zaslon čakanja (prenova 14. 12. 2026) ----------
+   Odločitve lastnika (izpraševanje 14. 12. 2026): zaslon je za sodnika, ki ostane pri
+   mizi. Ležeče velika miza v stolpcu levo in listek zadnje tekme desno, pokončno miza v
+   pasu na vrhu in listek pod njo. Listek je sodniški listek: vrstica na igralca, stolpec
+   na niz, zadnji stolpec nizi; dobljen niz krepko, izgubljen bledo, zmagovalec z zeleno
+   črto ob imenu. Spodaj pas »X, ostani pri mizi: sodiš naslednjo tekmo« (modro = dejanje),
+   samo ko poraženec res sodi. V glavi ura po uri strežnika. */
+
+.np-cz {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.np-cz__glava {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 24px;
+  min-height: 72px;
+  padding: 8px 24px;
+  border-bottom: 3px solid var(--barva-crnilo);
+}
+
+.np-cz__turnir {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.np-cz__ime-turnirja {
+  overflow: hidden;
+  font: 600 18px / 1.2 var(--pisava-telo);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.np-cz__ura {
+  font: 600 32px / 1 var(--pisava-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.np-cz__telo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* pokončno: miza v pasu, število levo, stanje desno */
+.np-cz__miza {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: end;
+  column-gap: 24px;
+  padding: 16px 24px 20px;
+  border-bottom: 1px solid var(--barva-crta);
+}
+
+.np-cz__miza-oz {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.np-cz__stevilka {
+  grid-column: 1;
+  grid-row: 2;
+  font: 800 clamp(96px, 14cqh, 168px) / 0.8 var(--pisava-display);
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.np-cz__stanje {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 4px;
+}
+
+.np-cz__caka {
+  font: 800 clamp(22px, 3.2cqh, 30px) / 1.1 var(--pisava-display);
+  letter-spacing: -0.02em;
+}
+
+.np-cz__prosta {
+  font: 500 14px / 1.3 var(--pisava-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--barva-crnilo-3);
+}
+
+/* pokončno listek takoj pod mizo (ležeče na sredini stolpca) */
+.np-cz__desno {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 32px 24px 24px;
+}
+
+.np-cz__priprava {
+  align-self: flex-start;
+  padding: 0;
+}
+
+.np-cz__prazno {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0;
+  border-top: 2px solid var(--barva-crnilo);
+  border-bottom: 2px solid var(--barva-crnilo);
+}
+
+.np-cz__prazno p {
+  font: 600 20px / 1.3 var(--pisava-telo);
+}
+
+/* --- listek zadnje tekme --- */
+.np-cz__listek {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.np-cz__listek-vrh {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.np-cz__opis {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.np-cz__del {
+  font: 600 18px / 1.25 var(--pisava-telo);
+}
+
+/* potrditev, da je izid vpisan: zelena = uspeh, kot »Shranjeno« v glavi */
+.np-cz__vpisano {
+  flex: none;
+  padding: 6px 12px;
+  border-left: 4px solid var(--barva-poudarek);
+  background: var(--barva-poudarek-mehko);
+  color: var(--barva-poudarek-tekst);
+  font: 600 12px / 1.3 var(--pisava-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.np-cz__vpisano-ura {
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+
+.np-cz__tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.np-cz__tabela thead th {
+  padding: 0 4px 6px;
+  border-bottom: 2px solid var(--barva-crnilo);
+  font: 500 12px / 1.3 var(--pisava-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--barva-crnilo-3);
+}
+
+.np-cz__tabela thead .np-cz__tabela-ime {
+  padding-left: 16px;
+  text-align: left;
+}
+
+.np-cz__vrstica + .np-cz__vrstica {
+  border-top: 1px solid var(--barva-crta);
+}
+
+.np-cz__vrstica:last-child {
+  border-bottom: 2px solid var(--barva-crnilo);
+}
+
+.np-cz__igralec {
+  padding: 10px 12px 10px 12px;
+  border-left: 4px solid transparent;
+  text-align: left;
+  font-weight: inherit;
+}
+
+.np-cz__vrstica--zmaga .np-cz__igralec {
+  border-left-color: var(--barva-poudarek);
+}
+
+.np-cz__ime {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  font-size: clamp(18px, 2.6cqh, 24px);
+}
+
+.np-cz__ime .np-kartoni {
+  margin-left: 8px;
+}
+
+.np-cz__klub {
+  display: block;
+  margin-top: 4px;
+  font: 400 14px / 1.3 var(--pisava-telo);
+  color: var(--barva-crnilo-3);
+}
+
+.np-cz__tabela td {
+  width: clamp(40px, 9cqw, 64px);
+  padding: 8px 2px;
+  border-left: 1px solid var(--barva-crta);
+  font: 400 clamp(20px, min(3.4cqh, 4.6cqw), 30px) / 1 var(--pisava-mono);
+  text-align: center;
+}
+
+.np-cz__tabela .np-cz__dobljen {
+  font-weight: 700;
+  color: var(--barva-crnilo);
+}
+
+.np-cz__tabela .np-cz__izgubljen {
+  color: var(--barva-crnilo-4);
+}
+
+.np-cz__tabela .np-cz__skupaj,
+.np-cz__tabela .np-cz__tabela-skupaj {
+  width: clamp(56px, 10cqw, 88px);
+  border-left: 2px solid var(--barva-crnilo);
+}
+
+.np-cz__tabela .np-cz__skupaj {
+  font: 800 clamp(30px, 4.6cqh, 44px) / 1 var(--pisava-display);
+  color: var(--barva-crnilo-4);
+}
+
+.np-cz__vrstica--zmaga .np-cz__skupaj {
+  color: var(--barva-crnilo);
+}
+
+.np-cz__predaja {
+  display: block;
+  margin-top: 4px;
+  font: 600 10px / 1.2 var(--pisava-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--barva-negativna-tekst);
+}
+
+.np-cz__pod {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--barva-crnilo-3);
+}
+
+/* --- pas za sodnika naslednje tekme --- */
+.np-cz__sodnik {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 72px;
+  padding: 12px 24px;
+  border-top: 3px solid var(--barva-crnilo);
+  border-left: 8px solid var(--barva-glavna);
+  background: var(--barva-glavna-mehko);
+  font: 500 clamp(20px, 2.8cqh, 26px) / 1.25 var(--pisava-telo);
+}
+
+.np-cz__sodnik strong {
+  font: 800 1em / 1.25 var(--pisava-display);
+  letter-spacing: -0.01em;
+}
+
+/* ozek telefon: ožji stolpci nizov */
+@container naprava (max-width: 480px) {
+  .np-cz__glava {
+    gap: 12px;
+    padding: 8px 16px;
+  }
+
+  .np-cz__ura {
+    font-size: 24px;
+  }
+
+  .np-cz__miza,
+  .np-cz__desno,
+  .np-cz__sodnik {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .np-cz__listek-vrh {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .np-cz__igralec {
+    padding-left: 8px;
+    padding-right: 6px;
+  }
+
+  .np-cz__ime {
+    font-size: 17px;
+  }
+
+  .np-cz__tabela td {
+    width: 34px;
+    font-size: 18px;
+  }
+
+  .np-cz__tabela .np-cz__skupaj,
+  .np-cz__tabela .np-cz__tabela-skupaj {
+    width: 48px;
+  }
+}
+
+/* ležeče: velika miza v stolpcu levo, listek desno */
+@container naprava (min-width: 641px) and (orientation: landscape) {
+  .np-cz__glava {
+    min-height: 0;
+    height: clamp(56px, 11cqh, 72px);
+    padding: 4px 24px;
+  }
+
+  .np-cz__ura {
+    font-size: clamp(26px, 5cqh, 36px);
+  }
+
+  .np-cz__telo {
+    display: grid;
+    grid-template-columns: clamp(200px, 27cqw, 360px) minmax(0, 1fr);
+  }
+
+  .np-cz__miza {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 8px;
+    padding: clamp(12px, 3cqh, 32px) 24px;
+    border-bottom: 0;
+    border-right: 1px solid var(--barva-crta);
+  }
+
+  .np-cz__stevilka {
+    font-size: clamp(120px, min(42cqh, 21cqw), 320px);
+  }
+
+  .np-cz__stanje {
+    gap: 8px;
+    padding: 8px 0 0;
+  }
+
+  .np-cz__desno {
+    justify-content: center;
+    gap: clamp(8px, 2.4cqh, 16px);
+    padding: clamp(12px, 3cqh, 32px) clamp(24px, 3.4cqw, 48px);
+  }
+
+  .np-cz__del {
+    font-size: clamp(16px, 3cqh, 20px);
+  }
+
+  /* listek raste z višino zaslona (1024 × 600, 1280 × 800) */
+  .np-cz__ime {
+    font-size: clamp(18px, 3.6cqh, 30px);
+  }
+
+  .np-cz__klub {
+    font-size: clamp(13px, 2.2cqh, 17px);
+  }
+
+  .np-cz__tabela td {
+    width: clamp(48px, 6.4cqw, 80px);
+    font-size: clamp(22px, 5cqh, 40px);
+  }
+
+  .np-cz__tabela .np-cz__skupaj,
+  .np-cz__tabela .np-cz__tabela-skupaj {
+    width: clamp(64px, 8cqw, 104px);
+  }
+
+  .np-cz__tabela .np-cz__skupaj {
+    font-size: clamp(30px, 7cqh, 56px);
+  }
+
+  .np-cz__pod {
+    font-size: clamp(14px, 2.4cqh, 18px);
+  }
+
+  .np-cz__caka {
+    font-size: clamp(22px, 4.4cqh, 34px);
+  }
+
+  .np-cz__sodnik {
+    min-height: clamp(52px, 11cqh, 80px);
+    padding: 8px 24px;
+    font-size: clamp(18px, 3.8cqh, 26px);
   }
 }

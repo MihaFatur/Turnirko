@@ -49,6 +49,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -83,6 +84,7 @@ import si.turnirko.modeli.TipTekmeSrecanja;
 import si.turnirko.modeli.Turnir;
 import si.turnirko.repozitoriji.KaderEkipeRepozitorij;
 import si.turnirko.repozitoriji.NapravaMizeRepozitorij;
+import si.turnirko.repozitoriji.NizRepozitorij;
 import si.turnirko.repozitoriji.PostavaSrecanjaRepozitorij;
 import si.turnirko.repozitoriji.PotekTekmeRepozitorij;
 import si.turnirko.repozitoriji.PotekTekmeSrecanjaRepozitorij;
@@ -131,6 +133,10 @@ public class NapraveStoritev {
     private final LastnistvoStoritev lastnistvo;
     private final Zaklepi zaklepi;
     private final OmejevalnikPoskusov omejevalnik;
+    private final NizRepozitorij nizRepozitorij;
+    /* sodnik naslednje tekme na prosti mizi (isti izracun kot stran Mize); MizeStoritev
+       uporablja to storitev za poteke na mizah, zato je odvisnost lena */
+    private final MizeStoritev mize;
     private final TransactionTemplate transakcija;
     private final SecureRandom nakljucje = new SecureRandom();
 
@@ -142,6 +148,7 @@ public class NapraveStoritev {
                            KaderEkipeRepozitorij kaderRepozitorij, TekmaStoritev tekmaStoritev,
                            SrecanjeStoritev srecanjeStoritev,
                            LastnistvoStoritev lastnistvo, Zaklepi zaklepi, OmejevalnikPoskusov omejevalnik,
+                           NizRepozitorij nizRepozitorij, @Lazy MizeStoritev mize,
                            PlatformTransactionManager transakcije) {
         this.napravaRepozitorij = napravaRepozitorij;
         this.potekRepozitorij = potekRepozitorij;
@@ -158,6 +165,8 @@ public class NapraveStoritev {
         this.lastnistvo = lastnistvo;
         this.zaklepi = zaklepi;
         this.omejevalnik = omejevalnik;
+        this.nizRepozitorij = nizRepozitorij;
+        this.mize = mize;
         this.transakcija = new TransactionTemplate(transakcije);
     }
 
@@ -818,19 +827,17 @@ public class NapraveStoritev {
         Tekma naMizi = tekmaRepozitorij.naMizahTurnirjev(skupina.idji()).stream()
                 .filter(t -> t.naMizi(n.getMiza())).findFirst().orElse(null);
         if (naMizi == null) {
+            MizeStoritev.ProstaMiza prosta = vklopljeno ? mize.prostaMiza(glavni.getId(), n.getMiza()) : null;
             return new NapravaDto.Stanje(n.getMiza(), ime, vklopljeno, cas, null, null,
-                    vklopljeno ? null : IZKLOPLJENO, zadnja);
+                    vklopljeno ? null : IZKLOPLJENO, zadnja,
+                    prosta == null || prosta.prostaOd() == null ? null : vMilisekunde(prosta.prostaOd()),
+                    prosta == null ? null : prosta.sodnik());
         }
         if (!vklopljeno) {
             return new NapravaDto.Stanje(n.getMiza(), ime, false, cas, null, null, IZKLOPLJENO, zadnja);
         }
         Tekma t = tekmaRepozitorij.najdiZVsem(naMizi.getId()).orElseThrow();
-        String oznakaSkupine = t.getIdSkupina() == null ? null
-                : skupinaRepozitorij.findById(t.getIdSkupina()).map(s -> s.getOznaka()).orElse(null);
-        String del = del(t, oznakaSkupine);
-        if (t.getFaza() == FazaTekme.SKUPINA) {
-            del = del + " · " + t.getKolo() + ". kolo";
-        }
+        String del = delZKolom(t);
         if (t.getDogodek().jeEkipno()) {
             Srecanje s = srecanjeRepozitorij.najdiZaTekmo(t.getId()).orElse(null);
             return s == null
@@ -918,8 +925,11 @@ public class NapraveStoritev {
             if (t == null || t.getStatus() != StatusTekme.KONCANA) {
                 return null;
             }
+            // ekipno: samo izid ekip (lastnik 14. 12. 2026), brez tekem srecanja
             return new NapravaDto.Zadnja(t.getId(), ime(t.getPrijava1()), ime(t.getPrijava2()),
-                    t.getDobljeniNizi1(), t.getDobljeniNizi2(), true, false);
+                    t.getDobljeniNizi1(), t.getDobljeniNizi2(), true, false,
+                    t.getDogodek().getIme(), delZKolom(t), igralec(t.getPrijava1()), igralec(t.getPrijava2()),
+                    List.of(), zmagovalec(t), false, false, false, 0, 0, milisekunde(t.getKoncanaOb()), null);
         }
         if (z == null) {
             return null;
@@ -928,8 +938,41 @@ public class NapraveStoritev {
         if (t == null || t.getStatus() != StatusTekme.KONCANA) {
             return null;
         }
+        boolean brezBoja = t.getIzidTip() == IzidTekme.BREZ_BOJA;
+        // uradne tocke nizov (tudi po popravku organizatorja); brez boja jih ni
+        List<NizVnos> tocke = brezBoja ? List.of()
+                : nizRepozitorij.findByTekmaIdOrderByZaporednaStAsc(t.getId()).stream()
+                        .map(x -> new NizVnos(x.getTocke1(), x.getTocke2())).toList();
+        // kartoni niso del uradnega izida: so samo na poteku naprave
+        PotekDto p = izJson(z.getStanje());
+        Long trajanje = brezBoja || z.getZacetekOb() == null || z.getKoncanoOb() == null ? null
+                : Duration.between(z.getZacetekOb(), z.getKoncanoOb()).toMillis();
         return new NapravaDto.Zadnja(t.getId(), ime(t.getPrijava1()), ime(t.getPrijava2()),
-                t.getDobljeniNizi1(), t.getDobljeniNizi2(), false, t.getIzidTip() == IzidTekme.BREZ_BOJA);
+                t.getDobljeniNizi1(), t.getDobljeniNizi2(), false, brezBoja,
+                t.getDogodek().getIme(), delZKolom(t), igralec(t.getPrijava1()), igralec(t.getPrijava2()),
+                tocke, zmagovalec(t), t.getIzidTip() == IzidTekme.PREDAJA,
+                p.rumeni1(), p.rumeni2(), p.rdeci1(), p.rdeci2(), milisekunde(t.getKoncanaOb()), trajanje);
+    }
+
+    /* 1 ali 2 po strani zmagovalca; 0 = zmagovalec ni znan. */
+    private static int zmagovalec(Tekma t) {
+        if (t.getZmagovalec() == null) {
+            return 0;
+        }
+        return t.getPrijava1() != null && t.getZmagovalec().getId().equals(t.getPrijava1().getId()) ? 1 : 2;
+    }
+
+    private static Long milisekunde(LocalDateTime cas) {
+        return cas == null ? null : vMilisekunde(cas);
+    }
+
+    /* Del tekmovanja za glavo naprave in listek zadnje tekme (»Skupina 3 · 2. kolo«,
+       »polfinale«). */
+    private String delZKolom(Tekma t) {
+        String oznakaSkupine = t.getIdSkupina() == null ? null
+                : skupinaRepozitorij.findById(t.getIdSkupina()).map(s -> s.getOznaka()).orElse(null);
+        String del = del(t, oznakaSkupine);
+        return t.getFaza() == FazaTekme.SKUPINA ? del + " · " + t.getKolo() + ". kolo" : del;
     }
 
     /* Ime za del tekmovanja kot na strani Mize; zadnje kolo veje za izlocilni del. */

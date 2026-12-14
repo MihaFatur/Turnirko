@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { opisNapake } from '../api/odjemalec'
 import { ZnakTurnirko } from '../komponente/Postavitev'
 import { DOLZINA_KODE, VRSTE_TIPKOVNICE, kodaIzQr, ociscenaKoda } from '../pomozno/kodaNaprave'
+import { uraMinute, useZdaj, zamikIzGlave } from '../pomozno/uraNaprave'
 
 type Stanje = 'vpis' | 'povezujem' | 'napaka'
 
@@ -211,18 +212,25 @@ export function PovezavaZaslon({ naslov, podnaslov, neposlani = [], zacetnaKoda,
 /* »1 znak«, »2 znaka«, »3 znaki«, »5 znakov« */
 const znakov = (n: number) => `${n} ${n === 1 ? 'znak' : n === 2 ? 'znaka' : n <= 4 ? 'znaki' : 'znakov'}`
 
-/* Ura v kotu: ure in minute, dvopičje utripa vsako sekundo. */
-function Ura() {
-  const [zdaj, nastaviZdaj] = useState(() => new Date())
+/* Ura v kotu: ure in minute, dvopičje utripa vsako sekundo. Teče po uri strežnika v
+   slovenskem času (pomozno/uraNaprave.ts): ura in pas tablice sta lahko napačna. */
+export function Ura({ zamik: zunanji, razred = 'np-pov__ura' }: { zamik?: number; razred?: string }) {
+  const [izGlave, nastaviIzGlave] = useState(0)
   useEffect(() => {
-    const c = window.setInterval(() => nastaviZdaj(new Date()), 1000)
-    return () => window.clearInterval(c)
-  }, [])
-  const hh = String(zdaj.getHours()).padStart(2, '0')
-  const mm = String(zdaj.getMinutes()).padStart(2, '0')
+    if (zunanji !== undefined) return
+    let zivo = true
+    void zamikIzGlave().then((z) => {
+      if (zivo && z !== null) nastaviIzGlave(z)
+    })
+    return () => {
+      zivo = false
+    }
+  }, [zunanji])
+  const zdaj = useZdaj(zunanji ?? izGlave)
+  const { hh, mm } = uraMinute(zdaj)
   return (
-    <time className="np-pov__ura" dateTime={`${hh}:${mm}`} aria-label={`Ura ${hh}:${mm}`}>
-      {hh}<span className={'np-pov__dvopicje' + (zdaj.getSeconds() % 2 ? ' np-pov__dvopicje--ugasnjeno' : '')}>:</span>{mm}
+    <time className={razred} dateTime={`${hh}:${mm}`} aria-label={`Ura ${hh}:${mm}`}>
+      {hh}<span className={'np-pov__dvopicje' + (Math.floor(zdaj / 1000) % 2 ? ' np-pov__dvopicje--ugasnjeno' : '')}>:</span>{mm}
     </time>
   )
 }

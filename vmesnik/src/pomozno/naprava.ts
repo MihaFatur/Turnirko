@@ -114,8 +114,10 @@ export function kazenRdecega(n: number): number {
   return n === 1 ? 1 : n === 2 ? 2 : 0
 }
 
-export const rdeci = (p: PotekDto, s: Stran) => (s === 1 ? p.rdeci1 : p.rdeci2)
-export const rumeni = (p: PotekDto, s: Stran) => (s === 1 ? p.rumeni1 : p.rumeni2)
+/* Kartoni igralca: potek tekme ali listek zadnje tekme na zaslonu čakanja. */
+export type Kartoni = Pick<PotekDto, 'rumeni1' | 'rumeni2' | 'rdeci1' | 'rdeci2'>
+export const rdeci = (p: Kartoni, s: Stran) => (s === 1 ? p.rdeci1 : p.rdeci2)
+export const rumeni = (p: Kartoni, s: Stran) => (s === 1 ? p.rumeni1 : p.rumeni2)
 export const timeout = (p: PotekDto, s: Stran) => (s === 1 ? p.timeout1 : p.timeout2)
 /* Niz, v katerem je bil time-out vzet (null tudi pri zapisih pred listkom, 8. 12. 2026). */
 export const timeoutNiz = (p: PotekDto, s: Stran): number | null => (s === 1 ? p.timeoutNiz1 : p.timeoutNiz2) ?? null
