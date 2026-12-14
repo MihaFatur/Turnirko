@@ -36,6 +36,7 @@ import {
   type KoloSkupine,
   type StanjeSkupine,
 } from '../pomozno/skupine'
+import { zabelezi } from '../pomozno/statistika'
 import { useTelefon } from '../pomozno/telefon'
 import { useTekmaVZivo } from '../pomozno/vZivo'
 import { KrogOkno } from './KrogOkno'
@@ -105,7 +106,9 @@ export function SkupinePregled({
 
   const odpriKrog = (skupina: Skupina, idPrijave: number) => {
     const krog = krogClana(skupina.dto, idPrijave)
-    if (krog) nastaviOdprtKrog({ skupina, krog })
+    if (!krog) return
+    nastaviOdprtKrog({ skupina, krog })
+    zabelezi('izracun-kroga-odprt', { kje: 'skupine' })
   }
 
   const okno = odprtKrog && (
