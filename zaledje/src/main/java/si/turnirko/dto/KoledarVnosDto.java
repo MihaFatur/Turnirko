@@ -37,6 +37,8 @@ public record KoledarVnosDto(
         // Klub lastnik tekmovanja; skupina filtra na strani koledarja.
         String klub,
         StatusTekmovanja status,
+        // Samo turnir: datum je mimo, odigranega ni nic (kot TurnirDto).
+        boolean cakaNaRezultate,
         List<Par> srecanja
 ) {
 

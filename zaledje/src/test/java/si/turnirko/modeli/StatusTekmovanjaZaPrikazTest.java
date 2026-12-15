@@ -4,6 +4,8 @@
 package si.turnirko.modeli;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 
@@ -43,5 +45,19 @@ class StatusTekmovanjaZaPrikazTest {
                 StatusTekmovanja.zaPrikaz(StatusTekmovanja.PRIPRAVA, DANES.plusDays(9), DANES));
         assertEquals(StatusTekmovanja.ZAKLJUCEN,
                 StatusTekmovanja.zaPrikaz(StatusTekmovanja.ZAKLJUCEN, DANES.plusDays(9), DANES));
+    }
+
+    /* Turnir, ki je mimo in nima nicesar odigranega, ni vec "v pripravi". Zadnji dan
+       se se igra; turnir brez datuma in zrebani turnir nista pozabljena. */
+    @Test
+    void pretekliTurnirBrezZrebaCakaNaRezultate() {
+        assertTrue(StatusTekmovanja.cakaNaRezultate(StatusTekmovanja.PRIPRAVA, DANES.minusDays(1), null, DANES));
+        assertFalse(StatusTekmovanja.cakaNaRezultate(StatusTekmovanja.PRIPRAVA, DANES, null, DANES));
+        assertFalse(StatusTekmovanja.cakaNaRezultate(
+                StatusTekmovanja.PRIPRAVA, DANES.minusDays(1), DANES, DANES));
+        assertFalse(StatusTekmovanja.cakaNaRezultate(StatusTekmovanja.PRIPRAVA, null, null, DANES));
+        assertFalse(StatusTekmovanja.cakaNaRezultate(StatusTekmovanja.V_TEKU, DANES.minusDays(1), null, DANES));
+        assertFalse(StatusTekmovanja.cakaNaRezultate(
+                StatusTekmovanja.ZAKLJUCEN, DANES.minusDays(1), null, DANES));
     }
 }

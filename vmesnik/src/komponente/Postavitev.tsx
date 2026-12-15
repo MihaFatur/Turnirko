@@ -36,6 +36,7 @@ import { igralciApi, racuniApi } from '../api/zahteve'
 import { useAvtentikacija } from '../avtentikacija/AvtentikacijaKontekst'
 import { useBelezenjeIzvora } from '../pomozno/izvor'
 import { useTelefon } from '../pomozno/telefon'
+import { prednaloziStrani } from '../strani/lene'
 import { GlavaTelefonaKontekst, type Nazaj } from './GlavaTelefona'
 import {
   IkonaDomov,
@@ -44,10 +45,16 @@ import {
   IkonaTurnirji,
   IkonaVec,
 } from './IkoneNavigacije'
-import { Maskota } from './Maskota'
+import { lenaKomponenta } from './lenaKomponenta'
 import { MejaNapak } from './MejaNapak'
 import { UporabniskiMeni } from './UporabniskiMeni'
 import { UvodnaAnimacija } from './UvodnaAnimacija'
+
+/* Maskota s prizori nastopi šele po nekaj deset sekundah in samo gostu oz.
+   igralcu brez Premium, zato glava nanjo ne čaka. */
+const Maskota = lenaKomponenta(() => import('./Maskota').then((m) => m.Maskota), {
+  osveziObNoviRazlicici: false,
+})
 
 interface Povezava {
   pot: string
@@ -156,6 +163,7 @@ export function Postavitev() {
      čaka na potrditev; tam mu stran pojasni, zakaj profila še ni. */
   const jePrijavljenIgralec = uporabnik?.vloga === 'IGRALEC'
   const jeUrejevalec = jeAdmin || jeOrganizator
+  useEffect(() => prednaloziStrani(jeUrejevalec), [jeUrejevalec])
   /* »Nadzorno ploščo« vidi tudi račun organizatorja, ki še čaka na
      potrditev - stran mu razloži, kaj čaka. */
   const imaNadzornoPlosco = uporabnik?.vloga === 'ORGANIZATOR'

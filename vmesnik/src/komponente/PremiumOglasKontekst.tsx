@@ -34,10 +34,15 @@ import {
 } from '../pomozno/premiumOglas'
 import { type IzvorRegistracije, zabelezi } from '../pomozno/statistika'
 import { useUvodKoncan } from '../pomozno/uvod'
+import { lenaKomponenta } from './lenaKomponenta'
 import { PozivRacuna } from './PozivRacuna'
-import { type IzidOglasa, PremiumOglas } from './PremiumOglas'
-import { PrijavaOkno } from './PrijavaOkno'
+import type { IzidOglasa } from './PremiumOglas'
+import { PrijavaOkno } from './PrijavaOknoLeno'
 import type { IgralecZaSpremljanje, LigaZaSpremljanje, PredizbranIgralec } from './RegistracijaTok'
+
+/* Oglas z vsemi tremi različicami in prizori se prenese šele ob odprtju: večina
+   gledalcev ga nikoli ne vidi. Brez povezave ga pač ni. */
+const PremiumOglas = lenaKomponenta(() => import('./PremiumOglas').then((m) => m.PremiumOglas))
 
 /* Registracija gosta z drugega mesta kot oglas: kratka pot (brez korakov
    »Vloga« in »Paket«: igralec, brezplačno s preizkusom) in po želji igralec,

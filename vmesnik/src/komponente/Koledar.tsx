@@ -362,7 +362,7 @@ export function VrsticaKoledarja({
           <span className="koledar-vnos__ime">{vnos.ime}</span>
           <span className="koledar-vnos__meta">{opisVnosa(vnos)}</span>
         </span>
-        <ZnackaStatusa status={vnos.status} />
+        <ZnackaStatusa status={vnos.status} caka={vnos.cakaNaRezultate} />
       </Link>
 
       {sPari && vnos.srecanja.length > 0 && (

@@ -12,7 +12,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { useAvtentikacija } from '../avtentikacija/AvtentikacijaKontekst'
-import { PredalPomoci } from './PredalPomoci'
+import { lenaKomponenta } from '../komponente/lenaKomponenta'
+
+/* Navodila prenese šele, kdor jih odpre. Brez samodejne osvežitve ob novi
+   različici: predal se odpre sredi dela, vpisano v obrazcu mora ostati. */
+const PredalPomoci = lenaKomponenta(() => import('./PredalPomoci').then((m) => m.PredalPomoci), {
+  osveziObNoviRazlicici: false,
+})
 
 export interface MestoVPomoci {
   clanek: string

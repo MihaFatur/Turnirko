@@ -129,6 +129,19 @@
   vnosa): pri uvoženi zgodovini je slednji za vseh 183 tisoč zapisov isti dan,
   zato je črta pokazala štirinajst let kot zadnje leto, premik mesta pa se je
   meril proti točki znotraj uvoza.
+- **»Zadnji izidi«** (15. 12. 2026; `ZadnjiIzidiStoritev`, `GET /domov/zadnji-izidi`,
+  `komponente/ZadnjiIzidi.tsx`) stojijo pod »Moj igralec« in nad Lestvico: do štiri
+  tekmovanja po dnevu igranja (ne vnosa), liga s srečanji zadnjega kola, turnir z
+  zmagovalci kategorij. Premisleki:
+  - **Za vse gledalce isto**, zato iz `PredpomnilnikBranja`; osebnega izbora ne dodaj sem.
+  - **Nazaj največ 45 dni**; ko se ne igra, je seznam prazen in sklopa ni.
+  - **Srečanje z datumom v prihodnosti izpade** (napačno vpisani termini v uvozu).
+  - **Kolo se razvleče do štirih dni** (`DNI_ENEGA_KOLA`); številka kola se izpiše le,
+    če je pri vseh prikazanih srečanjih ista.
+  - **Turnir dobi mesto med ligami**, če se je igral v zadnjih 14 dneh: lig je v sezoni
+    deset in bi sobotni turnir sicer izrinile.
+  - Vrste uvodne animacije (`vrsteUvoda`) štejejo tudi ta sklop.
+  Varuje `ZadnjiIzidiTest`.
 - **Naključni par v sklopu »Ena na ena« ima vsaj eno medsebojno tekmo**
   (`StatistikaStoritev.nakljucniPar`, `GET /dvoboj/nakljucni`): izid 0 : 0 o
   igralcih ne pove ničesar. Žreb teče po **igralcih** in ne po tekmah —

@@ -9,6 +9,7 @@
    notranji stik bi celo ekipo tiho izpustil iz mreze in skupin (V28). */
 package si.turnirko.repozitoriji;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -150,6 +151,41 @@ public interface PrijavaRepozitorij extends JpaRepository<Prijava, Long> {
             ORDER BY p.dogodek.id, p.id
             """)
     List<Object[]> imenaZmagovalcevTurnirja(Long idTurnir);
+
+    /* Zmagovalci zakljucenih dogodkov enega turnirja: [idDogodek, ime, priimek,
+       ime2, priimek2, imeEkipe] - vrstica kategorije na strani turnirja. Za razliko
+       od zmagovalciTurnirja zajame tudi ekipne dogodke. */
+    @Query("""
+            SELECT p.dogodek.id, i.ime, i.priimek, i2.ime, i2.priimek,
+                   COALESCE(e.ime, CONCAT(ek.ime, ' ', e.zaporedna)) FROM Prijava p
+            LEFT JOIN p.igralec i
+            LEFT JOIN p.igralec2 i2
+            LEFT JOIN p.ekipa e LEFT JOIN e.klub ek
+            WHERE p.koncnoMesto = 1 AND p.dogodek.turnir.id = :idTurnir
+              AND p.dogodek.status = si.turnirko.modeli.StatusTekmovanja.ZAKLJUCEN
+            ORDER BY p.dogodek.id, p.id
+            """)
+    List<Object[]> zmagovalciDogodkovTurnirja(Long idTurnir);
+
+    /* Zmagovalci zakljucenih dogodkov turnirjev, ki so se igrali v obdobju (oba
+       dneva vkljucno): [idTurnir, imeTurnirja, datumZacetka, datumKonca, idDogodek,
+       imeDogodka, ime, priimek, ime2, priimek2, imeEkipe] - "Zadnji izidi" domace
+       strani. */
+    @Query("""
+            SELECT t.id, t.ime, t.datumZacetka, t.datumKonca, d.id, d.ime,
+                   i.ime, i.priimek, i2.ime, i2.priimek,
+                   COALESCE(e.ime, CONCAT(ek.ime, ' ', e.zaporedna)) FROM Prijava p
+            JOIN p.dogodek d JOIN d.turnir t
+            LEFT JOIN p.igralec i
+            LEFT JOIN p.igralec2 i2
+            LEFT JOIN p.ekipa e LEFT JOIN e.klub ek
+            WHERE p.koncnoMesto = 1
+              AND d.status = si.turnirko.modeli.StatusTekmovanja.ZAKLJUCEN
+              AND t.datumZacetka <= :doKdaj
+              AND COALESCE(t.datumKonca, t.datumZacetka) >= :od
+            ORDER BY t.id, d.id, p.id
+            """)
+    List<Object[]> zmagovalciTurnirjevVObdobju(LocalDate od, LocalDate doKdaj);
 
     /* Zmagovalci (1. mesto) posameznih dogodkov ENEGA turnirja, z imenom
        dogodka - za vrstico "Prvi naslov" na zavihku statistike. Pri dvojicah

@@ -10,6 +10,16 @@
   `LigaDto` nosijo prikazni `status`; `dejanskiStatus` nosi dejanskega, po katerem
   vmesnik odloča o kontrolah. Storitve in prehodi berejo SAMO dejanski status
   (entiteta), nikoli `zaPrikaz`.
+- **»Čaka na rezultate« je napis, ne status** (15. 12. 2026;
+  `StatusTekmovanja.cakaNaRezultate`, polje `cakaNaRezultate` v `TurnirDto` in
+  `KoledarVnosDto`): turnir, ki je dejansko še `PRIPRAVA` (žreba ni) in mu je
+  zadnji dan minil, bi gledalcu z »V pripravi« povedal, da se šele začne.
+  Organizator ga sme urejati in žrebati kot prej — po tem polju ne odloča nič
+  drugega. Vsaka nova značka statusa turnirja dobi `caka`
+  (`ZnackaStatusa`/`StatusMobi`/`ZnackaVNaslovu`).
+- **Zmagovalec kategorije stoji ob njej na strani turnirja** (`DogodekDto.zmagovalec`,
+  samo `GET /turnirji/{id}/dogodki`; drugod prazen). Ime sestavi `ImeZmagovalca`
+  (igralec, par ali ekipa), ena skupinska poizvedba za ves turnir.
 - **Seznam turnirjev gostu in igralcu ne kaže turnirjev »V pripravi«, ki so
   več kot 7 dni daleč** (`VidnostTurnirja`, `GET /turnirji`; odločitev lastnika,
   23. 10. 2026 — koledar sezone prinese ~50 turnirjev za vse leto naprej in bi

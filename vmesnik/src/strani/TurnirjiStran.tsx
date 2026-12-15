@@ -530,7 +530,7 @@ function VrsticaTurnirja({ turnir, danes = false }: { turnir: TurnirDto; danes?:
       <span className="vrstica__mono">
         {oblikujObdobje(turnir.datumZacetka, turnir.datumKonca) || '—'}
       </span>
-      <ZnackaStatusa status={turnir.status} />
+      <ZnackaStatusa status={turnir.status} caka={turnir.cakaNaRezultate} />
     </Link>
   )
 }
@@ -581,7 +581,7 @@ function VrsticaTurnirjaMobi({ turnir, danes = false }: { turnir: TurnirDto; dan
           />
         )}
       </span>
-      <StatusMobi status={turnir.status} />
+      <StatusMobi status={turnir.status} caka={turnir.cakaNaRezultate} />
     </Link>
   )
 }

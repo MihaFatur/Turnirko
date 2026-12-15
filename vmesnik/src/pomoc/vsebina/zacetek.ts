@@ -87,6 +87,11 @@ export const ZACETEK: Clanek[] = [
         besedilo:
           'Žreb lahko narediš že nekaj dni pred turnirjem. Dejansko je kategorija takrat že v teku (prijave so zaprte), gledalec pa do dneva turnirja še vedno vidi **V pripravi** — sicer bi turnir, ki se še ni začel, na seznamu stal med tekočimi. Isto velja za ligo do datuma prvega kola. Ti vidiš kontrole po dejanskem stanju.',
       },
+      {
+        tip: 'odstavek',
+        besedilo:
+          'Turnir, ki mu je datum minil, žreba pa v Turnirku ni, ima napis **Čaka na rezultate**. Rezultate lahko vneseš tudi za nazaj: prijave, žreb in vnos delujejo kot sicer.',
+      },
       { tip: 'razdelek', id: 'zakljucek', naslov: 'Kdaj se kaj zaključi' },
       {
         tip: 'seznam',

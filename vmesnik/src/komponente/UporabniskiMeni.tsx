@@ -13,7 +13,7 @@ import { useAvtentikacija } from '../avtentikacija/AvtentikacijaKontekst'
 import { OZNAKE_VLOGA } from '../api/tipi'
 import { usePomocNeobvezno } from '../pomoc/PomocKontekst'
 import { ObvestilaOkno } from './ObvestilaOkno'
-import { PrijavaOkno } from './PrijavaOkno'
+import { PrijavaOkno } from './PrijavaOknoLeno'
 
 type PrijavaNacin = 'prijava' | 'koda'
 

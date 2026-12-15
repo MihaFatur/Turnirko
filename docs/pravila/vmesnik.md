@@ -25,6 +25,23 @@
   Podatke nosijo **vrstice s črtami**, nikoli mreže zaobljenih kartic; pas
   kazalnikov nadomešča kolofon (oznaka mono ↔ vrednost mono).
   Natančne makete zaslonov so `*.dc.html` v isti mapi.
+- **Strani se prenesejo, ko jih kdo odpre** (15. 12. 2026; prej en kos 537 KB gzip, zdaj
+  136 KB za vhod). Pravila:
+  - **Nova stran gre v `strani/lene.tsx`** in se od tam uvozi v `App.tsx`; neposreden uvoz
+    strani jo vrne v vhodni kos. Izjema je `DomacaStran` (vhod gledalca).
+  - **`PrijavaOkno` samo prek `PrijavaOknoLeno`**, predal pomoči in besedila namigov prek
+    `pomoc/Namig` oz. `PomocKontekst` — navodil (47 KB) gost ne sme prenašati.
+  - **Uporabi `lenaKomponenta`, ne `React.lazy`**: že preneseni del izriše takoj (brez
+    utripa in z ohranjenim drsenjem ob »nazaj«), po novi objavi pa stran enkrat osveži.
+    Kos, ki se odpre sredi vnosa (okno, pomoč), samodejne osvežitve NE sme imeti.
+  - `prednaloziStrani` 2,5 s po odprtju v ozadju prenese strani, kamor gre gledalec najprej
+    (ob varčevanju s podatki ne).
+  - Slog ostaja ena datoteka (`slog.css`).
+- **Nova stran se odpre na vrhu** (15. 12. 2026, `pomozno/drsenjeNaVrh`, klican v `App`):
+  brez tega je gledalec ob kliku na povezavo pristal sredi strani, ki je bila že v
+  predpomnilniku. Skoči samo ob menjavi POTI; `?ekipa=`, `?prvi=` in sidra so ista stran.
+  »Nazaj« in »naprej« mesto vrne brskalnik. Posamezna stran na vrh ne skače sama; če ima
+  sidro, ga poišče v `useEffect` (teče po skoku na vrh).
 - Pisave (tri družine, nič več): `Bricolage Grotesque` display, `Karla` telo,
   `IBM Plex Mono` oznake/številke. Lokalno vgrajene prek `@fontsource` v
   `main.tsx` — brez zunanjih klicev, da vmesnik dela tudi brez interneta v

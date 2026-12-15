@@ -429,7 +429,7 @@ export function TurnirStran() {
           {/* Preklopnik je beseda in ne ikona »i« (DESIGN.md: ikona ne
               nadomesti besede); isti gumb kot »Išči« ob naslovu seznamov. */}
           <div className="naslov-mobi__vrsta naslov-mobi__vrsta--preklop">
-            <ZnackaVNaslovu status={podatki.status} />
+            <ZnackaVNaslovu status={podatki.status} caka={podatki.cakaNaRezultate} />
             <button
               type="button"
               className="glava-telefon__gumb glava-telefon__gumb--preklop"
@@ -544,7 +544,7 @@ export function TurnirStran() {
         </div>
         <div>
           <div className="stran-glava__dejanja">
-            <ZnackaStatusa status={podatki.status} />
+            <ZnackaStatusa status={podatki.status} caka={podatki.cakaNaRezultate} />
             {/* Popravek osnovnih podatkov samo v pripravi: po zrebu je turnir zaklenjen,
                 zato gleda dejanski status, ne prikaznega (zreb pred datumom je "V pripravi"). */}
             {smem && podatki.dejanskiStatus === 'PRIPRAVA' && (
@@ -688,6 +688,7 @@ export function TurnirStran() {
                       {dogodek.starostnaKategorija && ` · ${dogodek.starostnaKategorija}`}
                       {` · na ${dogodek.privzetoSteviloNizov} ${sklonNizov(dogodek.privzetoSteviloNizov)}`}
                     </span>
+                    <ZmagovalecKategorije dogodek={dogodek} />
                   </span>
                   <span className="znacka znacka--sistem">
                     {OZNAKE_SISTEM_KRATKO[dogodek.sistemTekmovanja]}
@@ -736,12 +737,25 @@ function VrsticaKategorije({ dogodek }: { dogodek: DogodekDto }) {
       <span className="vrstica-mobi__telo">
         <span className="vrstica-mobi__ime">{dogodek.ime}</span>
         <span className="vrstica-mobi__meta">{meta}</span>
+        <ZmagovalecKategorije dogodek={dogodek} />
         {dogodek.status === 'V_TEKU' && (
           <PalicaMobi odigranih={dogodek.odigranihTekem} vseh={dogodek.vsehTekem} />
         )}
       </span>
       <StatusMobi status={dogodek.status} />
     </Link>
+  )
+}
+
+/* Kdo je kategorijo dobil: odgovor, zaradi katerega gledalec po turnirju pride na
+   stran. Prej je vrstica povedala samo »Zaključen« in po ime je moral odpreti vsako
+   kategorijo. »1. mesto« in ne »zmagovalec«, ker velja za igralko, par in ekipo. */
+function ZmagovalecKategorije({ dogodek }: { dogodek: DogodekDto }) {
+  if (!dogodek.zmagovalec) return null
+  return (
+    <span className="zmagovalec-kategorije">
+      <span className="zmagovalec-kategorije__mesto">1. mesto</span> {dogodek.zmagovalec}
+    </span>
   )
 }
 

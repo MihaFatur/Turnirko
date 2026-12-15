@@ -30,6 +30,13 @@
   vloži v isti `.jar`; `SpletniVmesnik` ga postreže in vsako pot, ki ni
   datoteka in ne začne z `api/`, vrne kot `index.html` (sicer osvežitev na
   `/turnirji/1` vrne 404). Privzeti prevod ostane brez vmesnika, da je hiter.
+- **Datoteke vmesnika brskalnik shrani** (15. 12. 2026, `SpletniVmesnik`): `/assets/**`
+  ima v imenu zgostitev vsebine, zato `max-age=31536000, immutable`; vse drugo
+  (`index.html`, `sw.js`, ikone) `no-cache`, da nova različica velja takoj. Prej je
+  varnostna veriga na vse dala `no-store` in telefon je ob vsakem obisku znova prenesel
+  ves vmesnik. **Manjkajoča datoteka pod `/assets/` je 404 in nikoli `index.html`** —
+  po objavi odprta stran išče stari kos in mora to izvedeti (gl. vmesnik.md, lene strani).
+  Datoteke s stalnim imenom v `/assets/` ne dajaj. Varuje `SpletniVmesnikTest`.
 - **Naslov in predogled povezave sestavi strežnik** (okt 2026, paket
   `splet`): `StraniKontroler` za `/lige/{id}` (z `?ekipa=` je naslov
   ekipa), `/turnirji/{id}`, `/dogodki/{id}`, `/srecanja/{id}`,

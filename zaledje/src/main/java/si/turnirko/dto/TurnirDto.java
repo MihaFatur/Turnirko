@@ -19,6 +19,9 @@ public record TurnirDto(
         // Dejanski status (entiteta) po katerem vmesnik odloca o urejanju; prikazni je
         // lahko drugacen (zreb pred datumom je "V pripravi", a dejansko ze V_TEKU).
         StatusTekmovanja dejanskiStatus,
+        // Datum je mimo, odigranega pa v aplikaciji ni nic: namesto "V pripravi"
+        // vmesnik pokaze "Caka na rezultate" (StatusTekmovanja.cakaNaRezultate).
+        boolean cakaNaRezultate,
         String opombe,
         // raven tekmovanja doloci tezo tekem v Turnirko ratingu
         RavenTekmovanja raven,
@@ -88,6 +91,8 @@ public record TurnirDto(
                 turnir.getDatumKonca(),
                 StatusTekmovanja.zaPrikaz(turnir.getStatus(), turnir.getDatumZacetka()),
                 turnir.getStatus(),
+                StatusTekmovanja.cakaNaRezultate(turnir.getStatus(), turnir.getDatumZacetka(),
+                        turnir.getDatumKonca()),
                 turnir.getOpombe(),
                 turnir.getRaven(),
                 turnir.getUstvaril() != null ? turnir.getUstvaril().getId() : null,

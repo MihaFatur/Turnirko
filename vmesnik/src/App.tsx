@@ -1,5 +1,6 @@
 /* Usmerjanje med stranmi. Vse strani so ogrnjene v skupno postavitev
-   (glava z navigacijo + vsebina). Strani za urejanje (igralci, šifranti)
+   (glava z navigacijo + vsebina). Razen domace se vsaka prenese sele ob
+   odprtju (strani/lene.tsx). Strani za urejanje (igralci, šifranti)
    so dostopne samo prijavljenemu administratorju; gost je preusmerjen. */
 import { lazy, Suspense, type ReactElement } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
@@ -7,47 +8,53 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { Postavitev } from './komponente/Postavitev'
 import { useAvtentikacija } from './avtentikacija/AvtentikacijaKontekst'
 import { DomacaStran } from './strani/DomacaStran'
-import { TurnirjiStran } from './strani/TurnirjiStran'
-import { TurnirStran } from './strani/TurnirStran'
-import { DogodekStran } from './strani/DogodekStran'
-import { ListkiStran } from './strani/ListkiStran'
-import { SkupniListkiStran } from './strani/SkupniListkiStran'
-import { IzpisStran } from './strani/IzpisStran'
-import { SezonskiZapisnikStran } from './strani/SezonskiZapisnikStran'
-import { IgralciStran } from './strani/IgralciStran'
-import { SifrantiStran } from './strani/SifrantiStran'
-import { LestvicaStran } from './strani/LestvicaStran'
-import { DvobojStran } from './strani/DvobojStran'
-import { KoledarStran } from './strani/KoledarStran'
-import { LigeStran } from './strani/LigeStran'
-import { LigaStran } from './strani/LigaStran'
-import { SrecanjeStran } from './strani/SrecanjeStran'
-import { ListkiSrecanjaStran } from './strani/ListkiSrecanjaStran'
-import { ZapisnikiKolaStran } from './strani/ZapisnikiKolaStran'
-import { BranjeZapisnikovStran } from './strani/BranjeZapisnikovStran'
-import { ZrebMrezeDogodkaStran, ZrebMrezeTurnirjaStran } from './strani/ZrebMrezeStran'
-import { ZrebSkupinDogodkaStran, ZrebSkupinTurnirjaStran } from './strani/ZrebSkupinStran'
-import { ProfilStran } from './strani/ProfilStran'
-import { RacuniStran } from './strani/RacuniStran'
-import { RatingStran } from './strani/RatingStran'
-import { RazlagaRatingaStran } from './strani/RazlagaRatingaStran'
-import { PogojiStran } from './strani/PogojiStran'
-import { OdjavaObvestilStran } from './strani/OdjavaObvestilStran'
-import { UvozStran } from './strani/UvozStran'
-import { NarocninaStran } from './strani/NarocninaStran'
-import { OrganizatorskiPregledStran } from './strani/OrganizatorskiPregledStran'
-import { RegistracijaZakljucenaStran } from './strani/RegistracijaZakljucenaStran'
-import { PomocStran } from './strani/PomocStran'
-import { BranjeListkovStran } from './strani/BranjeListkovStran'
-import { MizeStran } from './strani/MizeStran'
-import { MizeZaslonStran } from './strani/MizeZaslonStran'
-import { SodnikStran } from './strani/SodnikStran'
-import { NapravaStran, PoveziNapravoStran } from './strani/NapravaStran'
-import { MeritevBranjaStran } from './strani/MeritevBranjaStran'
-import { VadnicaStran } from './strani/VadnicaStran'
-import { VadnicaPregledStran } from './strani/VadnicaPregledStran'
-import { VadnicaTiskStran } from './strani/VadnicaTiskStran'
+import {
+  BranjeListkovStran,
+  BranjeZapisnikovStran,
+  DogodekStran,
+  DvobojStran,
+  IgralciStran,
+  IzpisStran,
+  KoledarStran,
+  LestvicaStran,
+  LigaStran,
+  LigeStran,
+  ListkiSrecanjaStran,
+  ListkiStran,
+  MeritevBranjaStran,
+  MizeStran,
+  MizeZaslonStran,
+  NapravaStran,
+  NarocninaStran,
+  OdjavaObvestilStran,
+  OrganizatorskiPregledStran,
+  PogojiStran,
+  PomocStran,
+  PoveziNapravoStran,
+  ProfilStran,
+  RacuniStran,
+  RatingStran,
+  RazlagaRatingaStran,
+  RegistracijaZakljucenaStran,
+  SezonskiZapisnikStran,
+  SifrantiStran,
+  SkupniListkiStran,
+  SodnikStran,
+  SrecanjeStran,
+  TurnirStran,
+  TurnirjiStran,
+  UvozStran,
+  VadnicaPregledStran,
+  VadnicaStran,
+  VadnicaTiskStran,
+  ZapisnikiKolaStran,
+  ZrebMrezeDogodkaStran,
+  ZrebMrezeTurnirjaStran,
+  ZrebSkupinDogodkaStran,
+  ZrebSkupinTurnirjaStran,
+} from './strani/lene'
 import { PomocPonudnik } from './pomoc/PomocKontekst'
+import { useDrsenjeNaVrh } from './pomozno/drsenjeNaVrh'
 
 /* Ovoj, ki stran razkrije samo administratorju; med preverjanjem prijave
    pokaže obvestilo, gosta pa preusmeri na lestvico. */
@@ -180,6 +187,7 @@ const NapravaListekPosnetki = import.meta.env.DEV ? lazy(() => import('./dev/Nap
 const SkupinePosnetki = import.meta.env.DEV ? lazy(() => import('./dev/SkupinePosnetki')) : null
 
 export function App() {
+  useDrsenjeNaVrh()
   return (
     /* Ponudnik pomoči je nad vsemi potmi: gumb »?« deluje tudi na straneh za
        tisk (zunaj Postavitve), predal pa ostane odprt ob menjavi strani. */

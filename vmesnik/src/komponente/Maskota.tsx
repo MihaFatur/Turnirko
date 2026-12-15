@@ -44,7 +44,7 @@ import { izmeriGlavo, sestaviNastop, type Nastop } from '../pomozno/umestitevMas
 import { useUvodKoncan } from '../pomozno/uvod'
 import { izberiPar } from '../pomozno/vrecaMaskote'
 import { PlatnoMaskote } from './MaskotaPrizori'
-import { PrijavaOkno } from './PrijavaOkno'
+import { PrijavaOkno } from './PrijavaOknoLeno'
 
 /* Kdo maskoto sploh sme videti: kdor lahko Premium kupi (igralec) ali ga bo
    moral najprej ustvariti račun (gost). Organizator in admin imata svoje

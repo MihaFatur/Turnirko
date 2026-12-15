@@ -29,4 +29,18 @@ public enum StatusTekmovanja {
         }
         return dejanski;
     }
+
+    /* Turnir, ki je po datumu ze mimo, v aplikaciji pa ni nic odigranega: prijave so
+       odprte in zreba ni. Gledalec bi ob "V pripravi" mislil, da se sele zacne; v
+       resnici je bil odigran in izidov (se) ni. Pravilo samo prikazuje - organizator
+       sme turnir se vedno urejati in zrebati. */
+    public static boolean cakaNaRezultate(StatusTekmovanja dejanski, LocalDate zacetek, LocalDate konec) {
+        return cakaNaRezultate(dejanski, zacetek, konec, LocalDate.now(SLOVENIJA));
+    }
+
+    public static boolean cakaNaRezultate(StatusTekmovanja dejanski, LocalDate zacetek, LocalDate konec,
+                                          LocalDate danes) {
+        LocalDate zadnjiDan = konec != null ? konec : zacetek;
+        return dejanski == PRIPRAVA && zadnjiDan != null && zadnjiDan.isBefore(danes);
+    }
 }

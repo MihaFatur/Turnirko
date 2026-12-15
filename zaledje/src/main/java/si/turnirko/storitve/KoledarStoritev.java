@@ -96,6 +96,7 @@ public class KoledarStoritev {
                 null,
                 imeKluba(t.getKlubLastnik()),
                 StatusTekmovanja.zaPrikaz(t.getStatus(), t.getDatumZacetka()),
+                StatusTekmovanja.cakaNaRezultate(t.getStatus(), t.getDatumZacetka(), t.getDatumKonca()),
                 List.of());
     }
 
@@ -165,6 +166,7 @@ public class KoledarStoritev {
                     liga.getSezona(),
                     imeKluba(liga.getKlubLastnik()),
                     StatusTekmovanja.zaPrikaz(liga.getStatus(), liga.zacetekDne()),
+                    false,
                     List.copyOf(pari));
         }
     }

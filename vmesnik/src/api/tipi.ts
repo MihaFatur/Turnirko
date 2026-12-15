@@ -186,6 +186,9 @@ export interface TurnirDto {
   /* Dejanski status: po njem se odloca o urejanju (zreb pred datumom kaze "V pripravi",
      a turnir je ze V_TEKU in je zaklenjen). */
   dejanskiStatus: StatusTekmovanja
+  /* Datum je mimo, odigranega pa ni nič: namesto »V pripravi« pokažemo »Čaka na
+     rezultate«. Odloči strežnik; logika urejanja ostane na dejanskem statusu. */
+  cakaNaRezultate: boolean
   opombe: string | null
   /* Raven tekmovanja doloci tezo tekem v Turnirko ratingu. */
   raven: RavenTekmovanja
@@ -351,6 +354,8 @@ export interface DogodekDto {
   /* Vrstni red kol skupin s strani Mize (V80); prazno = 1, 2, 3 … Listki po kolih gredo
      po njem kot predlog tekem (pomozno/listki.ts, redKol). */
   vrstniRedKol: number[]
+  /* Zmagovalec zaključene kategorije (igralec, par ali ekipa); sicer prazno. */
+  zmagovalec: string | null
 }
 
 export interface PrijavaDto {
@@ -1412,6 +1417,28 @@ export interface ObvestilaDto {
   poKolu: boolean
   emailPotrjen: boolean
   lige: { id: number; ime: string; sezona: string | null; razlog: 'IGRA' | 'SPREMLJA' }[]
+}
+
+/* Zadnji izidi enega tekmovanja (sklop na domači strani): liga s srečanji zadnjega
+   kola ali turnir z zmagovalci kategorij. Neuporabljen seznam je prazen. */
+export interface ZadnjiIzidiDto {
+  vrsta: 'LIGA' | 'TURNIR'
+  idTekmovanja: number
+  ime: string
+  datumOd: string
+  datumDo: string
+  /* Samo liga, kadar so vsa srečanja istega kola. */
+  kolo: number | null
+  koncnica: boolean
+  srecanja: {
+    idSrecanja: number
+    domaci: string
+    gost: string
+    dobljeneDomaci: number
+    dobljeneGost: number
+    brezBoja: boolean
+  }[]
+  zmagovalci: { idDogodka: number; kategorija: string; zmagovalec: string }[]
 }
 
 /* Povzetek ene lige za sklop "Moje lige" na domači strani. */
@@ -2852,6 +2879,8 @@ export interface KoledarVnosDto {
   sezona: string | null
   klub: string | null
   status: StatusTekmovanja
+  /* Samo turnir: datum je mimo, odigranega ni nič (kot TurnirDto). */
+  cakaNaRezultate: boolean
   srecanja: KoledarPar[]
 }
 
