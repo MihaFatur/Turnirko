@@ -39,7 +39,7 @@ import { useSearchParams } from 'react-router-dom'
 import type { NapravaStanjeDto, PotekDto, SrecanjeNapraveDto, TekmaNapraveDto, ZadnjaTekmaNapraveDto } from '../api/tipi'
 import { napravaApi } from '../api/zahteve'
 import { prazenPotek, zapisiNapravo, zapisiTekme, zmagovalecTekme } from '../pomozno/naprava'
-import { NapravaStran } from '../strani/NapravaStran'
+import { NapravaVsebina } from '../strani/NapravaStran'
 
 const ZDAJ = Date.UTC(2026, 11, 8, 9, 0, 0)
 Date.now = () => ZDAJ
@@ -289,5 +289,5 @@ export default function NapravaListekPosnetki() {
     }
   }, [stanje, tocke])
 
-  return <NapravaStran />
+  return <NapravaVsebina />
 }

@@ -170,7 +170,32 @@ function dovoljeneTekme(s: NapravaStanjeDto): Map<string, TekmaNapraveDto> {
   return dovoljene
 }
 
+/* Ob vsakem odprtju (tudi po ponovnem zagonu tablice sredi tekme) najprej dotik: brskalnik
+   šele po dotiku dovoli zvok (pisk ob klicu tekme) in zapise v zgodovini, ki varujejo pred
+   tipko Nazaj. Brez dotika je pripeta aplikacija ob prvem Nazaj obvisela na zagonskem
+   zaslonu (preizkus na tablici 20. 12. 2026). */
 export function NapravaStran() {
+  const [zacetek, nastaviZacetek] = useState(true)
+  return (
+    <>
+      <NapravaVsebina />
+      {zacetek && (
+        <div className="np-plast" style={{ position: 'fixed', zIndex: 50, cursor: 'pointer' }}
+          onPointerDown={() => {
+            odkleniZvok()
+            nastaviZacetek(false)
+          }} role="button" aria-label="Tapni za začetek">
+          <div className="np-plast__okno" style={{ alignItems: 'center', textAlign: 'center' }}>
+            <p className="np-plast__naslov">Tapni za začetek</p>
+            <p className="np-plast__besedilo">Dotik vklopi zvok tablice.</p>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+export function NapravaVsebina() {
   useNaslovStrani('Naprava mize')
   useBudenZaslon(true)
 
