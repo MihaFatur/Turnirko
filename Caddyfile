@@ -193,6 +193,13 @@ test.turnirko-nt.si {
 		redir * / 303
 	}
 
+	# Namestitev aplikacije sodnika (WebAPK): Googlov streznik sam prenese manifest in
+	# ikone, brez pisckota test_dostop. Izdajo le ime in logotip, nobenih podatkov.
+	@aplikacija_sodnika path /manifest-naprava.json /ikona-192.png /ikona-512.png
+	handle @aplikacija_sodnika {
+		reverse_proxy test-app:8080
+	}
+
 	# "!= \"\"" je varovalka: ce zetona v okolju ni, izraz ne pusti nikogar.
 	@dovoljen expression `"{$TEST_ZETON}" != "" && {http.request.cookie.test_dostop} == "{$TEST_ZETON}"`
 	handle @dovoljen {
