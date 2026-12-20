@@ -146,15 +146,24 @@ export function useZaklepNaprave(opozori: (besedilo: string) => void) {
     /* Past za Nazaj: na vrhu zgodovine je vedno zapis te strani. Chrome preskoči zapise,
        dodane brez dotika, zato se zapis doda ob dotiku: Nazaj ga porabi, stran ostane,
        naslednji dotik ga doda znova. */
-    let zaklenjeno = (history.state as { npZaklep?: boolean } | null)?.npZaklep === true
+    /* Več zapisov naenkrat: hitro zaporedno Nazaj (brez dotika vmes) je z enim samim
+       zapisom porabilo past in zapustilo stran; nameščena pripeta aplikacija je nato
+       obvisela na zagonskem zaslonu z logotipom (preizkus na tablici 20. 12. 2026).
+       Vsak dotik zalogo dopolni do GLOBINA_PASTI. */
+    const GLOBINA_PASTI = 8
+    const globina = () => {
+      const g = (history.state as { npZaklep?: unknown } | null)?.npZaklep
+      return typeof g === 'number' ? g : g === true ? 1 : 0
+    }
     const obDotiku = () => {
-      if (zaklenjeno) return
-      history.pushState({ ...(history.state ?? {}), npZaklep: true }, '', location.href)
-      zaklenjeno = true
+      for (let g = globina(); g < GLOBINA_PASTI; g++) {
+        history.pushState({ ...(history.state ?? {}), npZaklep: g + 1 }, '', location.href)
+      }
     }
     const obNazaj = () => {
-      zaklenjeno = (history.state as { npZaklep?: boolean } | null)?.npZaklep === true
-      if (!zaklenjeno) opozori('Nazaj ne zapusti tekme. Če moraš ven, pokliči organizatorja.')
+      opozori('Nazaj ne zapusti tekme. Če moraš ven, pokliči organizatorja.')
+      // zadnja obramba: past je porabljena, dodaj zapis še brez dotika
+      if (globina() === 0) history.pushState({ ...(history.state ?? {}), npZaklep: 1 }, '', location.href)
     }
     window.addEventListener('pointerdown', obDotiku, true)
     window.addEventListener('popstate', obNazaj)
