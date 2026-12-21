@@ -33,7 +33,6 @@ import { MojIgralecSklop } from '../komponente/MojIgralecSklop'
 import { DomaceLigeOkno, IzborLigOkno } from '../komponente/IzborLigOkno'
 import { NapakaPoizvedbe } from '../komponente/NapakaPoizvedbe'
 import { usePremiumOglas } from '../komponente/PremiumOglasKontekst'
-import { ZadnjiIzidi } from '../komponente/ZadnjiIzidi'
 import { ZnackaStatusa } from '../komponente/Znacka'
 import { useAvtentikacija } from '../avtentikacija/AvtentikacijaKontekst'
 import { oblikujDanKratekMesec, oblikujDatum, potekKol, sklonIgralcev } from '../pomozno/oblikovanje'
@@ -55,15 +54,12 @@ type FilterLestvice = 'vsi' | 'okoli' | 'mojeLige' | 'mojKlub'
    (UvodnaAnimacija, atribut data-uvod; štejejo od prve vrste vsebine, glavo
    prišteje uvod). Sklopa Turnirji in Lige se dvigata vzporedno, kadar stojita
    drug ob drugem, sicer drug za drugim; lestvica pride za daljšim. Prazen ali
-   nalagajoč se seznam šteje za eno vrsto. Zadnji izidi stojijo med njimi in
-   lestvico v istih stolpcih; kadar jih ni, vrst ne zasedejo. */
-function vrsteUvoda(vzporedno: boolean, turnirjev: number, lig: number, izidov: number) {
+   nalagajoč se seznam šteje za eno vrsto. */
+function vrsteUvoda(vzporedno: boolean, turnirjev: number, lig: number) {
   const t = Math.max(turnirjev, 1)
   const l = Math.max(lig, 1)
   const lige = vzporedno ? 0 : t + 1
-  const izidi = vzporedno ? Math.max(t, l) + 1 : lige + l + 1
-  const vrstIzidov = izidov === 0 ? 0 : 1 + Math.ceil(izidov / (vzporedno ? 2 : 1))
-  return { turnirji: 0, lige, izidi, lestvica: izidi + vrstIzidov }
+  return { turnirji: 0, lige, lestvica: vzporedno ? Math.max(t, l) + 1 : lige + l + 1 }
 }
 
 export function DomacaStran() {
@@ -85,7 +81,6 @@ export function DomacaStran() {
     queryFn: domovApi.turnirji,
     enabled: premiumIgralec,
   })
-  const zadnjiIzidi = useQuery({ queryKey: ['zadnji-izidi'], queryFn: domovApi.zadnjiIzidi })
   const lige = useQuery({ queryKey: ['lige'], queryFn: ligeApi.seznam })
   const lestvica = useQuery({ queryKey: ['lestvica'], queryFn: statistikaApi.lestvica })
 
@@ -174,12 +169,7 @@ export function DomacaStran() {
   const vzporedno = useMedij(POIZVEDBA_VRH_V_DVEH)
   const pokazanihTurnirjev = nalagamTurnirje ? 0 : (turnirjiPoMeri ?? prikazaniTurnirji).length
   const dodajLigo = jePrijavljen && nespremljanihVTeku > 0
-  const uvod = vrsteUvoda(
-    vzporedno,
-    pokazanihTurnirjev,
-    prikazaneLige.length + (dodajLigo ? 1 : 0),
-    zadnjiIzidi.data?.length ?? (zadnjiIzidi.isPending ? 1 : 0),
-  )
+  const uvod = vrsteUvoda(vzporedno, pokazanihTurnirjev, prikazaneLige.length + (dodajLigo ? 1 : 0))
 
   return (
     <section className="domov">
@@ -303,12 +293,6 @@ export function DomacaStran() {
       {/* Igralec, ki ga račun spremlja (V57): samo prijavljen, samo če kdo je ali če je
           navijač (njemu sklop pove, kako se igralec doda). */}
       <MojIgralecSklop />
-
-      <ZadnjiIzidi
-        poizvedba={zadnjiIzidi}
-        uvod={uvod.izidi}
-        vrstaTekmovanja={(i) => uvod.izidi + 1 + (vzporedno ? Math.floor(i / 2) : i)}
-      />
 
       <SklopLestvica
         vrstice={lestvica.data}

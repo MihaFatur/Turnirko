@@ -7315,118 +7315,6 @@ td.nizi-okno__niz--dobljen {
   color: var(--barva-crnilo-3);
 }
 
-/* --- Zadnji izidi ---
-   Tekmovanja v dveh stolpcih kot vrh strani; na telefonu v enem. Vrstica izida je
-   cela povezava na srečanje oz. kategorijo (44 px na dotik). */
-.domov__izidi {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: var(--r7);
-  align-items: start;
-}
-
-.domov__izid {
-  min-width: 0;
-  padding: var(--r2) 0;
-}
-
-.domov__izid-glava {
-  align-items: baseline;
-  padding-bottom: var(--r1);
-  border-bottom: 1px solid var(--barva-crnilo);
-}
-
-/* Ime tekmovanja je povezava z isto zadetkovno površino kot vrstice pod njim. */
-.domov__izid-glava .domov__liga-ime {
-  display: inline-flex;
-  align-items: flex-end;
-  min-height: 44px;
-}
-
-.domov__izid-vrstice {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.domov__izid-vrstica {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--r2);
-  align-items: center;
-  min-height: 44px;
-  padding: var(--r1) 0;
-  border-bottom: 1px solid var(--barva-crta);
-  font-size: 16px;
-  line-height: 1.35;
-  /* Brez osamljene rimske številke ekipe (»Cirkovce / I«) v drugi vrsti. */
-  text-wrap: pretty;
-  color: var(--barva-crnilo);
-}
-
-.domov__izid-vrstica:hover {
-  text-decoration: none;
-  background: var(--barva-vrstica-hover);
-}
-
-.domov__izid-vrstica b {
-  font-weight: 700;
-}
-
-.domov__izid-vrstica--turnir {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-}
-
-.domov__izid-kategorija {
-  font-size: 15px;
-  color: var(--barva-crnilo-3);
-}
-
-.domov__izid-mesto,
-.domov__izid-stevilke {
-  font: 600 var(--tip-drobno) / 1.4 var(--pisava-mono);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.domov__izid-mesto {
-  color: var(--barva-glavna-tekst);
-}
-
-.domov__izid-stevilke abbr {
-  font-weight: 500;
-  color: var(--barva-crnilo-3);
-  text-decoration: none;
-}
-
-.domov__izid-vec {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font: 500 var(--tip-mono) / 1.4 var(--pisava-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--barva-glavna-tekst);
-}
-
-/* Zmagovalec ob kategoriji na strani turnirja (TurnirStran). */
-.zmagovalec-kategorije {
-  display: block;
-  margin-top: 4px;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.35;
-  color: var(--barva-crnilo);
-}
-
-.zmagovalec-kategorije__mesto {
-  margin-right: 4px;
-  font: 500 var(--tip-mono) / 1.4 var(--pisava-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--barva-poudarek-tekst);
-}
-
 .domov__liga-dodaj {
   display: flex;
   align-items: center;
@@ -14019,7 +13907,6 @@ a.ekipa-okno__srecanje:hover {
   }
 
   .domov__vrh,
-  .domov__izidi,
   .dvostolpicno,
   .dvostolpicno--lestvica {
     grid-template-columns: minmax(0, 1fr);

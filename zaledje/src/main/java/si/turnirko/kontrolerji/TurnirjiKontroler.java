@@ -113,11 +113,10 @@ public class TurnirjiKontroler {
     @GetMapping("/{id}/dogodki")
     public List<DogodekDto> dogodki(@PathVariable Long id) {
         Map<Long, StevciDogodka> stevci = povzetkiStoritev.zaDogodkeTurnirja(id);
-        Map<Long, String> zmagovalci = povzetkiStoritev.zmagovalciDogodkov(id);
         return dogodekRepozitorij.findByTurnirIdOrderByIdAsc(id).stream()
                 .map(d -> {
                     StevciDogodka s = stevci.getOrDefault(d.getId(), StevciDogodka.PRAZNI);
-                    return DogodekDto.iz(d, s.prijav(), s.odigranih(), s.vseh(), zmagovalci.get(d.getId()));
+                    return DogodekDto.iz(d, s.prijav(), s.odigranih(), s.vseh());
                 })
                 .toList();
     }

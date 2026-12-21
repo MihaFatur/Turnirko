@@ -53,10 +53,7 @@ public record DogodekDto(
         List<Integer> velikostZrebov,
         /* Vrstni red kol skupin, ki ga je organizator nastavil na strani Mize (V80); prazno =
            1, 2, 3 ... Listki za tisk po kolih gredo po njem kot predlog tekem. */
-        List<Integer> vrstniRedKol,
-        /* Zmagovalec zakljucenega dogodka (igralec, par ali ekipa) za vrstico
-           kategorije na strani turnirja; prazno drugod in dokler se igra. */
-        String zmagovalec
+        List<Integer> vrstniRedKol
 ) {
 
     /* Brez stevcev - za odgovor ob nastanku dogodka, ko jih se ni. */
@@ -65,11 +62,6 @@ public record DogodekDto(
     }
 
     public static DogodekDto iz(Dogodek dogodek, int steviloPrijav, int odigranihTekem, int vsehTekem) {
-        return iz(dogodek, steviloPrijav, odigranihTekem, vsehTekem, null);
-    }
-
-    public static DogodekDto iz(Dogodek dogodek, int steviloPrijav, int odigranihTekem, int vsehTekem,
-                                String zmagovalec) {
         return new DogodekDto(
                 dogodek.getId(),
                 dogodek.getTurnir().getId(),
@@ -96,8 +88,7 @@ public record DogodekDto(
                 dogodek.velikostiNivojevSeznam(),
                 dogodek.steviloZrebovSeznam(),
                 dogodek.velikostZrebovSeznam(),
-                dogodek.getVrstniRedKol(),
-                zmagovalec
+                dogodek.getVrstniRedKol()
         );
     }
 }

@@ -18,11 +18,9 @@ import org.springframework.web.bind.annotation.RestController;
 import si.turnirko.dto.DomovIgralecDto;
 import si.turnirko.dto.DomovLigaDto;
 import si.turnirko.dto.DomovTurnirDto;
-import si.turnirko.dto.ZadnjiIzidiDto;
 import si.turnirko.storitve.DomaciTurnirjiStoritev;
 import si.turnirko.storitve.DomovStoritev;
 import si.turnirko.storitve.SpremljaniIgralciStoritev;
-import si.turnirko.storitve.ZadnjiIzidiStoritev;
 
 @RestController
 @RequestMapping("/api/v1/domov")
@@ -31,21 +29,12 @@ public class DomovKontroler {
     private final DomovStoritev domovStoritev;
     private final DomaciTurnirjiStoritev domaciTurnirji;
     private final SpremljaniIgralciStoritev spremljaniIgralci;
-    private final ZadnjiIzidiStoritev zadnjiIzidi;
 
     public DomovKontroler(DomovStoritev domovStoritev, DomaciTurnirjiStoritev domaciTurnirji,
-                          SpremljaniIgralciStoritev spremljaniIgralci, ZadnjiIzidiStoritev zadnjiIzidi) {
+                          SpremljaniIgralciStoritev spremljaniIgralci) {
         this.domovStoritev = domovStoritev;
         this.domaciTurnirji = domaciTurnirji;
         this.spremljaniIgralci = spremljaniIgralci;
-        this.zadnjiIzidi = zadnjiIzidi;
-    }
-
-    /* Zadnja odigrana tekmovanja: kola lig in turnirji z zmagovalci. Javno in za
-       vse isto; prazen seznam, kadar se dalj casa ni igralo. */
-    @GetMapping("/zadnji-izidi")
-    public List<ZadnjiIzidiDto> zadnjiIzidi() {
-        return zadnjiIzidi.zadnji();
     }
 
     /* Turnirji za sklop domace strani igralca s Premium (prihajajoci, zadnji,

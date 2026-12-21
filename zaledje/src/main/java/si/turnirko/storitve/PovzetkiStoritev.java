@@ -167,7 +167,17 @@ public class PovzetkiStoritev {
             }
         }
 
-        Map<Long, String> zmagovalci = zmagovalci(vrsticeZmagovalcev);
+        // Zmagovalec dogodka dvojic je PAR - izpisemo obe imeni
+        // ("Ana Novak / Eva Zajc"), sicer bi polovica zmagovalcev izginila.
+        Map<Long, String> zmagovalci = new HashMap<>();
+        for (Object[] v : vrsticeZmagovalcev) {
+            // ekipni dogodek: zmagovalec je ekipa (ime in priimek sta prazna)
+            String ime = v[1] == null ? String.valueOf(v[5]) : v[1] + " " + v[2];
+            if (v[3] != null) {
+                ime += " / " + v[3] + " " + v[4];
+            }
+            zmagovalci.putIfAbsent(((Number) v[0]).longValue(), ime);
+        }
 
         Map<Long, String> zadnjiIzidi = new HashMap<>();
         for (Tekma t : zadnjeTekme) {
@@ -187,24 +197,6 @@ public class PovzetkiStoritev {
                     zadnjiIzidi.get(idTurnir)));
         }
         return poteki;
-    }
-
-    /* [id, ime, priimek, ime2, priimek2, imeEkipe] -> id -> zmagovalec; prvi
-       ostane (turnir jih ima toliko, kolikor ima dogodkov). */
-    private static Map<Long, String> zmagovalci(List<Object[]> vrstice) {
-        Map<Long, String> zmagovalci = new HashMap<>();
-        for (Object[] v : vrstice) {
-            zmagovalci.putIfAbsent(((Number) v[0]).longValue(), ImeZmagovalca.izVrstice(v, 1));
-        }
-        return zmagovalci;
-    }
-
-    /* Zmagovalci zakljucenih dogodkov enega turnirja, po id-ju dogodka. Vrstica
-       kategorije je brez njega povedala samo "Zakljucen" in gledalec je moral po
-       odgovor, zaradi katerega je prisel, odpreti vsako kategorijo posebej. */
-    @Transactional(readOnly = true)
-    public Map<Long, String> zmagovalciDogodkov(Long idTurnir) {
-        return zmagovalci(prijavaRepozitorij.zmagovalciDogodkovTurnirja(idTurnir));
     }
 
     /* Faza enega dogodka in koliko tekem jo se caka (vec = bolj "glavna"). */

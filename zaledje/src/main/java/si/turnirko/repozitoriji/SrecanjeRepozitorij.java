@@ -130,25 +130,6 @@ public interface SrecanjeRepozitorij extends JpaRepository<Srecanje, Long> {
             """)
     List<Srecanje> najdiVObdobju(LocalDateTime od, LocalDateTime doKdaj);
 
-    /* Koncana srecanja lig, ki so se lahko odigrala od danega trenutka dalje - vir
-       "Zadnjih izidov" domace strani (ZadnjiIzidiStoritev). Pogoj je namenoma
-       sirsi od pravila: dan igranja doloci Srecanje.casOdigranja iz termina IN
-       trenutka prvega izida, klicatelj pa po njem natancno omeji. Prenesena
-       srecanja (V39) so odigrana v drugi ligi, ekipne tekme turnirjev izpadejo po
-       notranjem stiku na ligo. */
-    @Query("""
-            SELECT s FROM Srecanje s
-            JOIN FETCH s.liga
-            JOIN FETCH s.ekipaDomaci ed LEFT JOIN FETCH ed.klub
-            JOIN FETCH s.ekipaGost eg LEFT JOIN FETCH eg.klub
-            LEFT JOIN FETCH s.serija
-            WHERE s.status = si.turnirko.modeli.StatusSrecanja.KONCANO
-              AND s.prenesen = false
-              AND (s.predvidenZacetek >= :od OR s.odigranOb >= :od)
-            ORDER BY s.liga.id, s.predvidenZacetek, s.id
-            """)
-    List<Srecanje> najdiKoncanaOd(LocalDateTime od);
-
     /* Termini rednega dela vseh lig, ena vrstica na srecanje:
        [idLiga, kolo, status, predvidenZacetek, izvirnoKolo, cakaNaTermin].
 

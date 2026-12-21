@@ -52,7 +52,6 @@ import type {
   PodporaKlubaDto,
   DomovLigaDto,
   DomovTurnirDto,
-  ZadnjiIzidiDto,
   ObvestilaDto,
   DvobojDto,
   EkipaDto,
@@ -865,8 +864,6 @@ export const domovApi = {
   /* Turnirji za sklop domače strani igralca s Premium (z razlogom); vsem
      drugim prazen seznam. Odgovor je odvisen od računa (glava Authorization). */
   turnirji: () => api.vrni<DomovTurnirDto[]>('/domov/turnirji'),
-  /* Zadnja odigrana tekmovanja, najnovejše prvo; za vse gledalce isto. */
-  zadnjiIzidi: () => api.vrni<ZadnjiIzidiDto[]>('/domov/zadnji-izidi'),
   /* Izbor je last računa - gost dobi 401 in ga hrani brskalnik sam. */
   mojeLige: () => api.vrni<number[]>('/domov/moje-lige'),
   spremljaj: (idLiga: number) => api.posodobi<number[]>(`/domov/moje-lige/${idLiga}`, undefined),
