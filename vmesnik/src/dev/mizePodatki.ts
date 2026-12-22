@@ -422,6 +422,22 @@ export function tekmaDto(t: Tk, dodatno: { miza?: number | null; miza2?: number 
   }
 }
 
+/* Okence »Prosti za sojenje«: približek strežnikove ocene (ProstiSodniki) po mestu prve
+   tekme v vrsti; za posnetke zadošča. */
+function prosti(s: Stanje): MizeTurnirjaDto['prostiSodniki'] {
+  const z = zasedeni(s)
+  const caka = new Set(s.mize.map((m) => m.cakajociSodnik))
+  const prvo = new Map<string, number>()
+  s.vrsta.forEach((k, i) => {
+    if (!k.ekipno) osebe(k).forEach((o) => prvo.has(o) || prvo.set(o, i))
+  })
+  return [...prvo]
+    .filter(([o, i]) => i >= 5 && !z.has(o) && !caka.has(o))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 20)
+    .map(([o, i]) => ({ oseba: osebaDto(o), prostMinut: 10 + Math.floor(i / 4) * 5 }))
+}
+
 export function vDto(s: Stanje): MizeTurnirjaDto {
   /* Ročni red kot na strežniku: tekme s seznama naprej v njegovem redu, ostale za njimi. */
   const red = s.rocniRed ?? []
@@ -458,6 +474,7 @@ export function vDto(s: Stanje): MizeTurnirjaDto {
     mize,
     kandidati,
     rocniVrstniRed: kandidati.some((k) => red.includes(k.tekma.tekma.id)),
+    prostiSodniki: prosti(s),
     skupne: {
       turnirji: [{ id: 1, ime: s.imeTurnirja, datumZacetka: null }],
       kategorije: [],

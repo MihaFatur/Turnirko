@@ -228,8 +228,31 @@ export function uraIzCasa(cas: string | null): string {
   return zadetek ? zadetek[1] : ''
 }
 
-/* Kaj vleče organizator na tlorisu: tekmo z vrste (id tekme) ali tekmo z mize (številka mize). */
-export type Vlecem = { tip: 'k'; id: number } | { tip: 'm'; miza: number } | null
+/* Kaj vleče organizator na tlorisu: tekmo z vrste (id tekme), tekmo z mize (številka mize)
+   ali prostega igralca, ki naj sodi. */
+export type Vlecem =
+  | { tip: 'k'; id: number }
+  | { tip: 'm'; miza: number }
+  | { tip: 's'; oseba: OsebaMizeDto }
+  | null
+
+/* ---------- prosti za sojenje (lastnik 22. 12. 2026) ---------- */
+
+/* Kako dolgo preskočenega igralca ni v okencu. */
+export const PRESKOK_MS = 30 * 60_000
+
+/* Lahko igralec sodi na tej mizi: tekmo, ki se igra (nov sodnik), ali predlagano tekmo
+   proste mize (klic). Svoje tekme ne sodi, ekipno srečanje pa sodnika v klicu nima. */
+export function lahkoSodi(oseba: OsebaMizeDto, miza: MizaDto, predlog: KandidatMizeDto | undefined): boolean {
+  if (miza.izklopljena) return false
+  const t = miza.tekma ?? predlog?.tekma
+  return !!t && !t.ekipno && !t.osebe.includes(oseba.id) && miza.tekma?.sodnik?.id !== oseba.id
+}
+
+/* Preskočeni igralci (id → do kdaj), brez pretečenih. */
+export function veljavniPreskoki(preskoki: Record<number, number>, zdaj: number): Record<number, number> {
+  return Object.fromEntries(Object.entries(preskoki).filter(([, doKdaj]) => doKdaj > zdaj))
+}
 
 /* Razlog je zasedenost, če pove, kdo igra ali sodi (na kateri mizi). */
 function jeZasedenost(razlog: string): boolean {

@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
-import type { KandidatMizeDto, MizaDto, MizeTurnirjaDto, TekmaMizeDto } from '../api/tipi'
+import type { KandidatMizeDto, MizaDto, MizeTurnirjaDto, OsebaMizeDto, TekmaMizeDto } from '../api/tipi'
 import { Namig } from '../pomoc/Namig'
 import { MeniDejanj } from './MeniDejanj'
 import {
@@ -32,6 +32,7 @@ import {
   jePredolgo,
   kratekDel,
   kratkoImenaTekme,
+  lahkoSodi,
   minutOd,
   opisTekme,
   oznakaMize,
@@ -78,6 +79,8 @@ export interface DejanjaTloris {
   konecVlecenja: () => void
   nadMizo: (miza: number | null) => void
   spusti: (miza: number) => void
+  /* Igralec iz okenca »Prosti za sojenje« sodi na tej mizi. */
+  dolociSodnika: (oseba: OsebaMizeDto, miza: number) => void
   /* Igralca ni niti po ponovnem klicu (naprave na mizah, V84): klic še enkrat ali brez boja. */
   niPrisel: (tekma: TekmaMizeDto, odlocitev: 'KLIC' | 'BREZ_BOJA') => Promise<unknown>
 }
@@ -395,6 +398,7 @@ export function Tloris({
   urejanje,
   vlecem,
   nadMizo,
+  sodnik,
   dejanja,
   naDodaj,
 }: {
@@ -407,6 +411,8 @@ export function Tloris({
   urejanje: boolean
   vlecem: boolean
   nadMizo: number | null
+  /* Igralec, ki mu organizator izbira mizo za sojenje (izbran v okencu ali med vlečenjem). */
+  sodnik: OsebaMizeDto | null
   dejanja: DejanjaTloris
   naDodaj: () => void
 }) {
@@ -415,7 +421,16 @@ export function Tloris({
     <div className="mize__tloris">
       {/* z napravami so mize večje: pod mizo stojijo še izid, časovnik in stanje naprave */}
       <ol className={'mize__mreza' + (podatki.napraveNaMizah ? ' mize__mreza--naprave' : '')}>
-        {podatki.mize.map((m) => (
+        {podatki.mize.map((m) => sodnik && !(m.tekma && m.tekma.miza !== m.stevilka) ? (
+          <EnotaZaSodnika
+            key={m.stevilka}
+            sodnik={sodnik}
+            miza={m}
+            predlog={predlogi.get(m.stevilka)}
+            nadMizo={nadMizo === m.stevilka}
+            dejanja={dejanja}
+          />
+        ) : (
           <EnotaMize
             key={m.stevilka}
             miza={m}
@@ -654,6 +669,69 @@ function EnotaMize({
   )
 }
 
+/* Miza med izbiro, kje naj igralec iz okenca »Prosti za sojenje« sodi: miza z njegovo
+   možno tekmo je tarča za klik in spust, ostale so zatemnjene. Izris je namenoma ločen od
+   navadne enote: klik tu ne sme odpreti izida ali klica druge tekme. */
+function EnotaZaSodnika({
+  sodnik,
+  miza,
+  predlog,
+  nadMizo,
+  dejanja,
+}: {
+  sodnik: OsebaMizeDto
+  miza: MizaDto
+  predlog: KandidatMizeDto | undefined
+  nadMizo: boolean
+  dejanja: DejanjaTloris
+}) {
+  const st = miza.stevilka
+  const t = miza.tekma ?? predlog?.tekma
+  const mozna = lahkoSodi(sodnik, miza, predlog)
+  const zdajSodi = miza.tekma?.sodnik ?? miza.cakajociSodnik
+  const doloci = () => dejanja.dolociSodnika(sodnik, st)
+  return (
+    <li
+      className={
+        'mize__miza mize__miza--sodnik' +
+        (mozna ? ' mize__miza--mozna' : ' mize__miza--nemozna') +
+        (mozna && nadMizo ? ' mize__miza--nad' : '') +
+        (miza.tekma?.ekipno ? ' mize__miza--ekipno' : '')
+      }
+      onDragOver={(d) => {
+        if (!mozna) return
+        d.preventDefault()
+        d.dataTransfer.dropEffect = 'move'
+        if (!nadMizo) dejanja.nadMizo(st)
+      }}
+      onDragLeave={(d) => {
+        if (nadMizo && !d.currentTarget.contains(d.relatedTarget as Node | null)) dejanja.nadMizo(null)
+      }}
+      onDrop={(d) => {
+        if (!mozna) return
+        d.preventDefault()
+        dejanja.spusti(st)
+      }}
+    >
+      <div
+        className="mize__miza-vsebina"
+        {...klikljivo(`Miza ${st}, ${t ? imenaTekme(t) : ''}. Sodi naj ${sodnik.ime}`, mozna ? doloci : undefined)}
+      >
+        <div className="mize__miza-vrh">
+          <span className="mize__miza-st">{miza.tekma ? oznakaMize(miza.tekma) : st}</span>
+          <span className="mize__miza-stanje">{mozna ? 'Sodi tu' : ''}</span>
+        </div>
+        <div className="mize__pravokotnik mize__pravokotnik--sodnik">
+          <span className="mize__predlog">{t ? kratkoImenaTekme(t) : miza.izklopljena ? 'Izklopljena' : 'Brez tekme'}</span>
+          {mozna && (
+            <span className="mize__sodnik-zdaj">{zdajSodi ? `Namesto: ${zdajSodi.ime}` : 'Zdaj brez sodnika'}</span>
+          )}
+        </div>
+      </div>
+    </li>
+  )
+}
+
 /* Črna miza z mrežo na sredini; imena stojijo vsako na svoji strani. */
 function PravokotnikIgre({
   levo,
@@ -711,6 +789,7 @@ export function VrstaTekem({
   rocniRed,
   naPremik,
   naSamodejno,
+  nadVrsto,
 }: {
   kandidati: KandidatMizeDto[]
   /* Id tekme → miza, za katero je tekma prvi predlog. */
@@ -726,6 +805,8 @@ export function VrstaTekem({
   /* Tekmo postavi na mesto `mesto` (indeks vstavitve v trenutni vrsti, 0 = na vrh). */
   naPremik: (idTekme: number, mesto: number) => void
   naSamodejno: () => void
+  /* Okence »Prosti za sojenje« na vrhu stolpca. */
+  nadVrsto?: ReactNode
 }) {
   const vidni = vse ? kandidati : kandidati.slice(0, NAJVEC_KARTIC)
   const [mesto, nastaviMesto] = useState<number | null>(null)
@@ -759,6 +840,7 @@ export function VrstaTekem({
 
   return (
     <aside className="mize__vrsta">
+      {nadVrsto}
       <div className="mize__vrsta-glava">
         <h2 className="mize__vrsta-naslov">Na vrsti</h2>
         <span className="mize__vrsta-stevec">{kandidati.length}</span>

@@ -282,21 +282,8 @@ public final class PredlogTekem {
         private List<Kandidat> kandidati() {
             record Ocena(Kandidat kandidat, boolean zaseden, boolean konfliktSodnika, int kolo,
                          boolean spocit, int mestoDogodka) {}
-            Map<Long, Integer> zadnjeKoloSkupin = new HashMap<>();
-            for (Tekma t : tekme) {
-                if (t.faza() == FazaTekme.SKUPINA) {
-                    zadnjeKoloSkupin.merge(t.idDogodka(), t.kolo(), Math::max);
-                }
-            }
-            // dogodek -> kolo skupin -> mesto v vrstnem redu kol (1, 2, 3 ...)
-            Map<Long, Map<Integer, Integer>> mestoKola = new HashMap<>();
-            zadnjeKoloSkupin.forEach((dogodek, zadnje) -> {
-                Map<Integer, Integer> mesta = new HashMap<>();
-                for (int kolo : redKol(nastavitve.redKol().get(dogodek), zadnje)) {
-                    mesta.put(kolo, mesta.size() + 1);
-                }
-                mestoKola.put(dogodek, mesta);
-            });
+            Map<Long, Integer> zadnjeKoloSkupin = zadnjaKolaSkupin(tekme);
+            Map<Long, Map<Integer, Integer>> mestoKola = mestaKol(zadnjeKoloSkupin, nastavitve);
             Map<Long, Integer> mestoDogodka = new HashMap<>();
             for (Long id : nastavitve.redDogodkov()) {
                 mestoDogodka.putIfAbsent(id, mestoDogodka.size());
@@ -406,19 +393,6 @@ public final class PredlogTekem {
                     || (t.vrsta() == Vrsta.EKIPNO && t.status() == StatusTekme.V_IGRI && t.miza() == null);
         }
 
-        /* Kolo po vrsti (2): v skupinskem delu mesto kola v vrstnem redu kol kategorije
-           (brez organizatorjevega reda je to kolo skupine), v izlocilnem delu (glavna in
-           tolazilna mreza, zrebi SV regije) krog mreze za zadnjim kolom skupin iste
-           kategorije. Posnetek vsebuje vse tekme dogodka v teku, zato je zadnje kolo
-           skupin znano tudi, ko je ze odigrano. */
-        private static int koloPoVrsti(Tekma t, Map<Long, Integer> zadnjeKoloSkupin,
-                                       Map<Long, Map<Integer, Integer>> mestoKola) {
-            if (t.faza() == FazaTekme.SKUPINA) {
-                return mestoKola.getOrDefault(t.idDogodka(), Map.of()).getOrDefault(t.kolo(), t.kolo());
-            }
-            return zadnjeKoloSkupin.getOrDefault(t.idDogodka(), 0) + t.kolo();
-        }
-
         private LocalDateTime konecStrani(Stran s) {
             LocalDateTime konec = konecPrijave.get(s.idPrijave());
             for (Oseba o : s.osebe()) {
@@ -494,6 +468,43 @@ public final class PredlogTekem {
             if (b == null) return a;
             return a.isAfter(b) ? a : b;
         }
+    }
+
+    /* Zadnje kolo skupin po dogodkih (dogodka brez skupin ni). */
+    static Map<Long, Integer> zadnjaKolaSkupin(List<Tekma> tekme) {
+        Map<Long, Integer> zadnja = new HashMap<>();
+        for (Tekma t : tekme) {
+            if (t.faza() == FazaTekme.SKUPINA) {
+                zadnja.merge(t.idDogodka(), t.kolo(), Math::max);
+            }
+        }
+        return zadnja;
+    }
+
+    /* dogodek -> kolo skupin -> mesto v vrstnem redu kol (1, 2, 3 ...) */
+    static Map<Long, Map<Integer, Integer>> mestaKol(Map<Long, Integer> zadnjeKoloSkupin, Nastavitve nastavitve) {
+        Map<Long, Map<Integer, Integer>> mestoKola = new HashMap<>();
+        zadnjeKoloSkupin.forEach((dogodek, zadnje) -> {
+            Map<Integer, Integer> mesta = new HashMap<>();
+            for (int kolo : redKol(nastavitve.redKol().get(dogodek), zadnje)) {
+                mesta.put(kolo, mesta.size() + 1);
+            }
+            mestoKola.put(dogodek, mesta);
+        });
+        return mestoKola;
+    }
+
+    /* Kolo po vrsti (2): v skupinskem delu mesto kola v vrstnem redu kol kategorije
+       (brez organizatorjevega reda je to kolo skupine), v izlocilnem delu (glavna in
+       tolazilna mreza, zrebi SV regije) krog mreze za zadnjim kolom skupin iste
+       kategorije. Posnetek vsebuje vse tekme dogodka v teku, zato je zadnje kolo
+       skupin znano tudi, ko je ze odigrano. */
+    static int koloPoVrsti(Tekma t, Map<Long, Integer> zadnjeKoloSkupin,
+                           Map<Long, Map<Integer, Integer>> mestoKola) {
+        if (t.faza() == FazaTekme.SKUPINA) {
+            return mestoKola.getOrDefault(t.idDogodka(), Map.of()).getOrDefault(t.kolo(), t.kolo());
+        }
+        return zadnjeKoloSkupin.getOrDefault(t.idDogodka(), 0) + t.kolo();
     }
 
     /* Vrstni red kol skupin kategorije z zadnjim kolom skupin zadnjeKolo: kola, kot jih je

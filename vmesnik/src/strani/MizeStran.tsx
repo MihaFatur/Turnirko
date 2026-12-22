@@ -17,7 +17,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import type { KandidatMizeDto, MizaDto, MizeTurnirjaDto, NastavitveMizVnos, TekmaMizeDto } from '../api/tipi'
+import type {
+  KandidatMizeDto,
+  MizaDto,
+  MizeTurnirjaDto,
+  NastavitveMizVnos,
+  OsebaMizeDto,
+  TekmaMizeDto,
+} from '../api/tipi'
 import { mizeApi } from '../api/zahteve'
 import { GlavaDejanja, useNazaj } from '../komponente/GlavaTelefona'
 import { MeniDejanj } from '../komponente/MeniDejanj'
@@ -34,6 +41,7 @@ import {
 } from '../komponente/MizeTloris'
 import { MaliTloris, NaslovTelefon, PodrobnostiMize, VrstaTelefon } from '../komponente/MizeTelefon'
 import { OknoIzida, OknoKlica, PrviZagon, type Klic, type PotrditevKlica } from '../komponente/MizeOkna'
+import { ProstiZaSojenje } from '../komponente/MizeProsti'
 import { OknoSkupnihMiz } from '../komponente/MizeSkupne'
 import { OknoNaprav } from '../komponente/MizeNaprave'
 import { useTiskListkov } from '../komponente/MizeListekTisk'
@@ -42,6 +50,7 @@ import { PotrditvenoOkno } from '../komponente/PotrditvenoOkno'
 import { SporociloNapake } from '../komponente/SporociloNapake'
 import { VnosRezultataOkno } from '../komponente/VnosRezultataOkno'
 import {
+  PRESKOK_MS,
   drugaMizaEkipnega,
   imenaTekme,
   kratkoImenaTekme,
@@ -57,6 +66,7 @@ import {
   sOznakamiKategorij,
   sprosceneMize,
   uraIzCasa,
+  veljavniPreskoki,
   type Vlecem,
 } from '../pomozno/mize'
 import { useNaslovStrani } from '../pomozno/naslovStrani'
@@ -71,6 +81,7 @@ const SPOROCILO_MS = 6000
 /* Kako dolgo stoji zeleno »X je prišel« pod mizo (lastnik 14. 12. 2026: kratko). */
 const PRISEL_MS = 10_000
 const KLJUC_PISKA = 'turnirko-mize-pisk'
+const KLJUC_PRESKOKOV = 'turnirko-mize-preskoki'
 
 /* Poklic kandidata na mizo z vlečenjem, klikom na telefonu ali »Pokliči vse«. */
 interface KlicKandidata {
@@ -98,6 +109,9 @@ export function MizeStran() {
   const [izbranaMiza, nastaviIzbranoMizo] = useState<number | null>(null)
   const [skupneOkno, nastaviSkupneOkno] = useState(false)
   const [napraveOkno, nastaviNapraveOkno] = useState(false)
+  /* Igralec iz okenca »Prosti za sojenje«, ki čaka na izbiro mize. */
+  const [izbranSodnik, nastaviIzbranegaSodnika] = useState<OsebaMizeDto | null>(null)
+  const [preskoki, nastaviPreskoke] = useState(beriPreskoke)
   const [zagonStevilo, nastaviZagonStevilo] = useState(20)
   const [zagonPorazenec, nastaviZagonPorazenca] = useState(true)
   const koracnikZagona = useRef<HTMLButtonElement>(null)
@@ -317,6 +331,52 @@ export function MizeStran() {
     },
   })
 
+  /* ---------- prosti za sojenje ---------- */
+
+  /* Preskočen igralec 30 minut ni v okencu (preskocen = false: razveljavitev). */
+  const preskoci = useCallback((idOsebe: number, preskocen = true) => {
+    nastaviPreskoke((p) => {
+      const nov = veljavniPreskoki(p, Date.now())
+      if (preskocen) nov[idOsebe] = Date.now() + PRESKOK_MS
+      else delete nov[idOsebe]
+      zapisiPreskoke(nov)
+      return nov
+    })
+  }, [])
+
+  /* Sodnik, ki ga je organizator zamenjal, noče ali ne more soditi: okence ga ne sme takoj
+     ponuditi, čeprav je zdaj prost. */
+  const preskociZamenjanega = (prej: OsebaMizeDto | null | undefined, nov: OsebaMizeDto | null, t: TekmaMizeDto) => {
+    if (prej && prej.id !== nov?.id && !t.osebe.includes(prej.id)) preskoci(prej.id)
+  }
+
+  /* Nov sodnik tekme, ki se že igra: miza in čas igre ostaneta. */
+  const zamenjavaSodnika = useMutation({
+    mutationFn: async ({ t, sodnik }: { t: TekmaMizeDto; sodnik: OsebaMizeDto }) => {
+      const vnos = { miza: t.miza!, miza2: t.miza2 }
+      const prej = t.sodnik
+      await mizeApi.poklici(t.tekma.id, { ...vnos, idSodnika: sodnik.id })
+      osvezi()
+      preskociZamenjanega(prej, sodnik, t)
+      sporoci({
+        besedilo: `Miza ${oznakaMize(t)}: sodi ${sodnik.ime}` + (prej ? ` namesto ${prej.ime}` : ''),
+        razveljavi: () => {
+          if (prej) preskoci(prej.id, false)
+          void mizeApi.poklici(t.tekma.id, { ...vnos, idSodnika: prej?.id ?? null }).then(osvezi)
+        },
+      })
+    },
+  })
+
+  useEffect(() => {
+    if (!izbranSodnik) return
+    const obTipki = (d: globalThis.KeyboardEvent) => {
+      if (d.key === 'Escape') nastaviIzbranegaSodnika(null)
+    }
+    window.addEventListener('keydown', obTipki)
+    return () => window.removeEventListener('keydown', obTipki)
+  }, [izbranSodnik])
+
   /* »Pokliči vse predloge«: zaporedni klici prvih predlogov prostih miz (vsak svoja
      preverba na strežniku); ob prvi napaki se ustavi in jo pokaže. Pred klici se stanje
      prebere znova: pokliče se samo par, ki je še vedno prvi predlog svoje mize (medtem je
@@ -376,6 +436,10 @@ export function MizeStran() {
     : ''
   const kazalniki = nastavljene ? { proste: proste.length, vIgri, naVrsti: podatki.kandidati.length } : undefined
 
+  const vlecemTekmo = vlecem !== null && vlecem.tip !== 's'
+  const preskoceni = veljavniPreskoki(preskoki, Date.now())
+  const prosti = podatki.prostiSodniki.filter((p) => !(p.oseba.id in preskoceni))
+
   /* ---------- dejanja ---------- */
 
   const odpriKlic = (k: KandidatMizeDto, miza: number | null) => {
@@ -387,12 +451,24 @@ export function MizeStran() {
     nastaviKlic({ tekma: k.tekma, miza: m, sprememba: false })
   }
 
+  /* Prosti igralec sodi na mizi: tekma v igri dobi novega sodnika takoj (z razveljavitvijo),
+     na prosti mizi se odpre klic predlagane tekme z njim kot sodnikom. */
+  const dolociSodnika = (oseba: OsebaMizeDto, miza: number) => {
+    nastaviIzbranegaSodnika(null)
+    const t = mizaPo(miza)?.tekma
+    const predlog = predlogi.get(miza)
+    if (t) zamenjavaSodnika.mutate({ t, sodnik: oseba })
+    else if (predlog) nastaviKlic({ tekma: predlog.tekma, miza, sprememba: false, sodnik: oseba })
+  }
+
   const spusti = (miza: number) => {
     const v = vlecem
     nastaviVlecem(null)
     nastaviNadMizo(null)
     if (!v) return
-    if (v.tip === 'k') {
+    if (v.tip === 's') {
+      dolociSodnika(v.oseba, miza)
+    } else if (v.tip === 'k') {
       const k = kandidatPoId.get(v.id)
       if (k) klicKandidata.mutate({ kandidat: k, miza })
     } else if (v.miza !== miza) {
@@ -417,6 +493,7 @@ export function MizeStran() {
     },
     nadMizo: nastaviNadMizo,
     spusti,
+    dolociSodnika,
     niPrisel: (t, odlocitev) => niPrisel.mutateAsync({ t, odlocitev }).catch(() => undefined),
   }
 
@@ -459,6 +536,7 @@ export function MizeStran() {
 
   /* V prvem zagonu je »Uredi dvorano« enako postavitvi dvorane: fokus na števec. */
   const uredi = () => {
+    nastaviIzbranegaSodnika(null)
     if (!nastavljene) koracnikZagona.current?.focus()
     else nastaviUrejanje(true)
   }
@@ -506,6 +584,7 @@ export function MizeStran() {
 
   const napake =
     klicKandidata.error ?? premik.error ?? klicVseh.error ?? nastavi.error ?? preklicKlica.error ?? vrstniRed.error
+    ?? zamenjavaSodnika.error
     ?? niPrisel.error
 
   /* ---------- okna ---------- */
@@ -519,7 +598,11 @@ export function MizeStran() {
           klic={klic}
           kandidat={kandidatPoId.get(klic.tekma.tekma.id)}
           onZapri={() => nastaviKlic(null)}
-          onPotrdi={(v) => izvediKlic(v, kandidatPoId.get(v.tekma.tekma.id))}
+          onPotrdi={async (v) => {
+            const prej = v.sprememba ? v.tekma.sodnik : mizaPo(v.miza)?.cakajociSodnik
+            await izvediKlic(v, kandidatPoId.get(v.tekma.tekma.id))
+            if (v.sodnik) preskociZamenjanega(prej, v.sodnik, v.tekma)
+          }}
         />
       )}
 
@@ -719,7 +802,7 @@ export function MizeStran() {
 
       <CrnaVrstica
         urejanje={urejanjeDvorane}
-        vlecem={vlecem !== null}
+        vlecem={vlecemTekmo}
         predlogov={pari.length}
         vseZasedeno={nastavljene && proste.length === 0}
         najdlje={najdljeBesedilo}
@@ -749,8 +832,9 @@ export function MizeStran() {
             poudarjene={poudarjeneMize}
             prisli={prisliNaMizah}
             urejanje={urejanje}
-            vlecem={vlecem !== null}
+            vlecem={vlecemTekmo}
             nadMizo={nadMizo}
+            sodnik={urejanje ? null : vlecem?.tip === 's' ? vlecem.oseba : izbranSodnik}
             dejanja={dejanja}
             naDodaj={dodajMizo}
           />
@@ -765,6 +849,24 @@ export function MizeStran() {
             rocniRed={podatki.rocniVrstniRed}
             naPremik={premakniVVrsti}
             naSamodejno={samodejniRed}
+            nadVrsto={
+              podatki.dogodkiVTeku && !urejanje && (
+                <ProstiZaSojenje
+                  prosti={prosti}
+                  izbran={izbranSodnik}
+                  naIzbiro={nastaviIzbranegaSodnika}
+                  naPreskok={(oseba) => {
+                    if (izbranSodnik?.id === oseba.id) nastaviIzbranegaSodnika(null)
+                    preskoci(oseba.id)
+                    sporoci({
+                      besedilo: `${oseba.ime}: preskok za 30 minut`,
+                      razveljavi: () => preskoci(oseba.id, false),
+                    })
+                  }}
+                  dejanja={dejanja}
+                />
+              )
+            }
           />
         </div>
       )}
@@ -772,6 +874,26 @@ export function MizeStran() {
       {okna}
     </section>
   )
+}
+
+/* ---------- preskočeni v okencu »Prosti za sojenje« ---------- */
+
+/* Preskok velja na tem prenosniku (lastnik 22. 12. 2026) in preživi osvežitev strani. */
+function beriPreskoke(): Record<number, number> {
+  try {
+    const p: unknown = JSON.parse(localStorage.getItem(KLJUC_PRESKOKOV) ?? '{}')
+    return p && typeof p === 'object' ? veljavniPreskoki(p as Record<number, number>, Date.now()) : {}
+  } catch {
+    return {}
+  }
+}
+
+function zapisiPreskoke(preskoki: Record<number, number>) {
+  try {
+    localStorage.setItem(KLJUC_PRESKOKOV, JSON.stringify(preskoki))
+  } catch {
+    // brez shrambe velja preskok do osvežitve strani
+  }
 }
 
 /* ---------- pisk ---------- */

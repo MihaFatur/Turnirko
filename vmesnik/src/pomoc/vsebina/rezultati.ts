@@ -213,6 +213,8 @@ export const REZULTATI: Clanek[] = [
       'razveljavi',
       'sodnik',
       'poraženec sodi',
+      'prosti za sojenje',
+      'zamenjava sodnika',
       'počitek',
       'naslednja tekma',
       'dvorana',
@@ -307,6 +309,23 @@ export const REZULTATI: Clanek[] = [
           'Po tekmi brez boja tudi ne, ker poraženca ni bilo.',
           'Poraženec, ki je od takrat že igral ali sodil, ne čaka več na sojenje.',
           'Tekma igralca, ki naj bi sodil, je v predlogu na koncu, z razlogom »naj sodi na mizi 3«.',
+        ],
+      },
+      {
+        tip: 'razdelek',
+        id: 'prosti-za-sojenje',
+        naslov: 'Poraženec noče soditi: koga poklicati',
+        kratko:
+          'Okence **Prosti za sojenje** nad vrsto **Na vrsti** kaže dva igralca, ki imata do svoje naslednje tekme največ časa. Klikni ime in nato mizo, kjer naj sodi.',
+      },
+      {
+        tip: 'seznam',
+        postavke: [
+          'Minute ob imenu so ocena po vrsti tekem, številu miz in trajanju današnjih tekem, zato stoji pred njimi znak ~.',
+          'Ko klikneš ime, so modre mize, na katerih igralec lahko sodi. Tekma v igri dobi novega sodnika takoj, na prosti mizi se odpre okno klica. Ime lahko na mizo tudi povlečeš. Tipka Esc izbiro prekliče.',
+          'Če igralec noče ali ga ni, pritisni **×**: za 30 minut ga preskoči in pokaže naslednjega. Sodnika, ki si ga zamenjal, okence preskoči samo.',
+          'Oznaka **končal** pomeni, da igralec nima več tekem in je morda že odšel. Taki se pokažejo šele, ko drugih ni.',
+          'Okence je na računalniku, na telefonu ga ni.',
         ],
       },
       {

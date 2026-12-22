@@ -37,10 +37,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +53,7 @@ import si.turnirko.dto.MizeTurnirjaDto.KandidatDto;
 import si.turnirko.dto.MizeTurnirjaDto.KategorijaMizDto;
 import si.turnirko.dto.MizeTurnirjaDto.MizaDto;
 import si.turnirko.dto.MizeTurnirjaDto.OsebaDto;
+import si.turnirko.dto.MizeTurnirjaDto.ProstSodnikDto;
 import si.turnirko.dto.MizeTurnirjaDto.SkupneMizeDto;
 import si.turnirko.dto.MizeTurnirjaDto.TekmaMizeDto;
 import si.turnirko.dto.MizeTurnirjaDto.TurnirMizDto;
@@ -162,12 +165,17 @@ public class MizeStoritev {
         List<KandidatDto> kandidati = rezultat.kandidati().stream()
                 .map(k -> new KandidatDto(vDto.apply(k.tekma()), k.zaseden(), k.razlogi()))
                 .toList();
+        List<ProstSodnikDto> prostiSodniki = ProstiSodniki.izracunaj(posnetek.vhod(), rezultat,
+                        nastavitve(glavni, dogodki), izvori(tekme), zNadaljevanjem(dogodki), zdaj).stream()
+                .map(p -> new ProstSodnikDto(oseba(p.oseba()), p.prostMinut()))
+                .toList();
         boolean vTeku = tekme.stream().anyMatch(t -> t.getDogodek().getStatus() == StatusTekmovanja.V_TEKU);
         Set<Long> rocni = Set.copyOf(glavni.getVrstniRedTekem());
         boolean rocniRed = rezultat.kandidati().stream().anyMatch(k -> rocni.contains(k.tekma().id()));
         return new MizeTurnirjaDto(turnir.getId(), turnir.getIme(), glavni.getSteviloMiz(),
                 List.copyOf(glavni.getIzklopljeneMize()), glavni.isPorazenecSodi(), glavni.getPocitekMin(),
-                glavni.isNapraveNaMizah(), vTeku, zdaj, NapraveStoritev.vMilisekunde(zdaj), mize, kandidati, rocniRed, skupneDto(skupne, dogodki, zadnjeKoloSkupin));
+                glavni.isNapraveNaMizah(), vTeku, zdaj, NapraveStoritev.vMilisekunde(zdaj), mize, kandidati, rocniRed,
+                prostiSodniki, skupneDto(skupne, dogodki, zadnjeKoloSkupin));
     }
 
     /* Prosta miza za napravo mize (zaslon cakanja, lastnik 14. 12. 2026): od kdaj je
@@ -745,6 +753,29 @@ public class MizeStoritev {
         return new PredlogTekem.Nastavitve(glavni.getSteviloMiz() == null ? 0 : glavni.getSteviloMiz(),
                 glavni.getIzklopljeneMize(), glavni.isPorazenecSodi(), glavni.getPocitekMin(),
                 glavni.getVrstniRedTekem(), redDogodkov.stream().map(Dogodek::getId).toList(), redKol);
+    }
+
+    /* Tekma -> tekmi, iz katerih prideta udelezenca (izlocilna mreza). */
+    private static Map<Long, List<Long>> izvori(List<Tekma> tekme) {
+        Map<Long, List<Long>> izvori = new HashMap<>();
+        for (Tekma t : tekme) {
+            List<Long> idji = Stream.of(Optional.ofNullable(t.getIdIzvorTekma1()), Optional.ofNullable(t.getIdIzvorTekma2()))
+                    .flatMap(Optional::stream).toList();
+            if (!idji.isEmpty()) {
+                izvori.put(t.getId(), idji);
+            }
+        }
+        return izvori;
+    }
+
+    /* Kategorije, ki jim po skupinah sledi se en del: igralec s koncano skupino se ni izpadel. */
+    private static Set<Long> zNadaljevanjem(List<Dogodek> dogodki) {
+        return dogodki.stream()
+                .filter(d -> switch (d.getSistemTekmovanja()) {
+                    case SKUPINE_IZLOCILNI, SKUPINE_ZA_MESTA, SV_REGIJA -> true;
+                    case IZLOCILNI, KROZNI, SKUPINE -> false;
+                })
+                .map(Dogodek::getId).collect(Collectors.toSet());
     }
 
     private static OsebaDto oseba(PredlogTekem.Oseba o) {

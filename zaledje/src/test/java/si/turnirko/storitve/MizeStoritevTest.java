@@ -106,6 +106,15 @@ class MizeStoritevTest extends IntegracijskiTest {
         assertEquals(2, p.kandidati().size());
         assertEquals("polfinale", p.kandidati().get(0).tekma().del());
         assertFalse(p.mize().get(0).predlogi().isEmpty());
+        // vsi stirje igrajo takoj: za sojenje ni prost nihce
+        assertTrue(p.prostiSodniki().isEmpty());
+
+        // ena sama miza: drugi polfinale caka celo tekmo, zato lahko igralca sodita
+        mize.nastavi(idTurnir, new NastavitveMizVnos(1, List.of(), true, 5));
+        MizeTurnirjaDto ena = mize.pregled(idTurnir);
+        assertEquals(2, ena.prostiSodniki().size());
+        assertEquals(20, ena.prostiSodniki().get(0).prostMinut());
+        assertTrue(ena.kandidati().get(1).tekma().osebe().contains(ena.prostiSodniki().get(0).oseba().id()));
     }
 
     @Test

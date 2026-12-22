@@ -50,6 +50,8 @@ export interface Klic {
   miza: number | null
   /* Tekma je že na mizi: premik, zamenjava sodnika. */
   sprememba: boolean
+  /* Sodnik, izbran v okencu »Prosti za sojenje« (namesto predlaganega poraženca). */
+  sodnik?: OsebaMizeDto
 }
 
 export function OknoKlica({
@@ -81,10 +83,10 @@ export function OknoKlica({
     klic.sprememba ? t.miza2 : t.ekipno && zacetnaMiza !== null ? drugaMizaEkipnega(proste, zacetnaMiza) : null,
   )
   const [sodnik, nastaviSodnika] = useState<OsebaMizeDto | null>(
-    klic.sprememba ? t.sodnik : privzetiSodnik(mizaPo(zacetnaMiza), t),
+    klic.sodnik ?? (klic.sprememba ? t.sodnik : privzetiSodnik(mizaPo(zacetnaMiza), t)),
   )
   // ročno izbran sodnik ostane, ko organizator zamenja mizo
-  const [sodnikRocno, nastaviSodnikRocno] = useState(klic.sprememba)
+  const [sodnikRocno, nastaviSodnikRocno] = useState(klic.sprememba || !!klic.sodnik)
   /* Listki so natisnjeni vnaprej: tisk ob klicu je izjema, ki jo organizator odkljuka sam
      (lastnik 24. 11. 2026). Pri napravah na mizah (V81) dobi listek miza brez naprave, zato
      je kljukica tam privzeto vklopljena, dokler je organizator ne spremeni sam. */

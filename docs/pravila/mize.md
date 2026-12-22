@@ -216,6 +216,32 @@ strani Mize in pri tisku listkov vidi kot celoto, gledalec pa kot prej.
   sodnik predloga ene mize ne igra v predlogu druge: »Pokliči predloge« pokliče vse
   prve predloge naenkrat. Zamenjavi (največ dve) sta naslednja prosta kandidata.
 
+## Okence »Prosti za sojenje« (lastnik 22. 12. 2026)
+
+Namen: poraženec noče soditi, organizator mora takoj vedeti, koga poklicati namesto njega.
+Okence kaže dva igralca, ki imata do svoje naslednje tekme največ časa. Računa
+`storitve/ProstiSodniki` (čist razred, `ProstiSodnikiTest`), pošlje
+`MizeTurnirjaDto.prostiSodniki` (do 20, da ima vmesnik zalogo za preskočene).
+
+- Odločitve lastnika: ime in ocenjene minute; **samo prosti čas** (kolikokrat je kdo že sodil,
+  ne šteje); izpadli šele, ko drugih ni; klik na ime in nato na mizo (ali vlečenje) ga zapiše
+  kot sodnika; × ga preskoči za 30 min na tem prenosniku; na telefonu okenca ni.
+- **Ocena časa:** vrsta »Na vrsti« se v mislih odigra na vklopljenih mizah v vrstnem redu
+  predloga (zasedene tekme v svojem kolu, ne na koncu). Tekma traja povprečje današnjih od klica
+  do izida (vsaj 5 vzorcev po 5–60 min, sicer 20 min), ekipna 90 min. Tekma mreže čaka na svoji
+  izvorni tekmi. Počitek ne šteje. Minute so zaokrožene navzdol na 5.
+- Kdor do svoje tekme nima časa za eno sojenje (trajanje tekme), ni predlagan.
+- Igralec s končano skupino v kategoriji z nadaljevanjem **ni izpadel**, dokler nadaljevanje ni
+  izžrebano: prost je do konca skupin kategorije.
+- Izpadli (»končal«): zadnjo tekmo so odigrali danes (predaja ne šteje, morda je poškodovan),
+  nazadnje končani prej.
+- Kdor igra, sodi ali kot poraženec čaka na sojenje, ni na seznamu. Igralci ekip tudi ne, ker se
+  do postave ne ve, kdo bo igral. Meja: kategorija, ki še ne teče, se ne upošteva.
+- **Izbira mize:** tekma v igri dobi sodnika takoj (sporočilo z razveljavitvijo, čas igre
+  ostane), prosta miza s predlogom odpre okno klica z izbranim sodnikom. Zamenjani sodnik
+  (tudi čakajoči poraženec) je samodejno preskočen za 30 min, sicer bi okence ponudilo njega.
+  Preskoki so v `localStorage` (`turnirko-mize-preskoki`).
+
 ## Vmesnik (`strani/MizeStran.tsx`, prenova »tloris dvorane«, 24. 11. 2026)
 
 Po predaji `design_handoff_mize_tloris` (smer 1b). Komponente: `komponente/MizeTloris.tsx` (glava,
@@ -234,6 +260,8 @@ Po predaji `design_handoff_mize_tloris` (smer 1b). Komponente: `komponente/MizeT
   razveljavitvijo vrne prejšnji red); zasedena miza → prosta miza = premik (sodnik ostane). Med vlečenjem se osveževanje (4 s) ustavi in elementi se ne zamenjujejo (samo
   razred). Isto je mogoče s klikom in tipkovnico (Enter, presledek): prosta miza s predlogom ali
   kartica → okno klica, zasedena miza → okno izida.
+- **Prosti za sojenje** (`komponente/MizeProsti.tsx`, na vrhu desnega stolpca, samo namizje):
+  glej razdelek »Okence Prosti za sojenje«.
 - **Sporočilo z razveljavitvijo** (6 s) po klicu, »Pokliči vse«, premiku in spremembi vrstnega
   reda; izid razveljavitve nima.
 - **Turnirji in kategorije** (Uredi dvorano, `komponente/MizeSkupne.tsx`): povezava turnirjev,

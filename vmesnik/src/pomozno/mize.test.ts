@@ -9,6 +9,7 @@ import {
   jePredolgo,
   kratekDel,
   kratkoImenaTekme,
+  lahkoSodi,
   minutOd,
   mizSklon,
   mizeTekme,
@@ -28,6 +29,7 @@ import {
   sprosceneMize,
   tekmeVIgri,
   uraIzCasa,
+  veljavniPreskoki,
   zadnjaBeseda,
 } from './mize'
 
@@ -69,7 +71,7 @@ describe('sOznakamiKategorij', () => {
   })
   const pregled = (turnirjev: number): MizeTurnirjaDto => ({
     idTurnir: 1, imeTurnirja: 'U15', steviloMiz: 2, izklopljeneMize: [], porazenecSodi: false, pocitekMin: 3, napraveNaMizah: false,
-    dogodkiVTeku: true, casStreznika: '2026-11-28T10:00:00', casStreznikaMs: Date.parse('2026-11-28T10:00:00'), rocniVrstniRed: false,
+    dogodkiVTeku: true, casStreznika: '2026-11-28T10:00:00', casStreznikaMs: Date.parse('2026-11-28T10:00:00'), rocniVrstniRed: false, prostiSodniki: [],
     mize: [{ stevilka: 1, izklopljena: false, tekma: { ...tekma(1), imeDogodka: 'Moški', imeTurnirja: 'U21' },
       prostaOd: null, cakajociSodnik: null, predlogi: [], naprava: null }],
     kandidati: [
@@ -334,5 +336,28 @@ describe('mizSklon', () => {
     expect([1, 2, 3, 4, 5, 20, 21, 22, 101, 111].map(mizSklon)).toEqual([
       'miza', 'mizi', 'mize', 'mize', 'miz', 'miz', 'miz', 'miz', 'miza', 'miz',
     ])
+  })
+})
+
+describe('prosti za sojenje', () => {
+  const tekma = (osebe: number[], sodnik: number | null, ekipno = false) =>
+    ({ osebe, ekipno, sodnik: sodnik === null ? null : { id: sodnik, ime: 'S' } }) as unknown as TekmaMizeDto
+  const miza = (t: TekmaMizeDto | null, izklopljena = false) => ({ tekma: t, izklopljena }) as unknown as MizaDto
+  const predlog = (t: TekmaMizeDto) => ({ tekma: t }) as unknown as KandidatMizeDto
+  const jaz = { id: 7, ime: 'Jan Horvat' }
+
+  it('sodi tekmo v igri ali predlagano, ne svoje, ekipne ali tiste, ki jo že sodi', () => {
+    expect(lahkoSodi(jaz, miza(tekma([1, 2], 3)), undefined)).toBe(true)
+    expect(lahkoSodi(jaz, miza(tekma([1, 7], null)), undefined)).toBe(false)
+    expect(lahkoSodi(jaz, miza(tekma([1, 2], 7)), undefined)).toBe(false)
+    expect(lahkoSodi(jaz, miza(tekma([1, 2], null, true)), undefined)).toBe(false)
+    expect(lahkoSodi(jaz, miza(null), predlog(tekma([1, 2], null)))).toBe(true)
+    expect(lahkoSodi(jaz, miza(null), predlog(tekma([7, 2], null)))).toBe(false)
+    expect(lahkoSodi(jaz, miza(null), undefined)).toBe(false)
+    expect(lahkoSodi(jaz, miza(null, true), predlog(tekma([1, 2], null)))).toBe(false)
+  })
+
+  it('pretečen preskok ne velja več', () => {
+    expect(veljavniPreskoki({ 1: 100, 2: 300 }, 200)).toEqual({ 2: 300 })
   })
 })

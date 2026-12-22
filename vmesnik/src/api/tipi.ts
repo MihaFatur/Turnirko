@@ -3698,8 +3698,16 @@ export interface MizeTurnirjaDto {
   kandidati: KandidatMizeDto[]
   /* vrsto je uredil organizator (V77); sicer samodejni vrstni red */
   rocniVrstniRed: boolean
+  /* okence »Prosti za sojenje«: kdo ima največ časa, po vrsti (največ 20) */
+  prostiSodniki: ProstSodnikDto[]
   /* turnirji, ki si delijo mize, in kategorije v vrstnem redu kola (V78) */
   skupne: SkupneMizeDto
+}
+
+/* prostMinut = ocena do naslednje tekme (null = igralec nima več tekem). */
+export interface ProstSodnikDto {
+  oseba: OsebaMizeDto
+  prostMinut: number | null
 }
 
 /* Skupne mize (V78; docs/pravila/mize.md): turnirji v isti dvorani na istih mizah

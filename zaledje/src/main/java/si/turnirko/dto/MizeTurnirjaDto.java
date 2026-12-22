@@ -34,6 +34,8 @@ public record MizeTurnirjaDto(
         List<KandidatDto> kandidati,
         /* vrsto je uredil organizator (vsaj ena tekma vrste je v rocnem vrstnem redu) */
         boolean rocniVrstniRed,
+        /* okence »Prosti za sojenje«: kdo ima najvec casa, po vrsti (ProstiSodniki) */
+        List<ProstSodnikDto> prostiSodniki,
         SkupneMizeDto skupne
 ) {
 
@@ -69,6 +71,9 @@ public record MizeTurnirjaDto(
     public record KandidatDto(TekmaMizeDto tekma, boolean zaseden, List<String> razlogi) {}
 
     public record OsebaDto(Long id, String ime) {}
+
+    /* prostMinut = ocena do naslednje tekme (null = igralec nima vec tekem). */
+    public record ProstSodnikDto(OsebaDto oseba, Integer prostMinut) {}
 
     /* Turnirji, ki si delijo mize (glavni prvi; en sam = ni povezave), in kategorije
        vseh v vrstnem redu kola, ki ga uporablja predlog. redNastavljen = organizator
