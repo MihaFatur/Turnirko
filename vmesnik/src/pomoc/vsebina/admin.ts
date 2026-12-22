@@ -120,11 +120,12 @@ export const ADMIN: Clanek[] = [
     poglavje: 'admin',
     samoAdmin: true,
     kratko:
-      'Na strani lige ali turnirja z gumbom »Organizatorji« dodaš organizatorja iz drugega kluba in določiš, ali tekmovanje šteje v mejo njegovega paketa.',
+      'V oknu »Organizatorji« na strani lige ali turnirja dodaš organizatorja iz drugega kluba in določiš, ali tekmovanje šteje v mejo njegovega paketa.',
     kljucne: ['organizatorji', 'dodeli', 'dostop', 'meja paketa', 'šteje v mejo', 'odvzemi'],
     shemaNamiga: 'dostop',
     vsebina: [
-      { tip: 'kje', pot: ['Liga ali turnir', 'Organizatorji'] },
+      { tip: 'kje', pot: ['Liga', 'Organizatorji'] },
+      { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Organizatorji'] },
       {
         tip: 'koraki',
         postavke: [
@@ -192,10 +193,44 @@ export const ADMIN: Clanek[] = [
           'Če se je vir med predogledom in uvozom spremenil, je uvoz zavrnjen — ponovi predogled.',
           'Uvožena tekmovanja so samo za branje; organizator lahko spremeni le logotip in pokrovitelje.',
           '**Turnir iz koledarja**: prazen turnir iz koledarja zveze se ob uvozu napolni, ne podvoji.',
+          'Turnir, ki se vodi v Turnirku ob Stupi, se ne uvaža. [Prenos žreba](admin-prenos-zreba)',
         ],
       },
     ],
-    povezani: ['admin-igralci', 'dostop'],
+    povezani: ['admin-igralci', 'dostop', 'admin-prenos-zreba'],
+  },
+  {
+    id: 'admin-prenos-zreba',
+    naslov: 'Prenos žreba iz Stupe',
+    poglavje: 'admin',
+    samoAdmin: true,
+    kratko:
+      'Uradni žreb tekmovanja NTZS nastane v Stupi. »Prenesi žreb iz Stupe« ga prepiše v turnir: prvič kategorije, igralce, nosilce in skupine, pozneje še izločilni del.',
+    kljucne: ['Stupa', 'žreb', 'prenos', 'NTZS', 'uradni žreb', 'skupine', 'mreža', 'povezava'],
+    vsebina: [
+      { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Prenesi žreb iz Stupe'] },
+      {
+        tip: 'koraki',
+        postavke: [
+          'Turnir mora v Turnirku že obstajati (iz koledarja ali nov). Kategorij in prijav ni treba vpisovati.',
+          'Ko je žreb skupin v Stupi, na strani turnirja klikni **Uredi turnir** in **Prenesi žreb iz Stupe** ter potrdi predlagani dogodek Stupe. Povezava je potem stalna.',
+          'V pregledu določi igralce, ki jih Turnirko ne prepozna, in klikni **Prenesi**.',
+          'Ko so skupine odigrane in vpisane v Stupo, zveza izžreba izločilni del. Isti ukaz izberi še enkrat.',
+        ],
+      },
+      {
+        tip: 'seznam',
+        postavke: [
+          'Ponovni prenos nadomesti spremenjen žreb, dokler se ta del kategorije ni začel. Po prvi tekmi je zaklenjen.',
+          'Vrstni red izenačenih velja tak, kot ga določi zveza; kadar se razlikuje od izračuna, to piše pod lestvico skupine.',
+          'Če v Turnirku manjkajo izidi skupin, ki jih Stupa ima, jih pred prenosom mreže prevzameš s kljukico v istem oknu.',
+          'Kdor je prijavljen v Turnirku, v uradnem žrebu pa ga ni, se ob prenosu odjavi.',
+          'Računalniški žreb je na povezani kategoriji izklopljen. Če Stupa ne dela, žreb vpiši ročno.',
+          'Ekipnih tekmovanj, dvojic v skupinah in tolažilnih mrež prenos ne podpira.',
+        ],
+      },
+    ],
+    povezani: ['prepis-stupa', 'admin-uvoz', 'rocni-zreb'],
   },
   {
     id: 'admin-rating',

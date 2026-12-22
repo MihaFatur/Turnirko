@@ -2,18 +2,17 @@
    in dodajanje novega dogodka. Turnir se lahko zakljuci sele, ko so
    zakljuceni vsi njegovi dogodki - to pravilo preverja zaledje.
 
-   Na telefonu je glava kompaktna (naslov 32 px namesto 80), kolofon (mreza
-   2 x 2) je skrit za preklopnikom »Podrobnosti«, dejanja urejevalca pa so v
-   lepljivi glavi: gost in igralec (uporabnik st. 1) pridemo po kategorije, ne
-   po gumbe in ne po vsote. Pogoj za
-   zakljucek turnirja je tam onemogocena postavka s pojasnilom in ne posebna
-   vrstica v verzalkah pred vsebino. */
+   Glava (DESIGN.md 4f) ima pod imenom eno vrstico: glavno dejanje, ki se menja
+   po fazi turnirja (pomozno/glavaTurnirja), in napredek. Vsa druga dejanja so v
+   predalu »Uredi turnir« (PredalTurnirja). Gost vidi samo ime, stanje in
+   napredek. Na telefonu je »Uredi turnir« v lepljivi glavi. */
 import { ZdajNaMizah } from '../komponente/ZdajNaMizah'
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { dogodkiApi, turnirjiApi } from '../api/zahteve'
+import { dogodkiApi, stupaApi, turnirjiApi } from '../api/zahteve'
 import type { DogodekDto } from '../api/tipi'
 import {
   OZNAKE_RAVEN,
@@ -30,10 +29,11 @@ import { LogotipTekmovanja } from '../komponente/LogotipTekmovanja'
 import { OrganizatorjiOkno } from '../komponente/OrganizatorjiOkno'
 import { PokroviteljiOkno } from '../komponente/PokroviteljiOkno'
 import { PokroviteljiTrak } from '../komponente/PokroviteljiTrak'
-import { MeniDejanj } from '../komponente/MeniDejanj'
+import { PredalTurnirja } from '../komponente/PredalTurnirja'
 import { useBranjeListkovNaVoljo } from '../pomozno/useBranjeListkov'
 import { PotrditvenoOkno } from '../komponente/PotrditvenoOkno'
 import { NapakaPoizvedbe } from '../komponente/NapakaPoizvedbe'
+import { PrenosZrebaOkno } from '../komponente/PrenosZrebaOkno'
 import { OpozoriloOsvezitve } from '../komponente/OpozoriloOsvezitve'
 import { Napredek, PalicaMobi } from '../komponente/Napredek'
 import { NastavitveZanimivosti } from '../komponente/NastavitveZanimivosti'
@@ -51,6 +51,7 @@ import {
   sklonSkupin,
   sklonTekmovanj,
 } from '../pomozno/oblikovanje'
+import { dejanjaGlaveTurnirja, type DejanjeTurnirja } from '../pomozno/glavaTurnirja'
 import { intervalOsvezevanja, prikazStrani } from '../pomozno/osvezevanje'
 import { useNaslovStrani } from '../pomozno/naslovStrani'
 import { useTelefon } from '../pomozno/telefon'
@@ -91,8 +92,9 @@ export function TurnirStran() {
   const [logotipOdprt, nastaviLogotipOdprt] = useState(false)
   const [pokroviteljiOdprti, nastaviPokrovitelje] = useState(false)
   const [organizatorjiOdprti, nastaviOrganizatorje] = useState(false)
+  const [prenosZreba, nastaviPrenosZreba] = useState(false)
   const [pogled, nastaviPogled] = useState<PogledTurnirja>('DOGODKI')
-  const [podrobnosti, nastaviPodrobnosti] = useState(false)
+  const [predalOdprt, nastaviPredal] = useState(false)
 
   /* Zanimivosti se naložijo šele, ko gledalec odpre zavihek — poizvedba je
      nekaj skupinskih sestevkov čez vse tekme turnirja in vstopne strani ne
@@ -120,6 +122,15 @@ export function TurnirStran() {
   const smemUrejatiTurnir =
     !!turnir.data && smemUrejati(turnir.data.idLastnik, turnir.data.idKlubLastnik, dostopTurnirja)
     && turnir.data.vir == null && turnir.data.status !== 'ZAKLJUCEN'
+  /* Koliko izidov še čaka na prepis v Stupo; samo na turnirju, vodenem ob Stupi (V85). */
+  const prepisStupa = useQuery({
+    queryKey: ['prepis-stupa', idTurnirja, 'povzetek'],
+    queryFn: () => stupaApi.povzetekPrepisa(idTurnirja),
+    // tudi po zaključku turnirja: prepis se zaključi pozneje
+    enabled: !!turnir.data && turnir.data.vir == null
+      && smemUrejati(turnir.data.idLastnik, turnir.data.idKlubLastnik, dostopTurnirja),
+    refetchInterval: (p) => (p.state.data?.povezan ? 30_000 : false),
+  })
   const kandidatiMreze = smemUrejatiTurnir
     ? (dogodki.data ?? []).filter(
         (d) => jeKandidatZaTiskMreze(d) && d.sistemTekmovanja !== 'IZLOCILNI',
@@ -158,9 +169,8 @@ export function TurnirStran() {
   /* Branje listkov s fotografije: ko vsaj ena kategorija teče (docs/pravila/branje-listkov.md). */
   const zaBranjeListkov =
     seUreja && branjeNaVoljo && (dogodki.data ?? []).some((d) => d.dejanskiStatus === 'V_TEKU')
-  /* Mize in klicanje tekem (M1): število miz se nastavi že pred turnirjem, klicanje
-     pa steče, ko je kategorija izžrebana. */
-  const zaMize = seUreja && (dogodki.data ?? []).length > 0
+  /* Uradni žreb tekmovanj NTZS nastane v Stupi (V85); prenos je samo adminov. */
+  const zaPrenosZreba = seUreja && jeAdmin
   /* Žreb izločilnega dela: čisti izločilni dogodek v teku mrežo že ima, pri
      skupinah jo pokaže šele naložena mreža. */
   const zaTiskMreze =
@@ -214,9 +224,160 @@ export function TurnirStran() {
      uvoženem turnirju (kot skrite razdelke Zanimivosti). */
   const smemLogotip = smemUrejati(podatki.idLastnik, podatki.idKlubLastnik, dostopTurnirja)
 
-  /* Okni (nov dogodek, potrditev zakljucka) sta na obeh sirinah isti. */
+  /* Predal se zapre PREJ, kot se odpre okno: ModalnoOkno si ob prvem izrisu
+     zapomni, kam vrniti fokus. V istem izrisu bi si zapomnilo gumb v predalu, ki
+     ga ni več, in fokus bi po zaprtju okna padel na začetek strani. */
+  function izPredala(odpri: () => void) {
+    flushSync(() => nastaviPredal(false))
+    odpri()
+  }
+
+  const dejanja = dejanjaGlaveTurnirja({
+    seUreja,
+    dogodki: dogodki.data,
+    vsiDogodkiZakljuceni,
+  })
+
+  function gumbDejanja(dejanje: DejanjeTurnirja, glavno: boolean) {
+    const razred = 'gumb' + (glavno ? ' gumb--glavni' : '')
+    switch (dejanje) {
+      case 'NOV_DOGODEK':
+        return (
+          <button
+            key={dejanje}
+            type="button"
+            className={razred}
+            onClick={() => nastaviOdprtObrazec(true)}
+          >
+            + Nov dogodek
+          </button>
+        )
+      case 'MIZE':
+        return (
+          <Link key={dejanje} to={`/turnirji/${idTurnirja}/mize`} className={razred}>
+            Odpri mize
+          </Link>
+        )
+      case 'ZAKLJUCI':
+        return (
+          <button
+            key={dejanje}
+            type="button"
+            className={razred}
+            disabled={zakljucevanje.isPending}
+            onClick={() => nastaviPotrjujemZakljucek(true)}
+          >
+            Zaključi turnir
+          </button>
+        )
+    }
+  }
+
+  /* Prepis v Stupo je v vrstici samo, dokler kaj čaka (tudi po zaključku
+     turnirja); sicer je dosegljiv v predalu. */
+  const cakaPrepis = prepisStupa.data?.povezan ? prepisStupa.data.preostalih : 0
+  const imaNapredek = podatki.vsehTekem > 0
+  /* »Uredi turnir« je na telefonu v lepljivi glavi, zato vrstice ne odpira. */
+  const urediVVrstici = smemLogotip && !jeTelefon
+  const imaDejanja = dejanja.glavno !== null || cakaPrepis > 0 || urediVVrstici
+
+  /* Ista vrstica na obeh širinah; na telefonu jo v stolpec z napredkom na vrhu
+     obrne CSS. */
+  const vrstaGlave = (imaDejanja || imaNapredek) && (
+    <div className="turnir-glava__vrsta">
+      {imaDejanja && (
+        <div className="turnir-glava__dejanja">
+          {dejanja.glavno && gumbDejanja(dejanja.glavno, true)}
+          {dejanja.druga.map((dejanje) => gumbDejanja(dejanje, false))}
+          {cakaPrepis > 0 && (
+            <Link to={`/turnirji/${idTurnirja}/prepis-stupa`} className="gumb">
+              Prepis v Stupo ({cakaPrepis})
+            </Link>
+          )}
+          {urediVVrstici && (
+            <button
+              type="button"
+              className="povezava-gumb turnir-glava__uredi"
+              aria-haspopup="dialog"
+              onClick={() => nastaviPredal(true)}
+            >
+              Uredi turnir
+            </button>
+          )}
+        </div>
+      )}
+      {imaNapredek && (
+        <div className="turnir-glava__napredek">
+          <div className="liga__napredek">
+            <span className="kolofon__oznaka">Odigrane tekme</span>
+            <span className="kolofon__vrednost">
+              {podatki.odigranihTekem} / {podatki.vsehTekem}
+            </span>
+          </div>
+          <span className="palica">
+            <span
+              className={
+                'palica__polnilo' +
+                (podatki.status === 'ZAKLJUCEN' ? ' palica__polnilo--koncan' : '')
+              }
+              style={{ width: `${Math.round((podatki.odigranihTekem / podatki.vsehTekem) * 100)}%` }}
+            />
+          </span>
+        </div>
+      )}
+    </div>
+  )
+
+  /* Predal in okna so na obeh sirinah isti. */
   const okna = (
     <>
+      {smemLogotip && predalOdprt && (
+        <PredalTurnirja
+          onZapri={() => nastaviPredal(false)}
+          /* Po zrebu je turnir zaklenjen, zato gleda dejanski status, ne
+             prikaznega (zreb pred datumom je »Priprava«). */
+          osnovniPodatki={
+            seUreja
+              ? {
+                  zaklenjeni: podatki.dejanskiStatus !== 'PRIPRAVA',
+                  raven: OZNAKE_RAVEN[podatki.raven],
+                  odpri: () => izPredala(() => nastaviUrejanjeTurnirja(true)),
+                }
+              : undefined
+          }
+          naLogotip={() => izPredala(() => nastaviLogotipOdprt(true))}
+          naPokrovitelje={() => izPredala(() => nastaviPokrovitelje(true))}
+          naOrganizatorje={
+            jeAdmin ? () => izPredala(() => nastaviOrganizatorje(true)) : undefined
+          }
+          potZrebaSkupin={zaTiskSkupin ? `/turnirji/${idTurnirja}/zreb-skupin` : undefined}
+          potIzlocilnegaZreba={zaTiskMreze ? `/turnirji/${idTurnirja}/zreb-mreze` : undefined}
+          potBranjaListkov={
+            zaBranjeListkov ? `/turnirji/${idTurnirja}/branje-listkov` : undefined
+          }
+          prepisStupa={
+            prepisStupa.data?.povezan
+              ? {
+                  pot: `/turnirji/${idTurnirja}/prepis-stupa`,
+                  preostalih: prepisStupa.data.preostalih,
+                }
+              : undefined
+          }
+          naPrenosZreba={
+            zaPrenosZreba ? () => izPredala(() => nastaviPrenosZreba(true)) : undefined
+          }
+          zakljucek={
+            seUreja
+              ? {
+                  vsiDogodkiZakljuceni,
+                  onemogocen: zakljucevanje.isPending,
+                  odpri: () => izPredala(() => nastaviPotrjujemZakljucek(true)),
+                }
+              : undefined
+          }
+        />
+      )}
+
       {logotipOdprt && (
         <LogotipOkno
           vrsta="turnir"
@@ -233,6 +394,14 @@ export function TurnirStran() {
           id={idTurnirja}
           ime={podatki.ime}
           onZapri={() => nastaviPokrovitelje(false)}
+        />
+      )}
+
+      {zaPrenosZreba && prenosZreba && (
+        <PrenosZrebaOkno
+          idTurnirja={idTurnirja}
+          ime={podatki.ime}
+          onZapri={() => nastaviPrenosZreba(false)}
         />
       )}
 
@@ -282,121 +451,20 @@ export function TurnirStran() {
     return (
       <section className="stran-mobi--tesna">
         <GlavaDejanja>
-          {seUreja && (
+          {smemLogotip && (
             <button
               type="button"
-              className="glava-telefon__gumb"
-              onClick={() => nastaviOdprtObrazec(true)}
+              className="glava-telefon__gumb glava-telefon__gumb--preklop"
+              aria-haspopup="dialog"
+              onClick={() => nastaviPredal(true)}
             >
-              + Dogodek
+              Uredi turnir
             </button>
-          )}
-          {smemLogotip && (
-            <MeniDejanj naslov="Dejanja turnirja">
-              {(zapri) => (
-                <>
-                  {zaTiskSkupin && (
-                    <Link
-                      to={`/turnirji/${idTurnirja}/zreb-skupin`}
-                      role="menuitem"
-                      className="uporabnik-meni__postavka"
-                      onClick={zapri}
-                    >
-                      Žreb skupin za tiskanje
-                    </Link>
-                  )}
-                  {zaTiskMreze && (
-                    <Link
-                      to={`/turnirji/${idTurnirja}/zreb-mreze`}
-                      role="menuitem"
-                      className="uporabnik-meni__postavka"
-                      onClick={zapri}
-                    >
-                      Izločilni žreb za tiskanje
-                    </Link>
-                  )}
-                  {zaMize && (
-                    <Link
-                      to={`/turnirji/${idTurnirja}/mize`}
-                      role="menuitem"
-                      className="uporabnik-meni__postavka"
-                      onClick={zapri}
-                    >
-                      Mize
-                    </Link>
-                  )}
-                  {zaBranjeListkov && (
-                    <Link
-                      to={`/turnirji/${idTurnirja}/branje-listkov`}
-                      role="menuitem"
-                      className="uporabnik-meni__postavka"
-                      onClick={zapri}
-                    >
-                      Branje listkov
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="uporabnik-meni__postavka"
-                    onClick={() => {
-                      zapri()
-                      nastaviLogotipOdprt(true)
-                    }}
-                  >
-                    Logotip
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="uporabnik-meni__postavka"
-                    onClick={() => {
-                      zapri()
-                      nastaviPokrovitelje(true)
-                    }}
-                  >
-                    Pokrovitelji
-                  </button>
-                  {jeAdmin && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="uporabnik-meni__postavka"
-                      onClick={() => {
-                        zapri()
-                        nastaviOrganizatorje(true)
-                      }}
-                    >
-                      Organizatorji
-                    </button>
-                  )}
-                  {seUreja && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="uporabnik-meni__postavka"
-                      disabled={zakljucevanje.isPending || !vsiDogodkiZakljuceni}
-                      onClick={() => {
-                        zapri()
-                        nastaviPotrjujemZakljucek(true)
-                      }}
-                    >
-                      Zaključi turnir
-                      {!vsiDogodkiZakljuceni && (
-                        <span className="uporabnik-meni__pojasnilo">
-                          Mogoče šele, ko so zaključeni vsi dogodki
-                        </span>
-                      )}
-                    </button>
-                  )}
-                </>
-              )}
-            </MeniDejanj>
           )}
         </GlavaDejanja>
 
         {/* Zavihka gresta v lepljivo glavo: krmilo strani mora biti nad
-            vsebino, ki jo krmili — pod naslovnim blokom in kolofonom bi ga
+            vsebino, ki jo krmili — pod naslovom in vrstico dejanj bi ga
             gledalec našel šele po drsenju. */}
         {imaZanimivosti && (
           <GlavaZavihki>
@@ -425,61 +493,26 @@ export function TurnirStran() {
           </GlavaZavihki>
         )}
 
-        <div>
-          {/* Preklopnik je beseda in ne ikona »i« (DESIGN.md: ikona ne
-              nadomesti besede); isti gumb kot »Išči« ob naslovu seznamov. */}
-          <div className="naslov-mobi__vrsta naslov-mobi__vrsta--preklop">
-            <ZnackaVNaslovu status={podatki.status} caka={podatki.cakaNaRezultate} />
-            <button
-              type="button"
-              className="glava-telefon__gumb glava-telefon__gumb--preklop"
-              aria-expanded={podrobnosti}
-              aria-controls={podrobnosti ? 'podrobnosti-turnirja' : undefined}
-              onClick={() => nastaviPodrobnosti((prej) => !prej)}
-            >
-              Podrobnosti&nbsp;<span aria-hidden="true">{podrobnosti ? '▴' : '▾'}</span>
-            </button>
-          </div>
-          <div className="naslov-z-logotipom naslov-z-logotipom--telefon">
-            <LogotipTekmovanja logotip={podatki.logotip} mesto="telefon" />
-            <div>
-              <h1 className="naslov-mobi naslov-mobi--podstran">{podatki.ime}</h1>
-              <p className="naslov-mobi__meta">
-                {[oblikujObdobjeKratko(podatki.datumZacetka, podatki.datumKonca, true), kraj]
-                  .filter(Boolean)
-                  .join(' · ') || 'kraj in datum še nista določena'}
-              </p>
+        <div className="turnir-glava">
+          <div>
+            <div className="naslov-mobi__vrsta">
+              <ZnackaVNaslovu status={podatki.status} caka={podatki.cakaNaRezultate} />
             </div>
+            <div className="naslov-z-logotipom naslov-z-logotipom--telefon">
+              <LogotipTekmovanja logotip={podatki.logotip} mesto="telefon" />
+              <div>
+                <h1 className="naslov-mobi naslov-mobi--podstran">{podatki.ime}</h1>
+                <p className="naslov-mobi__meta">
+                  {[oblikujObdobjeKratko(podatki.datumZacetka, podatki.datumKonca, true), kraj]
+                    .filter(Boolean)
+                    .join(' · ') || 'kraj in datum še nista določena'}
+                </p>
+              </div>
+            </div>
+            {podatki.opombe && !podatki.vir && <p className="opomba-bloka">{podatki.opombe}</p>}
           </div>
-          {podatki.opombe && !podatki.vir && <p className="opomba-bloka">{podatki.opombe}</p>}
+          {vrstaGlave}
         </div>
-
-        {/* Kolofon 2 x 2 je na telefonu zaprt (odlocitev lastnika, okt 2026):
-            vsote cez kategorije so pred seznamom kategorij vzele ~120 px, po
-            kategorije pa gledalec pride. Stevilo kategorij in napredek po
-            kategorijah stojita ze v seznamu spodaj. */}
-        {podrobnosti && (
-          <div id="podrobnosti-turnirja" className="kolofon kolofon--mreza">
-            <div className="kolofon__vrstica">
-              <span className="kolofon__oznaka">Prijavljenih</span>
-              <span className="kolofon__vrednost">{podatki.prijavljenihSkupaj}</span>
-            </div>
-            <div className="kolofon__vrstica">
-              <span className="kolofon__oznaka">Odigranih</span>
-              <span className="kolofon__vrednost">
-                {podatki.odigranihTekem} / {podatki.vsehTekem}
-              </span>
-            </div>
-            <div className="kolofon__vrstica">
-              <span className="kolofon__oznaka">Dogodki</span>
-              <span className="kolofon__vrednost">{podatki.steviloDogodkov}</span>
-            </div>
-            <div className="kolofon__vrstica">
-              <span className="kolofon__oznaka">Raven</span>
-              <span className="kolofon__vrednost">{OZNAKE_RAVEN[podatki.raven]}</span>
-            </div>
-          </div>
-        )}
 
         <SporociloNapake napaka={zakljucevanje.error} />
 
@@ -527,112 +560,25 @@ export function TurnirStran() {
       <OpozoriloOsvezitve poizvedba={turnir} />
       <Link to="/turnirji" className="povezava-nazaj">← Vsi turnirji</Link>
 
-      <div className="stran-glava">
+      <div className="turnir-glava">
         <div className="naslov-z-logotipom">
           <LogotipTekmovanja logotip={podatki.logotip} mesto="glava" />
           <div>
             <h1 className="naslov-strani naslov-strani--podstran">
               <span className="naslov-strani__glavni">{podatki.ime}</span>
             </h1>
-            <p className="uvod">
-              {[kraj, oblikujObdobje(podatki.datumZacetka, podatki.datumKonca)]
-                .filter(Boolean)
-                .join(' · ') || 'kraj in datum še nista določena'}
-            </p>
+            <div className="turnir-glava__meta">
+              <ZnackaStatusa status={podatki.status} caka={podatki.cakaNaRezultate} />
+              <p className="uvod">
+                {[kraj, oblikujObdobje(podatki.datumZacetka, podatki.datumKonca)]
+                  .filter(Boolean)
+                  .join(' · ') || 'kraj in datum še nista določena'}
+              </p>
+            </div>
             {podatki.opombe && !podatki.vir && <p className="opomba-bloka">{podatki.opombe}</p>}
           </div>
         </div>
-        <div>
-          <div className="stran-glava__dejanja">
-            <ZnackaStatusa status={podatki.status} caka={podatki.cakaNaRezultate} />
-            {/* Popravek osnovnih podatkov samo v pripravi: po zrebu je turnir zaklenjen,
-                zato gleda dejanski status, ne prikaznega (zreb pred datumom je "V pripravi"). */}
-            {smem && podatki.dejanskiStatus === 'PRIPRAVA' && (
-              <button className="gumb" onClick={() => nastaviUrejanjeTurnirja(true)}>
-                Uredi turnir
-              </button>
-            )}
-            {smem && podatki.status !== 'ZAKLJUCEN' && (
-              <button className="gumb gumb--glavni" onClick={() => nastaviOdprtObrazec(true)}>
-                + Nov dogodek
-              </button>
-            )}
-            {zaTiskSkupin && (
-              <Link to={`/turnirji/${idTurnirja}/zreb-skupin`} className="gumb">
-                Žreb skupin za tiskanje
-              </Link>
-            )}
-            {zaTiskMreze && (
-              <Link to={`/turnirji/${idTurnirja}/zreb-mreze`} className="gumb">
-                Izločilni žreb za tiskanje
-              </Link>
-            )}
-            {zaMize && (
-              <Link to={`/turnirji/${idTurnirja}/mize`} className="gumb">
-                Mize
-              </Link>
-            )}
-            {zaBranjeListkov && (
-              <Link to={`/turnirji/${idTurnirja}/branje-listkov`} className="gumb">
-                Branje listkov
-              </Link>
-            )}
-            {smemLogotip && (
-              <button className="gumb" onClick={() => nastaviLogotipOdprt(true)}>
-                Logotip
-              </button>
-            )}
-            {smemLogotip && (
-              <button className="gumb" onClick={() => nastaviPokrovitelje(true)}>
-                Pokrovitelji
-              </button>
-            )}
-            {jeAdmin && (
-              <button className="gumb" onClick={() => nastaviOrganizatorje(true)}>
-                Organizatorji
-              </button>
-            )}
-            {smem && podatki.status !== 'ZAKLJUCEN' && (
-              <button
-                className="gumb"
-                disabled={zakljucevanje.isPending || !vsiDogodkiZakljuceni}
-                onClick={() => nastaviPotrjujemZakljucek(true)}
-              >
-                Zaključi turnir
-              </button>
-            )}
-            {smem && podatki.status !== 'ZAKLJUCEN' && !vsiDogodkiZakljuceni && (
-              <span className="stran-glava__pogoj">
-                <Namig clanek="zakljucek-turnirja" />
-                Mogoče šele, ko so zaključeni vsi dogodki
-              </span>
-            )}
-          </div>
-
-          {/* Kolofon nosi vsote cez dogodke: koliko ljudi je na turnirju in
-              koliko je odigranega. Stevila po statusih so ze v vrsticah
-              dogodkov, zato jih tu ne ponavljamo. */}
-          <div className="kolofon">
-            <div className="kolofon__vrstica">
-              <span className="kolofon__oznaka">Prijavljenih skupaj</span>
-              <span className="kolofon__vrednost">{podatki.prijavljenihSkupaj}</span>
-            </div>
-            <div className="kolofon__vrstica">
-              <span className="kolofon__oznaka">Odigranih tekem</span>
-              <span className="kolofon__vrednost">
-                {podatki.odigranihTekem} / {podatki.vsehTekem}
-              </span>
-            </div>
-            <div className="kolofon__vrstica">
-              <span className="kolofon__oznaka">Dogodki</span>
-              <span className="kolofon__vrednost">{podatki.steviloDogodkov}</span>
-            </div>
-            <div className="kolofon__vrstica">
-              <span className="kolofon__oznaka">Raven</span>
-              <span className="kolofon__vrednost">{OZNAKE_RAVEN[podatki.raven]}</span>
-            </div>
-          </div>
-        </div>
+        {vrstaGlave}
       </div>
 
       {zavihki}

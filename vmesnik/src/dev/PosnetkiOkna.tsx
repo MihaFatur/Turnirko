@@ -3,11 +3,12 @@
    in samo, kadar import.meta.env.DEV (glej App.tsx).
 
    Brez prijave in brez omrežja: podatki so iz primerPodatki.ts (enaki kot v
-   predaji), shranjevanje pa je no-op, da gumb »Shrani« ne pošlje ničesar
-   strežniku.
+   predaji), »Shrani« pa ne pošlje ničesar strežniku. Okno Termini kol shranjeno
+   obdrži v pomnilniku strani, da se da znova odpreti.
 
    Parametri:
-     okno=termini            okno Termini kol (2a)
+     okno=termini            okno Termini kol (design_handoff_termini_1a);
+                             zavrni=1: shranjevanje vrne napako
      okno=prehodi            okno Prehodi in piramida (2c)
      okno=obrazec-termini    polje Termini kol v obrazcu nove lige (2b), 512 px
      ure=1                   liga z dvema uri kola (vec_ur_na_kolo)
@@ -19,7 +20,7 @@ import { useSearchParams } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { ligeApi } from '../api/zahteve'
-import type { LigaDto, SrecanjeDto } from '../api/tipi'
+import type { DodatnoKoloDto, LigaDto, SrecanjeDto, TerminiVnos } from '../api/tipi'
 import { PrehodiOkno } from '../komponente/PrehodiOkno'
 import { TerminiOkno } from '../komponente/TerminiOkno'
 import { MojiIgralciIzkaznica, type StanjeSklopa } from '../komponente/MojiIgralciIzkaznica'
@@ -27,7 +28,7 @@ import { TerminiPolja } from '../komponente/TerminiPolja'
 import { ENA_URA, LIGE, MOJI_IGRALCI, VEC_UR, type VzorecKola } from './primerPodatki'
 
 /* Shranjevanje tu ne sme nikamor. */
-ligeApi.termini = async () => []
+
 ligeApi.prehodi = async () => ({} as LigaDto)
 
 const ID_LIGE = 100
@@ -83,6 +84,45 @@ function srecanjaZaPrikaz(v: VzorecKola): SrecanjeDto[] {
       razlogPrestavitve: razlog || null,
     } as unknown as SrecanjeDto
   })
+}
+
+/* Vnos okna, uporabljen na podatkih primera — samo toliko, da se po ponovnem
+   odprtju vidi shranjeno. Pravila preverja zaledje (DodatnaKolaTest). */
+function poShranjevanju(srecanja: SrecanjeDto[], vnos: TerminiVnos): SrecanjeDto[] {
+  const kola = new Map([...vnos.kola, ...(vnos.dodatnaKola ?? [])].map((k) => [k.kolo, k.zacetek]))
+  const poId = new Map((vnos.srecanja ?? []).map((s) => [s.id, s]))
+  return srecanja.map((s) => {
+    const v = poId.get(s.id)
+    const izZreba = s.izvirnoKolo ?? s.kolo
+    if (!v) return izZreba !== s.kolo || s.cakaNaTermin ? s : { ...s, predvidenZacetek: kola.get(s.kolo) ?? null }
+    const kolo = v.cakaNaTermin ? izZreba : v.kolo ?? s.kolo
+    return {
+      ...s, kolo, predvidenZacetek: v.zacetek ?? null, cakaNaTermin: v.cakaNaTermin === true,
+      izvirnoKolo: v.cakaNaTermin || kolo !== izZreba ? izZreba : null, razlogPrestavitve: v.razlog || null,
+    }
+  })
+}
+
+function TerminiKol({ v, zavrni }: { v: VzorecKola; zavrni: boolean }) {
+  const [srecanja, nastaviSrecanja] = useState(() => srecanjaZaPrikaz(v))
+  const [dodatna, nastaviDodatna] = useState<DodatnoKoloDto[]>([])
+  const [odprto, nastaviOdprto] = useState(true)
+  ligeApi.dodatnaKola = async () => dodatna
+  ligeApi.termini = async (_, vnos) => {
+    if (zavrni) throw new Error('Primer napake pri shranjevanju.')
+    nastaviSrecanja(poShranjevanju(srecanja, vnos))
+    nastaviDodatna(vnos.dodatnaKola ?? dodatna)
+    return []
+  }
+  return (
+    <>
+      <button type="button" className="gumb" onClick={() => nastaviOdprto(true)}>Termini kol</button>
+      {odprto && (
+        <TerminiOkno liga={ligaZaPrikaz(v)} srecanja={srecanja} danes="2026-10-20"
+          onZapri={() => nastaviOdprto(false)} onShranjeno={() => {}} />
+      )}
+    </>
+  )
 }
 
 /* Polje v obrazcu nove lige z začetnim stanjem iz predaje: datum 2026-10-03,
@@ -159,10 +199,7 @@ export default function PosnetkiOkna() {
     /* Referenca meri skupino 510 px: okno 560 px minus obrobi in odmika 24 px. */
     vsebina = <div style={{ width: 510 }}><ObrazecTermini /></div>
   } else {
-    vsebina = (
-      <TerminiOkno liga={ligaZaPrikaz(v)} srecanja={srecanjaZaPrikaz(v)}
-        onZapri={naZapri} onShranjeno={naZapri} />
-    )
+    vsebina = <TerminiKol v={v} zavrni={parametri.get('zavrni') === '1'} />
   }
 
   return <QueryClientProvider client={odjemalec}>{vsebina}</QueryClientProvider>

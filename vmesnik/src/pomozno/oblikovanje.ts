@@ -243,7 +243,7 @@ export function sklonTekem(n: number): string {
    na 1, 2, 3 ali 4 (1, 2, 3, 4, 101, 102 ...); vse ostalo - tudi 21-24, 31-34,
    64 - je rodilnik mnozine ("64 igralcev", ne "64 igralci"). Prej je pravilo
    delilo po ostanku pri 10 in je "64" sklonilo kot "4". */
-function sklon(n: number, ena: string, dve: string, tri: string, vec: string): string {
+export function sklon(n: number, ena: string, dve: string, tri: string, vec: string): string {
   const ostanek = n % 100
   if (ostanek === 1) return ena
   if (ostanek === 2) return dve

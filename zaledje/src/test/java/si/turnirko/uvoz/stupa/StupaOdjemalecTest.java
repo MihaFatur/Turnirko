@@ -25,6 +25,7 @@ class StupaOdjemalecTest {
 
     private static final String PRAZEN_ODGOVOR = "{\"total\":0,\"data\":[]}";
 
+    private String odgovor = PRAZEN_ODGOVOR;
     private HttpServer streznik;
     private final AtomicInteger zahtev = new AtomicInteger();
 
@@ -52,11 +53,26 @@ class StupaOdjemalecTest {
         assertEquals(3, zahtev.get(), "poskusi se ne ponavljajo v nedogled");
     }
 
+    /* Tik po zrebu skupin vir steje tudi se skrite tekme izlocilnega dela. Uvoz tak
+       posnetek zavrne (bil bi nepopoln), prenos zreba in preverba prepisa pa ne smeta. */
+    @Test
+    void skriteTekmeUstavijoUvozNePaPrenosaZreba(@org.junit.jupiter.api.io.TempDir java.nio.file.Path mapa)
+            throws IOException {
+        odgovor = "{\"data\":[],\"matches\":[{\"id\":1}],\"total_count\":2}";
+        StupaOdjemalec odjemalec = odjemalec(0);
+        var vrstica = new com.fasterxml.jackson.databind.ObjectMapper().readTree("{\"id\":257}");
+
+        assertThrows(IOException.class, () -> odjemalec.posnemiDogodek(vrstica, null, mapa));
+        odjemalec.posnemiZreb(vrstica, null, mapa);
+        assertTrue(java.nio.file.Files.exists(mapa.resolve("tekme.json")));
+        assertEquals(1, odjemalec.tekme(257).size());
+    }
+
     /* Streznik, ki prvih `napak` zahtev zavrne z 502, nato vrne prazen seznam. */
     private StupaOdjemalec odjemalec(int napak) throws IOException {
         streznik = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         streznik.createContext("/", izmenjava -> {
-            byte[] telo = PRAZEN_ODGOVOR.getBytes(StandardCharsets.UTF_8);
+            byte[] telo = odgovor.getBytes(StandardCharsets.UTF_8);
             boolean napaka = zahtev.incrementAndGet() <= napak;
             izmenjava.sendResponseHeaders(napaka ? 502 : 200, napaka ? -1 : telo.length);
             if (!napaka) {

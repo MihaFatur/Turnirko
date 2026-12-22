@@ -73,6 +73,7 @@ import { GlavaDejanja, GlavaNaslov, useNazaj } from '../komponente/GlavaTelefona
 import { IskalniIzbirnik, type MoznostIzbirnika } from '../komponente/IskalniIzbirnik'
 import { IskalnikSeznama } from '../komponente/IskanjeSeznama'
 import { Lestvica } from '../komponente/Lestvica'
+import { VrstniRedZveze } from '../komponente/VrstniRedZveze'
 import { MeniDejanj } from '../komponente/MeniDejanj'
 import { ModalnoOkno } from '../komponente/ModalnoOkno'
 import { KoncnaRazvrstitev } from '../komponente/KoncnaRazvrstitev'
@@ -358,7 +359,7 @@ export function DogodekStran() {
           <GlavaDejanja>
             {/* Žreb je dejanje, ki dogodek požene - edino, ki ostane vidno;
                 vse drugo gre pod tri pike. */}
-            {smem && vPripravi && (
+            {smem && vPripravi && !podatki.zrebIzStupe && (
               <button
                 type="button"
                 className="glava-telefon__gumb glava-telefon__gumb--zreb"
@@ -544,7 +545,7 @@ export function DogodekStran() {
               <ZnackaStatusa status={dogodek.status} />
               {/* Žreb je dejanje, ki dogodek požene - zato stoji ob znački
                   statusa in ne skrit v seznamu prijav. */}
-              {smem && vPripravi && (
+              {smem && vPripravi && !podatki.zrebIzStupe && (
                 <button
                   className="gumb gumb--zreb"
                   disabled={zrebOnemogocen}
@@ -2008,7 +2009,10 @@ function Tekmovanje({
       {izbrani === 'skupine' &&
         (sistem === 'KROZNI' ? (
           jeTelefon ? (
-            <Lestvica vrstice={podatki.lestvica} krogi={podatki.krogi} ekipno={ekipno} />
+            <>
+              <Lestvica vrstice={podatki.lestvica} krogi={podatki.krogi} ekipno={ekipno} />
+              {podatki.vrstniRedZveze && <VrstniRedZveze />}
+            </>
           ) : (
             <Krozni podatki={podatki} klik={klik} />
           )
@@ -2306,6 +2310,7 @@ function Krozni({
           krogi={podatki.krogi}
           ekipno={podatki.dogodek.disciplina === 'EKIPNO'}
         />
+        {podatki.vrstniRedZveze && <VrstniRedZveze />}
       </div>
       <div className="plosca">
         <h2 className="sekcija__naslov--manjsi">Tekme</h2>

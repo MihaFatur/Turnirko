@@ -23,20 +23,20 @@ import type {
   IzidUvozaDto,
   KandidatPrevzema,
   NovIgralecUvoza,
-  OdlocitevIstovetnosti,
   OdlocitevUvoza,
   PorociloUvozaDto,
   PredogledUvozaDto,
-  Spol,
   UgotovitevUvoza,
   UvozDogodekDto,
   UvozZagonDto,
 } from '../api/tipi'
 import { OZNAKE_IZIDA_UVOZA } from '../api/tipi'
 import { NapakaPoizvedbe } from '../komponente/NapakaPoizvedbe'
+import { OdlocitevOsebe } from '../komponente/OdlocitevOsebe'
 import { SporociloNapake } from '../komponente/SporociloNapake'
 import { Namig } from '../pomoc/Namig'
 import { oblikujDatum, oblikujObdobje } from '../pomozno/oblikovanje'
+import { odlocitevPopolna } from '../pomozno/odlocitveUvoza'
 
 export function UvozStran() {
   const sezone = useQuery({ queryKey: ['uvoz-sezone'], queryFn: uvozApi.sezone, staleTime: 10 * 60_000 })
@@ -157,7 +157,7 @@ function VrsticaDogodka({
         ) : pot ? (
           <span className="znacka">uvoženo</span>
         ) : (
-          <span className="znacka">ni uvoženo</span>
+          <span className="znacka">{dogodek.idVodenega ? 'vodi se v Turnirku' : 'ni uvoženo'}</span>
         )}
       </span>
       <button type="button" className={'gumb gumb--majhen' + (odprt ? '' : ' gumb--glavni')} onClick={onPreklop}>
@@ -550,135 +550,6 @@ function Ugotovitve({
         </ul>
       )}
     </div>
-  )
-}
-
-/* ---------- Odločitve ---------- */
-
-function odlocitevPopolna(o: OdlocitevIstovetnosti, v: OdlocitevUvoza | undefined): boolean {
-  if (!v) return false
-  if (v.idIgralec !== null) return true
-  if (o.manjka.includes('IME') && !((v.ime?.trim().length ?? 0) >= 2 && (v.priimek?.trim().length ?? 0) >= 2)) {
-    return false
-  }
-  if (o.manjka.includes('ROJSTVO') && !v.datumRojstva) return false
-  if (o.manjka.includes('SPOL') && !v.spol) return false
-  return true
-}
-
-function OdlocitevOsebe({
-  oseba,
-  vrednost,
-  onSprememba,
-}: {
-  oseba: OdlocitevIstovetnosti
-  vrednost: OdlocitevUvoza | undefined
-  onSprememba: (v: OdlocitevUvoza | null) => void
-}) {
-  const ime = `odlocitev-${oseba.idOsebe}`
-  const nov = vrednost !== undefined && vrednost.idIgralec === null
-  const podrobnosti = [
-    oseba.rojstvo ? `r. ${oblikujDatum(oseba.rojstvo)}` : 'brez datuma rojstva',
-    oseba.spol === 'MOSKI' ? 'moški' : oseba.spol === 'ZENSKI' ? 'ženska' : null,
-    oseba.licenca ? `licenca ${oseba.licenca}` : null,
-    oseba.klub,
-    `Stupa ${oseba.idOsebe}`,
-  ].filter(Boolean).join(' · ')
-
-  function popravi(polja: Partial<OdlocitevUvoza>) {
-    onSprememba({ ...(vrednost as OdlocitevUvoza), ...polja })
-  }
-
-  return (
-    <fieldset className={'uvoz__oseba' + (odlocitevPopolna(oseba, vrednost) ? ' uvoz__oseba--odlocena' : '')}>
-      <legend className="uvoz__oseba-ime">{oseba.ime ?? '(brez imena)'}</legend>
-      <p className="uvoz__pod">{podrobnosti}</p>
-      <p className="uvoz__razlog">{oseba.razlog}</p>
-
-      {oseba.kandidati.map((k) => (
-        <label key={k.idIgralec} className="uvoz__moznost">
-          <input
-            type="radio"
-            name={ime}
-            checked={vrednost?.idIgralec === k.idIgralec}
-            onChange={() =>
-              onSprememba({ idOsebe: oseba.idOsebe, idIgralec: k.idIgralec, ime: null, priimek: null, datumRojstva: null, spol: null })
-            }
-          />
-          <span>
-            Poveži z <Link to={`/igralci/${k.idIgralec}/profil`}>{k.polnoIme}</Link>
-            <span className="uvoz__pod">
-              {[k.rojstvo ? `r. ${oblikujDatum(k.rojstvo)}` : null, k.licenca ? `licenca ${k.licenca}` : null, k.klub]
-                .filter(Boolean).join(' · ') || 'brez podatkov'}
-            </span>
-          </span>
-        </label>
-      ))}
-      {oseba.kandidati.length === 0 && (
-        <p className="namig">V registru ni igralca, ki bi lahko bil ta oseba.</p>
-      )}
-
-      <label className="uvoz__moznost">
-        <input
-          type="radio"
-          name={ime}
-          checked={nov}
-          onChange={() =>
-            onSprememba({
-              idOsebe: oseba.idOsebe,
-              idIgralec: null,
-              ime: oseba.predlogIme,
-              priimek: oseba.predlogPriimek,
-              datumRojstva: null,
-              spol: null,
-            })
-          }
-        />
-        <span>Nov igralec</span>
-      </label>
-
-      {nov && vrednost && (
-        <div className="obrazec__vrstica uvoz__nov">
-          <label className="obrazec__polje">
-            <span>Ime{oseba.manjka.includes('IME') ? ' *' : ''}</span>
-            <input value={vrednost.ime ?? ''} maxLength={30} onChange={(d) => popravi({ ime: d.target.value || null })} />
-          </label>
-          <label className="obrazec__polje">
-            <span>Priimek{oseba.manjka.includes('IME') ? ' *' : ''}</span>
-            <input
-              value={vrednost.priimek ?? ''}
-              maxLength={40}
-              onChange={(d) => popravi({ priimek: d.target.value || null })}
-            />
-          </label>
-          {oseba.manjka.includes('ROJSTVO') && (
-            <label className="obrazec__polje">
-              <span>Datum rojstva *</span>
-              <input
-                type="date"
-                value={vrednost.datumRojstva ?? ''}
-                onChange={(d) => popravi({ datumRojstva: d.target.value || null })}
-              />
-            </label>
-          )}
-          {oseba.manjka.includes('SPOL') && (
-            <label className="obrazec__polje">
-              <span>Spol *</span>
-              <select value={vrednost.spol ?? ''} onChange={(d) => popravi({ spol: (d.target.value || null) as Spol | null })}>
-                <option value="">— izberi —</option>
-                <option value="MOSKI">Moški</option>
-                <option value="ZENSKI">Ženski</option>
-              </select>
-            </label>
-          )}
-        </div>
-      )}
-      {vrednost && (
-        <button type="button" className="povezava-gumb" onClick={() => onSprememba(null)}>
-          Počisti odločitev
-        </button>
-      )}
-    </fieldset>
   )
 }
 

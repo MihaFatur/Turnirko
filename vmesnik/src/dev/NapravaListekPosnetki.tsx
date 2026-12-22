@@ -32,6 +32,9 @@
    Več desno zgoraj pred tekmo, »odvzemi-rumeni« = okno za odvzem rumenega, »odvzemi-rdeci«
    = okno rdečega z odvzemom (rdeči dan v nizu, ki teče: kazen se odšteje).
 
+   22. 12. 2026: »organizator« = sodnik je pred 75 s poklical organizatorja (tekma v igri),
+   »organizator-odmor« = isto med odmorom (natipkan vpis niza po klicu ostane).
+
    Pozor: harness prepiše localStorage naprave mize na tem izvoru (razvojni strežnik). */
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -84,6 +87,10 @@ function potekZa(stanje: string): PotekDto {
   const odmor = (tekma: number, odmor: number): PotekDto =>
     ({ ...igra, zacetekOb: pred(tekma), casovnik: { vrsta: 'ODMOR', zacetekOb: pred(odmor), trajanje: 60 } })
   switch (stanje) {
+    case 'organizator':
+      return { ...igra, organizatorOb: pred(75) }
+    case 'organizator-odmor':
+      return { ...odmor(1145, 14), organizatorOb: pred(5) }
     case 'kartoni':
     case 'odvzemi-rumeni':
     case 'odvzemi-rdeci':

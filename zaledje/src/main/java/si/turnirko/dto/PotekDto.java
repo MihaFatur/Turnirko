@@ -45,8 +45,24 @@ public record PotekDto(
            Naprave pred 13. 12. 2026 ga ne posiljajo: null pomeni 1. */
         @Min(1) @Max(99) Integer niPriselJavljen,
         /* kdaj je sodnik nazadnje javil »ni prisel« (cas kot zacetekOb) */
-        Long niPriselOb
+        Long niPriselOb,
+        /* sodnik je poklical organizatorja k mizi in caka nanj: kdaj (cas kot zacetekOb;
+           null = ga ne klice). Zapisi pred 22. 12. 2026 polja nimajo. */
+        Long organizatorOb,
+        /* sodnik je zadnji klic preklical (organizatorju ni treba priti); null, ko je
+           organizator prisel ali klica ni bilo. Boolean in ne boolean: naprava s starejso
+           stranjo polja ne poslje. */
+        Boolean organizatorPreklican
 ) {
+
+    /* Stanje brez klica organizatorja (testi). */
+    public PotekDto(Nacin nacin, List<NizVnos> nizi, NizVnos tocke, Integer servisPrvi, boolean timeout1,
+                    boolean timeout2, boolean rumeni1, boolean rumeni2, int rdeci1, int rdeci2,
+                    Casovnik casovnik, Integer niPrisel, Long zacetekOb, Integer timeoutNiz1,
+                    Integer timeoutNiz2, Integer niPriselJavljen, Long niPriselOb) {
+        this(nacin, nizi, tocke, servisPrvi, timeout1, timeout2, rumeni1, rumeni2, rdeci1, rdeci2, casovnik,
+                niPrisel, zacetekOb, timeoutNiz1, timeoutNiz2, niPriselJavljen, niPriselOb, null, null);
+    }
 
     /* Stanje brez podatkov o »ni prisel« (naprave pred V84, testi). */
     public PotekDto(Nacin nacin, List<NizVnos> nizi, NizVnos tocke, Integer servisPrvi, boolean timeout1,

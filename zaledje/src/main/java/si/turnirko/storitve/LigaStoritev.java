@@ -20,11 +20,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import si.turnirko.dto.DodatnoKoloDto;
 import si.turnirko.dto.EkipaDto;
 import si.turnirko.dto.EkipaImeVnos;
 import si.turnirko.dto.EkipaVnos;
@@ -49,6 +51,7 @@ import si.turnirko.modeli.Igralec;
 import si.turnirko.modeli.KaderEkipe;
 import si.turnirko.modeli.Klub;
 import si.turnirko.modeli.Liga;
+import si.turnirko.modeli.LigaDodatnoKolo;
 import si.turnirko.modeli.PredlogaLige;
 import si.turnirko.modeli.RavenTekmovanja;
 import si.turnirko.modeli.Srecanje;
@@ -62,6 +65,7 @@ import si.turnirko.repozitoriji.EkipaRepozitorij;
 import si.turnirko.repozitoriji.IgralecRepozitorij;
 import si.turnirko.repozitoriji.KaderEkipeRepozitorij;
 import si.turnirko.repozitoriji.KlubRepozitorij;
+import si.turnirko.repozitoriji.LigaDodatnoKoloRepozitorij;
 import si.turnirko.repozitoriji.LigaRepozitorij;
 import si.turnirko.repozitoriji.SrecanjeRepozitorij;
 import si.turnirko.repozitoriji.TekmaSrecanjaRepozitorij;
@@ -80,6 +84,7 @@ public class LigaStoritev {
     private final EkipaRepozitorij ekipaRepozitorij;
     private final KaderEkipeRepozitorij kaderRepozitorij;
     private final SrecanjeRepozitorij srecanjeRepozitorij;
+    private final LigaDodatnoKoloRepozitorij dodatnoKoloRepozitorij;
     private final TekmaSrecanjaRepozitorij tekmaSrecanjaRepozitorij;
     private final KlubRepozitorij klubRepozitorij;
     private final IgralecRepozitorij igralecRepozitorij;
@@ -94,6 +99,7 @@ public class LigaStoritev {
                         EkipaRepozitorij ekipaRepozitorij,
                         KaderEkipeRepozitorij kaderRepozitorij,
                         SrecanjeRepozitorij srecanjeRepozitorij,
+                        LigaDodatnoKoloRepozitorij dodatnoKoloRepozitorij,
                         TekmaSrecanjaRepozitorij tekmaSrecanjaRepozitorij,
                         KlubRepozitorij klubRepozitorij,
                         IgralecRepozitorij igralecRepozitorij,
@@ -107,6 +113,7 @@ public class LigaStoritev {
         this.ekipaRepozitorij = ekipaRepozitorij;
         this.kaderRepozitorij = kaderRepozitorij;
         this.srecanjeRepozitorij = srecanjeRepozitorij;
+        this.dodatnoKoloRepozitorij = dodatnoKoloRepozitorij;
         this.tekmaSrecanjaRepozitorij = tekmaSrecanjaRepozitorij;
         this.klubRepozitorij = klubRepozitorij;
         this.igralecRepozitorij = igralecRepozitorij;
@@ -365,7 +372,10 @@ public class LigaStoritev {
        katerem se igra), nato termini kol za srecanja v njih in nazadnje
        izrecni zacetki srecanj, ki obveljajo. Srecanje, ki ga vnos ne nasteje,
        zato dobi termin kola, v katerem je; nastetemu obvelja njegov zacetek
-       (tudi null = brez termina). */
+       (tudi null = brez termina).
+
+       DODANA KOLA (V86) se uskladijo pred vsem drugim, ker sme isti vnos kolo
+       dodati in vanj srecanje ze prestaviti. */
     @Transactional
     public List<SrecanjeDto> nastaviTermine(Long id, TerminiVnos v) {
         lastnistvo.preveriLigaPoId(id);
@@ -405,6 +415,15 @@ public class LigaStoritev {
                 obstojeca.add(s.getIzvirnoKolo());
             }
         }
+        Set<Integer> odstranjenaKola = uskladiDodatnaKola(id, v.dodatnaKola(), srecanja, nasteta);
+        for (LigaDodatnoKolo k : dodatnoKoloRepozitorij.findByIdLigaOrderByKolo(id)) {
+            obstojeca.add(k.getKolo());
+            /* Termin kola dobijo srecanja samo, ce vnos dodana kola nasteje;
+               sicer bi popravek enega datuma prepisal ure srecanj v njih. */
+            if (v.dodatnaKola() != null) {
+                poKolih.put(k.getKolo(), k.getZacetek());
+            }
+        }
         for (Integer kolo : nasteta) {
             if (!obstojeca.contains(kolo)) {
                 throw new NeveljavenVnosIzjema("Liga nima " + kolo + ". kola.");
@@ -430,6 +449,12 @@ public class LigaStoritev {
             TerminiVnos.TerminSrecanja t = poSrecanjih.get(s.getId());
             if (t != null) {
                 uporabiPrestavitev(s, t);
+            }
+            /* Preverba sele po prestavitvi: isti vnos sme srecanje iz kola
+               umakniti in kolo odstraniti. */
+            if (odstranjenaKola.contains(s.getKolo())) {
+                throw new NeveljavenVnosIzjema(s.getKolo() + ". kola ni mogoce odstraniti: v njem je srecanje "
+                        + s.getEkipaDomaci().prikazanoIme() + " : " + s.getEkipaGost().prikazanoIme() + ".");
             }
         }
         for (Srecanje s : srecanja) {
@@ -459,6 +484,65 @@ public class LigaStoritev {
                         .thenComparing(Srecanje::getId))
                 .map(SrecanjeDto::iz)
                 .toList();
+    }
+
+    /* Kola, ki jih je organizator dodal na konec razporeda (V86). Bere jih samo
+       tisti, ki sme ligo urejati: prazno kolo gledalcu ni del razporeda. */
+    @Transactional(readOnly = true)
+    public List<DodatnoKoloDto> dodatnaKola(Long id) {
+        lastnistvo.preveriLigaPoId(id);
+        return dodatnoKoloRepozitorij.findByIdLigaOrderByKolo(id).stream()
+                .map(DodatnoKoloDto::iz)
+                .toList();
+    }
+
+    /* Zapisana dodana kola izenaci z vnosom in vrne stevilke odstranjenih (zanje
+       klicatelj po prestavitvah preveri, da so prazna).
+
+       Stevilka nadaljuje zreb brez vrzeli: kolo iz zreba svoj obstoj dokazuje s
+       srecanji, zato ga tu ni mogoce ne dodati ne odstraniti, vrzel pa bi v
+       razporedu pokazala kolo, ki ga ni. */
+    private Set<Integer> uskladiDodatnaKola(Long idLiga, List<TerminiVnos.DodatnoKolo> vnos,
+                                            List<Srecanje> srecanja, Set<Integer> kolaVnosa) {
+        if (vnos == null) {
+            return Set.of();
+        }
+        int zadnjeIzZreba = srecanja.stream()
+                .mapToInt(s -> s.getIzvirnoKolo() != null ? s.getIzvirnoKolo() : s.getKolo())
+                .max().orElse(0);
+        Map<Integer, LocalDateTime> nova = new TreeMap<>();
+        for (TerminiVnos.DodatnoKolo k : vnos) {
+            if (nova.put(k.kolo(), k.zacetek()) != null || kolaVnosa.contains(k.kolo())) {
+                throw new NeveljavenVnosIzjema("Kolo " + k.kolo() + " je v seznamu dvakrat.");
+            }
+        }
+        int pricakovano = zadnjeIzZreba;
+        for (Integer kolo : nova.keySet()) {
+            pricakovano++;
+            if (kolo <= zadnjeIzZreba) {
+                throw new NeveljavenVnosIzjema(kolo + ". kolo je ze v razporedu, zato ga ni mogoce dodati.");
+            }
+            if (kolo != pricakovano) {
+                throw new NeveljavenVnosIzjema("Dodana kola morajo teci brez vrzeli: pred " + kolo
+                        + ". kolom manjka " + pricakovano + ". kolo.");
+            }
+        }
+
+        Set<Integer> odstranjena = new HashSet<>();
+        for (LigaDodatnoKolo obstojece : dodatnoKoloRepozitorij.findByIdLigaOrderByKolo(idLiga)) {
+            LocalDateTime zacetek = nova.remove(obstojece.getKolo());
+            if (zacetek == null) {
+                odstranjena.add(obstojece.getKolo());
+                dodatnoKoloRepozitorij.delete(obstojece);
+            } else {
+                obstojece.setZacetek(zacetek);
+            }
+        }
+        nova.forEach((kolo, zacetek) ->
+                dodatnoKoloRepozitorij.save(new LigaDodatnoKolo(idLiga, kolo, zacetek)));
+        // branje za tem mora videti novo stanje, ne zapisov pred uskladitvijo
+        dodatnoKoloRepozitorij.flush();
+        return odstranjena;
     }
 
     /* Kolo in razlog enega srecanja iz vnosa; zacetek obdela klicatelj.
@@ -1055,6 +1139,8 @@ public class LigaStoritev {
             }
         }
         srecanjeRepozitorij.deleteAll(srecanja);
+        // dodana kola nadaljujejo stevilke tega zreba; nov zreb jih ima lahko drugace
+        dodatnoKoloRepozitorij.deleteAll(dodatnoKoloRepozitorij.findByIdLigaOrderByKolo(idLiga));
         liga.setRocniZreb(false);
         liga.setStatus(StatusTekmovanja.PRIPRAVA);
         ligaRepozitorij.save(liga);

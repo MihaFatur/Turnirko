@@ -17,7 +17,7 @@ export const VODICI: Clanek[] = [
         tip: 'koraki',
         postavke: [
           'Ustvari turnir: **Turnirji → + Nov turnir**. Vpiši ime, datum, kraj in raven. [Več o obrazcu](turnir-nov)',
-          'Dodaj kategorije: na strani turnirja **+ Dogodek**. Za vsako izberi sistem tekmovanja, nize in velikost skupin. [Kateri sistem izbrati](sistemi)',
+          'Dodaj kategorije: na strani turnirja **+ Nov dogodek**. Za vsako izberi sistem tekmovanja, nize in velikost skupin. [Kateri sistem izbrati](sistemi)',
           'Prijavi igralce: odpri kategorijo in jih dodaj z iskalnikom, s prilepljenim seznamom ali iz druge kategorije. [Prijave](prijave)',
           'Preveri jakostni vrstni red (nosilce). Igralci brez ratinga stojijo na vrhu — premakni jih na pravo mesto. [Nosilci](nosilci)',
         ],
@@ -44,7 +44,7 @@ export const VODICI: Clanek[] = [
         tip: 'koraki',
         postavke: [
           'Kategorija se zaključi sama ob zadnji tekmi. Natisni rezultate za oglasno desko. [Izpis rezultatov](izpis-rezultatov)',
-          'Ko so zaključene vse kategorije, v dejanjih turnirja izberi **Zaključi turnir**. [Statusi](statusi#zakljucek)',
+          'Ko so zaključene vse kategorije, na strani turnirja klikni modri gumb **Zaključi turnir**. [Statusi](statusi#zakljucek)',
         ],
       },
     ],
@@ -126,7 +126,7 @@ export const VODICI: Clanek[] = [
         tip: 'koraki',
         postavke: [
           'Po vsakem kolu vpiši zapisnike: postava, nato izidi tekem. [Zapisnik srečanja](zapisnik-srecanja)',
-          'Prestavljeno srečanje premakni v **Termini → Srečanja po kolih**. [Prestavitev](prestavitve)',
+          'Srečanje, ki se ne bo igralo na dan svojega kola, premakni v **Termini → Prestavi**. [Prestavitev](prestavitve)',
           'Nov igralec v ekipi? Kader lahko dopolniš kadarkoli. [Kader](ekipe-kader#med-sezono)',
         ],
       },

@@ -10,11 +10,12 @@ export const TEKMOVANJE: Clanek[] = [
     kljucne: ['logotip', 'slika', 'grb', 'logo', 'znak kluba'],
     shemaNamiga: 'logotip',
     vsebina: [
-      { tip: 'kje', pot: ['Turnir ali liga', 'Logotip'] },
+      { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Logotip'] },
+      { tip: 'kje', pot: ['Liga', 'Logotip'] },
       {
         tip: 'koraki',
         postavke: [
-          'Klikni **Logotip** med dejanji tekmovanja (na telefonu pod tremi pikami).',
+          'Na strani turnirja klikni **Uredi turnir** in **Logotip**. Pri ligi je **Logotip** med dejanji lige (na telefonu pod tremi pikami).',
           '**Naloži datoteko** (PNG ali JPEG) ali izberi enega izmed **Tvoji logotipi**.',
           'Po potrebi obkljukaj **Odstrani belo ozadje** in preveri predogled **Na strani** in **Na črno-belem tisku**.',
           'Klikni **Shrani logotip**.',
@@ -40,7 +41,8 @@ export const TEKMOVANJE: Clanek[] = [
       'Seznam pokroviteljev turnirja ali lige: ime, povezava in logotip. Prikažejo se na strani tekmovanja in v nogi natisnjenih rezultatov; glavni pokrovitelj je poudarjen.',
     kljucne: ['pokrovitelj', 'sponzor', 'donator', 'partner'],
     vsebina: [
-      { tip: 'kje', pot: ['Turnir ali liga', 'Pokrovitelji'] },
+      { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Pokrovitelji'] },
+      { tip: 'kje', pot: ['Liga', 'Pokrovitelji'] },
       {
         tip: 'koraki',
         postavke: [

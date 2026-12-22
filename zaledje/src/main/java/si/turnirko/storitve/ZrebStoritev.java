@@ -64,6 +64,7 @@ import si.turnirko.repozitoriji.KaderEkipeRepozitorij;
 import si.turnirko.repozitoriji.PrijavaRepozitorij;
 import si.turnirko.repozitoriji.RatingStanjeRepozitorij;
 import si.turnirko.repozitoriji.SkupinaRepozitorij;
+import si.turnirko.repozitoriji.StupaDogodekRepozitorij;
 import si.turnirko.repozitoriji.TekmaRepozitorij;
 
 @Service
@@ -91,6 +92,7 @@ public class ZrebStoritev {
     private final KaderEkipeRepozitorij kaderRepozitorij;
     private final LastnistvoStoritev lastnistvo;
     private final SvRegijaStoritev svRegija;
+    private final StupaDogodekRepozitorij stupaDogodki;
 
     public ZrebStoritev(DogodekRepozitorij dogodekRepozitorij,
                         PrijavaRepozitorij prijavaRepozitorij,
@@ -102,7 +104,8 @@ public class ZrebStoritev {
                         EkipneTekmeStoritev ekipneTekme,
                         KaderEkipeRepozitorij kaderRepozitorij,
                         LastnistvoStoritev lastnistvo,
-                        SvRegijaStoritev svRegija) {
+                        SvRegijaStoritev svRegija,
+                        StupaDogodekRepozitorij stupaDogodki) {
         this.dogodekRepozitorij = dogodekRepozitorij;
         this.prijavaRepozitorij = prijavaRepozitorij;
         this.tekmaRepozitorij = tekmaRepozitorij;
@@ -114,6 +117,7 @@ public class ZrebStoritev {
         this.kaderRepozitorij = kaderRepozitorij;
         this.lastnistvo = lastnistvo;
         this.svRegija = svRegija;
+        this.stupaDogodki = stupaDogodki;
     }
 
     /* Nakljucje zivi v NosilciStoritev, da je ves zreb - razporeditev nosilcev
@@ -130,6 +134,7 @@ public class ZrebStoritev {
     @Transactional
     public List<Tekma> izvediZreb(Long idDogodka) {
         lastnistvo.preveriTurnirPoDogodku(idDogodka);
+        preveriRacunalniski(idDogodka);
         Dogodek dogodek = dogodekRepozitorij.najdiSTurnirjem(idDogodka)
                 .orElseThrow(() -> new NiNajdenoIzjema("Dogodek z id " + idDogodka + " ne obstaja."));
 
@@ -176,8 +181,17 @@ public class ZrebStoritev {
         return vseTekme;
     }
 
+    /* Tekmovanje, povezano s Stupo (V85): uradni zreb nastane tam in se prenese.
+       Racunalniski zreb Turnirka bi bil drug, neveljaven; rocni vpis ostane za silo. */
+    void preveriRacunalniski(Long idDogodka) {
+        if (stupaDogodki.existsById(idDogodka)) {
+            throw new DomenskaIzjema("Uradni žreb tega tekmovanja nastane v Stupi in se prenese v Turnirka."
+                    + " Za silo ga vpiši ročno.");
+        }
+    }
+
     /* Zreb pomeni zacetek tekmovanja. */
-    private static void zacniDogodek(Dogodek dogodek) {
+    public static void zacniDogodek(Dogodek dogodek) {
         dogodek.setStatus(StatusTekmovanja.V_TEKU);
         if (dogodek.getTurnir().getStatus() == StatusTekmovanja.PRIPRAVA) {
             dogodek.getTurnir().setStatus(StatusTekmovanja.V_TEKU);
@@ -506,6 +520,7 @@ public class ZrebStoritev {
         for (Prijava prijava : prijave) {
             prijava.setIdSkupina(null);
             prijava.setMestoVSkupini(null);
+            prijava.setUradnoMesto(null);
             prijava.setKoncnoMesto(null);
             // rezerve (TOP) so med zrebom odlozene - zreb jih zdaj znova obravnava
             if (prijava.getStatus() == Prijava.StatusPrijave.REZERVA) {
@@ -543,7 +558,7 @@ public class ZrebStoritev {
     /* Ali je tekma ze zacela: igra se ali je bila odigrana. Prosti prehod (bye) je
        KONCANA ze ob nastanku, zato ga ne steje - sicer se mreze z prostimi mesti ne bi
        dalo nikoli ponoviti. */
-    static boolean zacet(Tekma tekma) {
+    public static boolean zacet(Tekma tekma) {
         return tekma.getStatus() == StatusTekme.V_IGRI
                 || (tekma.getStatus() == StatusTekme.KONCANA && tekma.getIzidTip() != IzidTekme.PROSTO);
     }
@@ -1087,7 +1102,7 @@ public class ZrebStoritev {
 
     /* V prijave zabelezi trenutni rating igralcev - posnetek za sledljivost.
        Pri dvojicah se zabelezi za oba clana para. */
-    private void zabeleziRatingObZrebu(List<Prijava> prijave) {
+    public void zabeleziRatingObZrebu(List<Prijava> prijave) {
         List<Long> idjiIgralcev = prijave.stream()
                 .flatMap(p -> p.igralci().stream())
                 .map(si.turnirko.modeli.Igralec::getId)

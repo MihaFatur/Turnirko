@@ -16,6 +16,8 @@
    - igralec ni prisel (V84): prvo javljanje sodnika = organizator ga poklice znova;
      ko ga tudi po klicu ni, odloci organizator (klic se enkrat ali brez boja za
      nasprotnika); prihod igralca klice ponastavi; tuj organizator ne odloca;
+   - klic organizatorja: stran Mize dobi, kdaj ga je sodnik poklical (v uri streznika),
+     in ali je klic preklical; nov klic preklic izbrise;
    - ura kode in streznika gre na stran Mize tudi v milisekundah (streznik tece v UTC). */
 package si.turnirko.storitve;
 
@@ -434,6 +436,48 @@ class NapraveStoritevTest extends IntegracijskiTest {
         assertEquals(StatusTekme.V_IGRI, sveza(prvi.getId()).getStatus());
     }
 
+    // ---------- klic organizatorja (lastnik 22. 12. 2026) ----------
+
+    @Test
+    void klicOrganizatorjaPreklicInNovKlic() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+
+        // ura naprave zaostaja za uro: stran Mize dobi cas klica v uri streznika
+        long zdaj = System.currentTimeMillis();
+        long uraNaprave = zdaj - 3_600_000;
+        naprave.potek(new NapravaVnosi.Potek(zeton, prvi.getId(), 1, uraNaprave,
+                klicOrganizatorja(uraNaprave - 60_000, null)), IP);
+        PotekDto p = mize.pregled(idTurnir).mize().get(0).tekma().potek();
+        assertTrue(Math.abs(p.organizatorOb() - (zdaj - 60_000)) < 5_000);
+        assertNull(p.organizatorPreklican());
+        // klic ni zacetek tekme in ne »ni prisel«
+        assertNull(p.zacetekOb());
+        assertNull(p.niPrisel());
+        // nadomestna naprava dobi klic s streznika
+        assertNotNull(naprave.stanje(new NapravaVnosi.Zeton(zeton), IP).tekma().potek().organizatorOb());
+
+        naprave.potek(new NapravaVnosi.Potek(zeton, prvi.getId(), 2, zdaj, klicOrganizatorja(null, true)), IP);
+        p = mize.pregled(idTurnir).mize().get(0).tekma().potek();
+        assertNull(p.organizatorOb());
+        assertTrue(p.organizatorPreklican());
+
+        // nov klic: prejsnji preklic ne velja vec, tudi ce ga naprava poslje
+        naprave.potek(new NapravaVnosi.Potek(zeton, prvi.getId(), 3, zdaj, klicOrganizatorja(zdaj, true)), IP);
+        p = mize.pregled(idTurnir).mize().get(0).tekma().potek();
+        assertNotNull(p.organizatorOb());
+        assertNull(p.organizatorPreklican());
+
+        // organizator je prisel: ne klica ne preklica
+        naprave.potek(potek(zeton, prvi, 4, List.of()), IP);
+        p = mize.pregled(idTurnir).mize().get(0).tekma().potek();
+        assertNull(p.organizatorOb());
+        assertNull(p.organizatorPreklican());
+    }
+
     /* Streznik tece v UTC: vmesnik bere ure kode in casovnikov iz milisekund, ne iz
        LocalDateTime (koda »velja do 13:45« ob 14:40, time-out »60:59«). */
     @Test
@@ -541,6 +585,12 @@ class NapraveStoritevTest extends IntegracijskiTest {
         PotekDto p = new PotekDto(PotekDto.Nacin.NIZ, List.of(), null, null, false, false, false, false, 0, 0,
                 null, stran, null, null, null, javljen, zdaj);
         return new NapravaVnosi.Potek(zeton, t.getId(), razlicica, zdaj, p);
+    }
+
+    /* Tekma pred zacetkom: sodnik je poklical organizatorja (ob) ali klic preklical. */
+    private static PotekDto klicOrganizatorja(Long ob, Boolean preklican) {
+        return new PotekDto(PotekDto.Nacin.NIZ, List.of(), null, null, false, false, false, false, 0, 0,
+                null, null, null, null, null, null, null, ob, preklican);
     }
 
     private static NapravaVnosi.Konec konec(String zeton, Tekma t, int razlicica, List<NizVnos> nizi,

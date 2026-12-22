@@ -55,6 +55,26 @@ class UvozDostopTest {
                 .andExpect(status().isForbidden());
     }
 
+
+    /* Prenos zreba je adminov (predogled nosi datume rojstva), prepis v Stupo pa tudi
+       organizatorjev - a nikoli gostov, cetudi je GET. */
+    @Test
+    void prenosZrebaJeAdminovPrepisPaTudiOrganizatorjev() throws Exception {
+        racun("organizator-prenos", Vloga.ORGANIZATOR);
+        String organizator = basic("organizator-prenos");
+        for (String pot : new String[] {"/prenos/predogled", "/prenos"}) {
+            mockMvc.perform(post("/api/v1/uvoz/stupa/turnirji/1" + pot).header("Authorization", organizator)
+                            .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isForbidden());
+        }
+        mockMvc.perform(get("/api/v1/uvoz/stupa/turnirji/1/prenos").header("Authorization", organizator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/turnirji/1/prepis-stupa")).andExpect(status().isUnauthorized());
+        // organizator pride do storitve; turnirja s tem id-jem ni
+        mockMvc.perform(get("/api/v1/turnirji/999999/prepis-stupa").header("Authorization", organizator))
+                .andExpect(status().isNotFound());
+    }
+
     @Test
     void adminDnevnikUvozaBere() throws Exception {
         racun("admin-uvoz", Vloga.ADMIN);

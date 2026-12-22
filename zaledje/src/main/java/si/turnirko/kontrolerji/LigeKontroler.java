@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 
+import si.turnirko.dto.DodatnoKoloDto;
 import si.turnirko.dto.EkipaDto;
 import si.turnirko.dto.EkipaImeVnos;
 import si.turnirko.dto.EkipaVnos;
@@ -107,6 +108,13 @@ public class LigeKontroler {
     @PutMapping("/{id}/termini")
     public List<SrecanjeDto> nastaviTermine(@PathVariable Long id, @Valid @RequestBody TerminiVnos vnos) {
         return ligaStoritev.nastaviTermine(id, vnos);
+    }
+
+    /* Kola, dodana na konec razporeda (V86). Samo za urejanje terminov, zato ni
+       javno kot ostala branja lige (varnostna veriga + lastnistvo v storitvi). */
+    @GetMapping("/{id}/dodatna-kola")
+    public List<DodatnoKoloDto> dodatnaKola(@PathVariable Long id) {
+        return ligaStoritev.dodatnaKola(id);
     }
 
     /* Izbor lig za domaco stran. Preklop in ne polje obrazca (PUT postavi,

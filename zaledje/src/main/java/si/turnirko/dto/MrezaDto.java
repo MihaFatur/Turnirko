@@ -21,5 +21,9 @@ public record MrezaDto(
         /* Izracun krogov skupne lestvice kroznega sistema (skupine imajo svojega). */
         List<KrogDto> krogi,
         IzborDto izbor,
-        SvRegijaDto svRegija
+        SvRegijaDto svRegija,
+        /* Uradni zreb nastane v Stupi (V85): racunalniskega zreba Turnirko ne ponudi. */
+        boolean zrebIzStupe,
+        /* Krozni sistem: vrstni red izenacenih je dolocila zveza (glej SkupinaDto). */
+        boolean vrstniRedZveze
 ) {}

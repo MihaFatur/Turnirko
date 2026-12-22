@@ -284,7 +284,19 @@
   telefonu nosi letnico pod mesecem, obdobje v mono vrstici samo pri
   večdnevnem turnirju (»03 OKT« in »3. 10.« je bil isti podatek dvakrat), ime
   sme v dve vrstici (`.vrstica-mobi__ime`, tudi lige in kategorije).
-- **Stran turnirja na telefonu ima kolofon zaprt** (Prijavljenih, Odigranih,
-  Dogodki, Raven; odločitev lastnika, okt 2026): odpre ga preklopnik
-  »Podrobnosti ▾« desno ob znački statusa (`aria-expanded`, isti gumb kot
-  »Išči«). Beseda in ne ikona »i« — DESIGN.md, točka 9. Na namizju ostane odprt.
+- **Glava turnirja nima kolofona in desnega stolpca** (dec 2026, DESIGN.md 4f; na
+  telefonu je nadomestila kolofon za preklopnikom »Podrobnosti«). Pod imenom je ena
+  vrstica: levo dejanja, desno napredek. Liga ostane, kakršna je.
+  - **Glavni gumb je en sam in se menja po fazi**; pravilo je čista funkcija
+    `pomozno/glavaTurnirja.ts` s testom. Bere `dejanskiStatus` dogodkov, ne
+    prikaznega: izžreban turnir pred datumom je »V pripravi«, organizator pa že
+    potrebuje mize. Dokler dogodki niso naloženi, začasnega gumba ni.
+  - **Novo orodje turnirja gre v predal »Uredi turnir«** (`PredalTurnirja`), ne v
+    vrstico. Postavka brez pogoja za uporabo ostane vidna, onemogočena in z
+    razlogom; skupina brez postavk se ne izriše. Gumb na telefonu stoji v lepljivi
+    glavi (portal), zato predal pred oknom ali stranjo zapre `flushSync`: fokus se
+    mora vrniti na »Uredi turnir«, preden si naslednje okno zapomni sprožilca.
+  - **Uvožen turnir** ima v predalu samo logotip in pokrovitelje (admin še
+    organizatorje); gost gumba nima.
+  - Posnetki stanj brez strežnika: `/dev/glava-turnirja?stanje=…` (samo razvoj;
+    stanja v `dev/glavaTurnirjaPodatki.ts`, iste podatke bere `TurnirStran.test.tsx`).

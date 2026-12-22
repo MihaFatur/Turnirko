@@ -54,7 +54,7 @@
 - **Dostop organizatorjev do tekmovanj in štetje v mejo paketa** (V62, nov 2026;
   `DostopOrganizatorjevStoritev`, `DostopOrganizatorjevKontroler`, tabela
   `dostop_organizatorja`, vmesnik `OrganizatorjiOkno`). Admin na strani lige ali
-  turnirja (gumb »Organizatorji«, vidi ga samo admin) določi, kateri organizatorji
+  turnirja (okno »Organizatorji«, pri turnirju v predalu »Uredi turnir«; vidi ga samo admin) določi, kateri organizatorji
   tekmovanje urejajo in ali se jim šteje v mejo paketa. Merila, ki jih ne razbij:
   - **Dostop ima zdaj tri poti** (`LastnistvoStoritev.preveri`): ustvaril, klub
     lastnik, dodelitev. Dodelitev je vrstica `(turnir ali liga, račun,

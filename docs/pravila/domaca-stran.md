@@ -145,7 +145,11 @@
   - **Naslov `?prvi=&drugi=` ima prednost** in na strani `/dvoboj` sledi paru (`replace`); na
     domači strani se naslov ne spreminja.
   - **Vrv** (DESIGN.md 5m): razlika se šteje od najstarejše tekme; nad 10 tekem se vrv konča pri
-    »Prej 5:3« in ne na osi. Mesto ob imenu je mesto na lestvici svojega spola.
+    »Prej 5:3« in ne na osi. Ob imenu je samo rating, mesta na lestvici ni (odločitev lastnika).
+  - **Sklop na domači strani** (odločitev lastnika, 22. 12. 2026): ploščica izida je povezava na
+    `/dvoboj` tega para (posebne povezave »Vseh N tekem« in stavka »Vodi …« ni), oba igralca se
+    zamenjata z vpisom imena kot na strani, gumb žreba je na sredini spodaj. Na strani `/dvoboj`
+    je gumb pod izidom, napoved na sredini dna.
 - **Zavihek »Zanimivosti« je ena storitev za obe tekmovanji**
   (`StatistikaTekmovanjaStoritev`, `GET /turnirji/{id}/statistika` in
   `GET /lige/{id}/statistika`, javna kot ostali GET-i). Turnir in liga hranita

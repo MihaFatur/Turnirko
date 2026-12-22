@@ -7,6 +7,7 @@ import {
   drugaMizaEkipnega,
   imenaTekme,
   jePredolgo,
+  kliciOrganizatorja,
   kratekDel,
   kratkoImenaTekme,
   lahkoSodi,
@@ -15,6 +16,7 @@ import {
   mizeTekme,
   najdljeIgra,
   novaOpozorila,
+  preklicaniKlici,
   prisliIgralci,
   oznakaMize,
   predMinutami,
@@ -219,6 +221,53 @@ describe('prisliIgralci', () => {
       },
     })
     expect(prisliIgralci([srecanje({ niPrisel: 2 })], [srecanje({})])).toEqual([[5, 'Kos']])
+  })
+})
+
+/* Klic organizatorja (lastnik 22. 12. 2026): rdeče in pisk ob klicu, zeleno in pisk ob
+   preklicu, ob prihodu organizatorja nič. */
+describe('klic organizatorja', () => {
+  const sPotekom = (st: number, p: Partial<PotekDto>) =>
+    miza(st, { tekma: { ...tekma(st * 10, [1, 2], st), potek: { ...prazenPotek(), ...p } } })
+  const brez = sPotekom(2, {})
+  const klic = sPotekom(2, { organizatorOb: 1000 })
+  const preklic = sPotekom(2, { organizatorPreklican: true })
+
+  it('klic zapiska enkrat, tudi če se njegov čas zaradi zamika ur premakne', () => {
+    expect(novaOpozorila(undefined, [klic])).toEqual([])
+    expect(novaOpozorila([brez], [klic])).toEqual([2])
+    expect(novaOpozorila([klic], [sPotekom(2, { organizatorOb: 1040 })])).toEqual([])
+    // po preklicu nov klic
+    expect(novaOpozorila([preklic], [klic])).toEqual([2])
+    // starejši zapis naprave polja nima
+    expect(novaOpozorila([sPotekom(2, { organizatorOb: undefined })], [klic])).toEqual([2])
+  })
+
+  it('preklic javi samo klic, ki ga je stran že pokazala', () => {
+    expect(preklicaniKlici([klic], [preklic])).toEqual([2])
+    expect(preklicaniKlici([preklic], [preklic])).toEqual([])
+    expect(preklicaniKlici([brez], [preklic])).toEqual([])
+    expect(preklicaniKlici(undefined, [preklic])).toEqual([])
+    // organizator je prišel; tekma je mizo zapustila
+    expect(preklicaniKlici([klic], [brez])).toEqual([])
+    expect(preklicaniKlici([klic], [miza(2)])).toEqual([])
+  })
+
+  it('ekipno srečanje: kliče miza tekme', () => {
+    const srecanje = (p: Partial<PotekDto>) => ({
+      ...tekma(40, [1, 2], 4), ekipno: true, miza2: 5,
+      ekipnoNaMizah: {
+        dobljene1: 0, dobljene2: 0,
+        igre: [
+          { miza: 4, oznaka: 'A-X', priimek1: 'Novak', priimek2: 'Kovač', potek: prazenPotek(), potekOb: null },
+          { miza: 5, oznaka: 'B-Y', priimek1: 'Zajc', priimek2: 'Kos', potek: { ...prazenPotek(), ...p }, potekOb: null },
+        ],
+      },
+    })
+    expect(kliciOrganizatorja(srecanje({ organizatorOb: 1000 }))).toEqual([[5, 1000]])
+    expect(kliciOrganizatorja(srecanje({}))).toEqual([])
+    expect(preklicaniKlici([miza(4, { tekma: srecanje({ organizatorOb: 1000 }) })],
+      [miza(4, { tekma: srecanje({ organizatorPreklican: true }) })])).toEqual([5])
   })
 })
 

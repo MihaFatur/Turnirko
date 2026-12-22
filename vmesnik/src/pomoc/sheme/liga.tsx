@@ -203,7 +203,7 @@ export function ShemaPrestavitev() {
           </div>
         ))}
       </div>
-      <p className="sh-pripis">Izberi srečanje → klikni kolo (ali povleci). »?« = termin še ni znan.</p>
+      <p className="sh-pripis">Prestavi → izberi kolo → potrdi. »?« = termin še ni znan.</p>
     </Platno>
   )
 }

@@ -77,11 +77,12 @@ export const REZULTATI: Clanek[] = [
       'obojestransko',
     ],
     vsebina: [
-      { tip: 'kje', pot: ['Turnir', 'Branje listkov'] },
+      { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Branje listkov'] },
+      { tip: 'kje', pot: ['Kategorija', 'Branje listkov'] },
       {
         tip: 'koraki',
         postavke: [
-          'Odpri **Branje listkov** na strani turnirja ali kategorije (vidno, ko kategorija teče).',
+          'Odpri **Branje listkov** na strani kategorije ali na strani turnirja pod **Uredi turnir** (vidno, ko kategorija teče).',
           'Ko sodnik prinese listek, pritisni **Fotografiraj listek** in ga posnemi od zgoraj, da sta na sliki cela tabela in QR koda v desnem kotu. En listek na fotografijo.',
           'Takoj lahko fotografiraš naslednjega: branje teče v ozadju nekaj sekund, listek se nato pojavi pod **Za potrditev**.',
           'Zanesljivi listki (brez opozoril) so na vrhu vrste in jih potrdiš z **Potrdi** ali vse hkrati s **Potrdi vse zanesljive**. Pri drugih odpri **Preglej**: pod vsakim nizom je izrez celic z listka, negotova celica je povečana in rjasto obrobljena. Primerjaj, po potrebi popravi, nato **Potrdi izid**.',
@@ -241,7 +242,7 @@ export const REZULTATI: Clanek[] = [
       'time-out',
     ],
     vsebina: [
-      { tip: 'kje', pot: ['Turnir', 'Mize'] },
+      { tip: 'kje', pot: ['Turnir', 'Odpri mize'] },
       {
         tip: 'koraki',
         postavke: [
@@ -349,8 +350,9 @@ export const REZULTATI: Clanek[] = [
         tip: 'seznam',
         postavke: [
           'Na tlorisu vidiš izid v nizih, točke niza, ki se igra, in časovnik (ogrevanje, odmor, time-out). Karton je barvna ploščica ob imenu igralca na mizi. Rdeče opozorilo o tretjem rdečem kartonu pomeni: pojdi k mizi.',
-          'Stran Mize ima dva zvoka: **gong** pomeni, da se je miza sprostila, **kratek dvojni pisk** pa novo opozorilo z naprave (igralec ni prišel, javljeni igralec je prišel, tretji rdeči karton). Brskalnik zvok dovoli šele, ko na strani enkrat klikneš. Oba izklopiš s stikalom v **Uredi dvorano**.',
+          'Stran Mize ima dva zvoka: **gong** pomeni, da se je miza sprostila, **kratek dvojni pisk** pa novo opozorilo z naprave (igralec ni prišel, javljeni igralec je prišel, sodnik te kliče k mizi ali klic prekliče, tretji rdeči karton). Brskalnik zvok dovoli šele, ko na strani enkrat klikneš. Oba izklopiš s stikalom v **Uredi dvorano**.',
           'Ko igralec ne pride k mizi, sodnik to javi na napravi in pod mizo se pokaže **X ni prišel**: pokliči ga še enkrat, sodnik čaka. Ko pride, sodnik to tapne na napravi in pod mizo se za 10 sekund pokaže zeleno **X je prišel**. Če ga tudi po klicu ni, sodnik tapne **Še vedno ni prišel** in pod mizo izbereš **Pokliči še enkrat** (sodnik spet čaka) ali **Brez boja**: zmaga nasprotnik, izid velja takoj in miza se sprosti. Pri ekipnem srečanju to urediš v zapisniku srečanja.',
+          'Kadar sodnik potrebuje tebe (spor o točki, vprašanje, poškodba), na napravi odpre **Več** in tapne **Pokliči organizatorja**. Pod mizo se pokaže rdeče **Pridi k mizi N** z minutami, kolikor sodnik že čaka. Ko prideš, sodnik tapne **Organizator je prišel** in tekma se nadaljuje, kjer je bila. Če klic prekliče, se za 10 sekund pokaže zeleno **Ni treba k mizi N**.',
           'Kartoni gredo po pravilih ITTF: rumeni je opomin, prvi rdeči da nasprotniku 1 točko, drugi 2, tretji pokliče tebe. Karton, dan po pomoti, sodnik na napravi odvzame.',
           'Miza brez povezane naprave ima oznako **Brez naprave**; ob klicu na tako mizo je kljukica **Natisni listek** že vklopljena. Vlečenje in **Pokliči vse predloge** ne tiskata.',
           '**Naprava brez povezave** pomeni, da se tablica dlje ni oglasila. Sodnik lahko igra naprej: vse, kar vpiše, ostane na napravi in odide, ko je povezava nazaj. Če tablici zmanjka baterije, pri mizi pritisni **Zamenjaj napravo** in poveži drugo; nadaljuje tam, kjer je strežnik nazadnje dobil podatke.',
@@ -493,6 +495,39 @@ export const REZULTATI: Clanek[] = [
       },
     ],
     povezani: ['vnos-rezultata', 'razvrstitev'],
+  },
+  {
+    id: 'prepis-stupa',
+    naslov: 'Prepis izidov v Stupo',
+    poglavje: 'rezultati',
+    kratko:
+      'Seznam končanih tekem, ki jih je treba vpisati še v Stupo. Igralca stojita v istem vrstnem redu kot v Stupi; ko izid vpišeš, tekmo odkljukaj.',
+    kljucne: ['Stupa', 'prepis', 'NTZS', 'uradni rezultati', 'vpis v Stupo', 'kljukica'],
+    vsebina: [
+      { tip: 'kje', pot: ['Turnir', 'Prepis v Stupo'] },
+      { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Prepis v Stupo'] },
+      {
+        tip: 'odstavek',
+        besedilo:
+          'Gumb je na turnirju, ki mu je administrator prenesel žreb iz Stupe. Številka v oklepaju pove, koliko tekem še čaka na vpis. Ko ne čaka nobena, je stran dosegljiva pod **Uredi turnir**.',
+      },
+      {
+        tip: 'koraki',
+        postavke: [
+          'Odpri **Prepis v Stupo** na računalniku, na katerem vpisuješ v Stupo. Nove končane tekme se pojavljajo same.',
+          'Izid vpiši v Stupo in tekmo odkljukaj.',
+          'Za konec klikni **Preveri v Stupi**: enaki izidi se odkljukajo sami, drugačni se izpišejo z obema izidoma.',
+        ],
+      },
+      {
+        tip: 'seznam',
+        postavke: [
+          'Popravljen izid tekmo sam vrne na seznam, ker je v Stupi še star.',
+          'Izločilni del zveza izžreba šele, ko so v Stupi vsi izidi skupin.',
+        ],
+      },
+    ],
+    povezani: ['vnos-rezultata', 'popravek-rezultata'],
   },
   {
     id: 'popravek-rezultata',

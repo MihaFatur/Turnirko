@@ -44,6 +44,7 @@ import si.turnirko.modeli.StatusTekme;
 import si.turnirko.modeli.Tekma;
 import si.turnirko.repozitoriji.PrijavaRepozitorij;
 import si.turnirko.repozitoriji.SkupinaRepozitorij;
+import si.turnirko.repozitoriji.StupaDogodekRepozitorij;
 import si.turnirko.repozitoriji.TekmaRepozitorij;
 
 @Service
@@ -58,17 +59,20 @@ public class SkupineStoritev {
     private final TekmaRepozitorij tekmaRepozitorij;
     private final RazvrstitevStoritev razvrstitevStoritev;
     private final ZrebStoritev zrebStoritev;
+    private final StupaDogodekRepozitorij stupaDogodki;
 
     public SkupineStoritev(SkupinaRepozitorij skupinaRepozitorij,
                            PrijavaRepozitorij prijavaRepozitorij,
                            TekmaRepozitorij tekmaRepozitorij,
                            RazvrstitevStoritev razvrstitevStoritev,
-                           ZrebStoritev zrebStoritev) {
+                           ZrebStoritev zrebStoritev,
+                           StupaDogodekRepozitorij stupaDogodki) {
         this.skupinaRepozitorij = skupinaRepozitorij;
         this.prijavaRepozitorij = prijavaRepozitorij;
         this.tekmaRepozitorij = tekmaRepozitorij;
         this.razvrstitevStoritev = razvrstitevStoritev;
         this.zrebStoritev = zrebStoritev;
+        this.stupaDogodki = stupaDogodki;
     }
 
     @Transactional
@@ -109,7 +113,8 @@ public class SkupineStoritev {
         // dela nima in skupne razvrstitve cez skupine ne racunamo - skupine so RANGI.
         if (sistem == SistemTekmovanja.SKUPINE_ZA_MESTA) {
             boolean finalneZeObstajajo = skupine.stream().anyMatch(s -> s.getStopnja() > 1);
-            if (predtekmovanjeKoncano && !finalneZeObstajajo) {
+            // turnir, voden ob Stupi: finalne skupine prinese prenos uradnega zreba
+            if (predtekmovanjeKoncano && !finalneZeObstajajo && !stupaDogodki.existsById(idDogodka)) {
                 zgenerirajFinalneSkupine(koncana.getDogodek(), skupine, prijave, tekme);
             }
         }
@@ -271,7 +276,7 @@ public class SkupineStoritev {
 
     /* Izid prvotne tekme na preneseni: strani sta lahko obrnjeni. Popravek prvotne
        tekme gre po isti poti (PoslediceIzidaStoritev.uskladiPrenesene). */
-    static void prepisiIzid(Tekma prvotna, Tekma prenesena) {
+    public static void prepisiIzid(Tekma prvotna, Tekma prenesena) {
         boolean enakaSmer = prvotna.getPrijava1().getId().equals(prenesena.getPrijava1().getId());
         prenesena.setDobljeniNizi1(enakaSmer ? prvotna.getDobljeniNizi1() : prvotna.getDobljeniNizi2());
         prenesena.setDobljeniNizi2(enakaSmer ? prvotna.getDobljeniNizi2() : prvotna.getDobljeniNizi1());

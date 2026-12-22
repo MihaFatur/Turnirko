@@ -14,11 +14,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import si.turnirko.dto.IzidUvozaDto;
+import si.turnirko.dto.PovezavaStupeDto;
 import si.turnirko.dto.PredogledUvozaDto;
+import si.turnirko.dto.PrenosZrebaDto;
+import si.turnirko.dto.PrenosZrebaZahtevaDto;
 import si.turnirko.dto.SezonaUvozaDto;
 import si.turnirko.dto.UvozDogodekDto;
 import si.turnirko.dto.UvozZagonDto;
 import si.turnirko.dto.UvozZahtevaDto;
+import si.turnirko.uvoz.stupa.PrenosZrebaStoritev;
 import si.turnirko.uvoz.stupa.UvozStupeStoritev;
 
 @RestController
@@ -26,9 +30,11 @@ import si.turnirko.uvoz.stupa.UvozStupeStoritev;
 public class UvozKontroler {
 
     private final UvozStupeStoritev uvoz;
+    private final PrenosZrebaStoritev prenos;
 
-    public UvozKontroler(UvozStupeStoritev uvoz) {
+    public UvozKontroler(UvozStupeStoritev uvoz, PrenosZrebaStoritev prenos) {
         this.uvoz = uvoz;
+        this.prenos = prenos;
     }
 
     @GetMapping("/sezone")
@@ -52,6 +58,23 @@ public class UvozKontroler {
     @PostMapping("/dogodki/{id}/uvoz")
     public IzidUvozaDto uvozi(@PathVariable long id, @RequestBody UvozZahtevaDto zahteva) {
         return uvoz.uvozi(id, zahteva);
+    }
+
+    /* Prenos uradnega zreba na turnir, ki se VODI v Turnirku (V85): povezava,
+       predogled in prenos. */
+    @GetMapping("/turnirji/{id}/prenos")
+    public PovezavaStupeDto povezava(@PathVariable Long id) {
+        return prenos.povezava(id);
+    }
+
+    @PostMapping("/turnirji/{id}/prenos/predogled")
+    public PrenosZrebaDto predogledPrenosa(@PathVariable Long id, @RequestBody PrenosZrebaZahtevaDto zahteva) {
+        return prenos.predogled(id, zahteva);
+    }
+
+    @PostMapping("/turnirji/{id}/prenos")
+    public PrenosZrebaDto prenesi(@PathVariable Long id, @RequestBody PrenosZrebaZahtevaDto zahteva) {
+        return prenos.prenesi(id, zahteva);
     }
 
     @GetMapping("/zagoni")

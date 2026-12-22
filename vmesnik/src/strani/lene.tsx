@@ -65,6 +65,7 @@ export const OrganizatorskiPregledStran = stran(() =>
 export const IgralciStran = stran(() => import('./IgralciStran').then((m) => m.IgralciStran))
 export const PomocStran = stran(() => import('./PomocStran').then((m) => m.PomocStran))
 export const MizeStran = stran(() => import('./MizeStran').then((m) => m.MizeStran))
+export const PrepisStupaStran = stran(() => import('./PrepisStupaStran').then((m) => m.PrepisStupaStran))
 export const BranjeListkovStran = stran(() =>
   import('./BranjeListkovStran').then((m) => m.BranjeListkovStran),
 )

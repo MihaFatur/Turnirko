@@ -47,7 +47,10 @@ import {
   nastaviServisNiza,
   nizIzVnosa,
   odpriOdmor,
+  organizatorPrisel,
+  pokliciOrganizatorja,
   prazenVnos,
+  prekliciOrganizatorja,
   preklopiRdeci,
   priimek,
   rdeci,
@@ -118,6 +121,10 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
      tekma srečanja ostane pri enem javljanju (organizator jo uredi v zapisniku srečanja). */
   const npKoraki = np !== null && !t.idIgre
   const npOdlocitev = npKoraki && cakaOdlocitev(p, t.ponovniKlici ?? 0)
+  /* Sodnik čaka organizatorja (lastnik 22. 12. 2026): listek med tem miruje, začeti vpis
+     niza (v) in časovnik ostaneta za po klicu. */
+  const org = np === null ? p.organizatorOb ?? null : null
+  const caka = np !== null || org !== null
   const zm: Stran | null = predaja ? druga(predaja) : zmagovalecTekme(p.nizi, zaZmago)
 
   /* Ura tekme se ustavi ob koncu (odločen zadnji niz ali predaja) in teče naprej, če
@@ -126,7 +133,9 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
   if (zm && konecOb === null) nastaviKonecOb(Date.now())
   if (!zm && konecOb !== null) nastaviKonecOb(null)
 
-  useTik(c !== null || (p.zacetekOb !== null && !zm) || (np !== null && p.niPriselOb != null))
+  /* Sekunde štejejo od tistega, na kar sodnik gleda: časovnik, čakanje, sicer ura tekme. */
+  useTik(c !== null || (p.zacetekOb !== null && !zm) || (np !== null && p.niPriselOb != null) || org !== null,
+    c?.zacetekOb ?? (np !== null ? p.niPriselOb : null) ?? org ?? p.zacetekOb ?? 0)
   const zdaj = Date.now()
   /* koliko časa sodnik že čaka na igralca (od zadnjega javljanja) */
   const cakaS = np && p.niPriselOb != null ? Math.max(0, Math.floor((zdaj - p.niPriselOb) / 1000)) : null
@@ -155,8 +164,8 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
     : v && !pop ? 'odmor'
     : 'igra'
 
-  const lahkoPopravi = !np && (faza === 'igra' || faza === 'konec') && (!v || pop)
-  const vIgri = !np && (faza === 'igra' || faza === 'timeout') && (!v || pop) && odigranih < nizov
+  const lahkoPopravi = !caka && (faza === 'igra' || faza === 'konec') && (!v || pop)
+  const vIgri = !caka && (faza === 'igra' || faza === 'timeout') && (!v || pop) && odigranih < nizov
   const tekoci = v ? v.i : vIgri ? odigranih : -1
 
   const vnosNiz = v ? nizIzVnosa(v) : null
@@ -196,7 +205,7 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
       return {
         besedilo: v[x],
         razred: `np-l__tocke--vpis${v.polje === x ? ' np-l__tocke--aktivno' : ''}`,
-        klik: () => nastaviVpis({ ...v, polje: x, svez: true }),
+        klik: caka ? null : () => nastaviVpis({ ...v, polje: x, svez: true }),
       }
     }
     if (n) {
@@ -247,6 +256,9 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
     if (npKoraki && !npOdlocitev) {
       drugotni = { besedilo: 'Še vedno ni prišel', klik: () => spremeni((x) => seVednoNiPrisel(x, Date.now())) }
     }
+  } else if (org !== null) {
+    glavni = { besedilo: 'Organizator je prišel', klik: () => spremeni(organizatorPrisel) }
+    drugotni = { besedilo: 'Prekliči klic', klik: () => spremeni(prekliciOrganizatorja) }
   } else if (faza === 'pred') {
     glavni = { besedilo: 'Začni 1. niz', klik: () => spremeni((x) => zacni(x, Date.now())) }
     drugotni = { besedilo: 'Ogrevanje · 2:00', klik: () => spremeni((x) => zacniOgrevanje(x, Date.now())) }
@@ -277,7 +289,7 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
       : { besedilo: 'Popravi', klik: () => odpriPopravek(odigranih - 1, 1) }
   }
 
-  const lahkoVec = faza !== 'konec' && !np
+  const lahkoVec = faza !== 'konec' && !caka
   const tipkaj = v ? (n: string) => nastaviVpis(tipka(v, n)) : null
   const tipkovnicaRazred = `np-l__tipke${v ? ' np-l__tipke--aktivne' : ''}`
 
@@ -328,7 +340,7 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
   const kazni = (s: Stran) => {
     const tece = c !== null && c.vrsta === (s === 1 ? 'TIMEOUT_1' : 'TIMEOUT_2')
     const vzet = timeout(p, s)
-    const naVoljo = !vzet && faza === 'igra' && !v && !np
+    const naVoljo = !vzet && faza === 'igra' && !v && !caka
     const niz = timeoutNiz(p, s)
     const r = rdeci(p, s)
     const karton = (barva: 'rumen' | 'rdec', dan: boolean, opis: string, klik: () => void, n?: 1 | 2) => (
@@ -446,7 +458,8 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
     </div>
   )
 
-  const oder = faza === 'pred' ? predOder
+  const oder = org !== null ? <UraOrganizatorja ob={org} brezPovezave={povezava.napaka} />
+    : faza === 'pred' ? predOder
     : faza === 'ogrevanje' || faza === 'timeout' ? velikaUra
     : faza === 'konec' ? konecOder
     : faza === 'igra' && !p.servisPrvi && odigranih === 0
@@ -519,7 +532,7 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
             še s servisom niza in tipkovnico 3 × 4), sicer oder faze na sredini; gumba spodaj
             v vrsti. */}
         <div className="np-l__dejanje">
-          {np || v ? (
+          {np || (v && org === null) ? (
             <>
               <div className="np-l__dejanje-vrh">
                 <div className="np-l__dejanje-oznake">
@@ -589,6 +602,15 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
               </div>
             </div>
             <div className="np-l__meni-sklop">
+              <span className="np-l__oz">Pomoč</span>
+              <button type="button" className="np-l__meni-gumb" onClick={() => {
+                spremeni((x) => pokliciOrganizatorja(x, Date.now()))
+                nastaviMeni(false)
+              }}>
+                Pokliči organizatorja
+              </button>
+            </div>
+            <div className="np-l__meni-sklop">
               <span className="np-l__oz">Način vpisa</span>
               <div className="np-l__meni-izbira">
                 {(['NIZ', 'TOCKE'] as const).map((n) => (
@@ -612,6 +634,24 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
 }
 
 /* ---------- deli, skupni s štetjem točk ---------- */
+
+/* Zaslon »Čakam na organizatorja« (lastnik 22. 12. 2026): velika ura šteje, koliko časa
+   sodnik že čaka. Brez povezave klic čaka na napravi, zato mora sodnik izvedeti, da ga
+   organizator še ne vidi. */
+export function UraOrganizatorja({ ob, brezPovezave }: { ob: number; brezPovezave: boolean }) {
+  useTik(true, ob)
+  return (
+    <div className="np-l__velika-ura" role="timer">
+      <span className="np-l__oder-oz">Čakam na organizatorja</span>
+      <span className="np-l__velika-ura-cas">{mmss(Math.max(0, Math.floor((Date.now() - ob) / 1000)))}</span>
+      <span className={`np-l__klic-opis${brezPovezave ? ' np-l__klic-opis--ne' : ''}`}>
+        {brezPovezave
+          ? 'Ni povezave: organizator klica še ne vidi. Pojdi ponj.'
+          : 'Organizator je dobil klic. Počakaj pri mizi.'}
+      </span>
+    </div>
+  )
+}
 
 /* Gumba za izbiro serviserja; modri kvadratek je isti kot oznaka servisa na listku. */
 export function IzbiraServisa({ t, izbran, izberi }: {

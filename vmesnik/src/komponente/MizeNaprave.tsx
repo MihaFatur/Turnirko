@@ -1,7 +1,7 @@
 /* Naprave na mizah na strani Mize (digitalno vodenje, V81; docs/NACRT-DIGITALNO-VODENJE.md):
    okno za povezovanje tablic in telefonov z mizami (QR s kodo), stanje naprave in potek
    tekme na tlorisu (nizi, točke, časovnik, kartoni ob imenih, »ni prišel« z odločitvijo
-   organizatorja). */
+   organizatorja, klic organizatorja k mizi). */
 import { useEffect, useMemo, useReducer, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 
@@ -9,6 +9,7 @@ import { opisNapake } from '../api/odjemalec'
 import type { MizaDto, MizeTurnirjaDto, NapravaKodaDto, NapravaMizeDto, PotekDto, TekmaMizeDto } from '../api/tipi'
 import { mizeApi } from '../api/zahteve'
 import { potQr } from '../pomozno/kodaListka'
+import { kliciOrganizatorja } from '../pomozno/mize'
 import { cakaOdlocitev, dobljeni, javljenNiPrisel, kdoServira, mmss } from '../pomozno/naprava'
 import { ModalnoOkno } from './ModalnoOkno'
 
@@ -175,13 +176,67 @@ function PotekTekme({ p, zamikUre, priimek, ekipno = false }: {
   )
 }
 
+/* ---------- javljanja sodnika pod mizo ---------- */
+
+/* Kratko zeleno obvestilo pod mizo (stran ga po nekaj sekundah odstrani): igralec je
+   vendarle prišel, klic organizatorja je preklican. */
+export interface ZelenoObvestilo {
+  miza: number
+  naslov: string
+  besedilo: string | null
+}
+
+/* Vse, kar je sodnik javil z naprave: rdeče »ni prišel« in klic organizatorja, na istem
+   mestu zeleno. Novo rdeče na mizi ima prednost pred zelenim. */
+export function JavljanjaPodMizo({ t, zelena, zamikUre, onNiPrisel }: {
+  t: TekmaMizeDto
+  zelena: ZelenoObvestilo[]
+  zamikUre: number
+  onNiPrisel: (odlocitev: 'KLIC' | 'BREZ_BOJA') => Promise<unknown>
+}) {
+  const klici = kliciOrganizatorja(t)
+  const rdece = new Set(klici.map(([miza]) => miza))
+  if (t.potek?.niPrisel && t.miza !== null) rdece.add(t.miza)
+  return (
+    <>
+      <NiPriselNaMizi t={t} zamikUre={zamikUre} onOdloci={onNiPrisel} />
+      {klici.map(([miza, ob]) => (
+        <div key={miza} className="mize__ni-prisel" role="alert">
+          <GlavaJavljanja naslov={`Pridi k mizi ${miza}`} ob={ob} zamikUre={zamikUre} />
+          <span className="mize__ni-prisel-besedilo">Sodnik kliče organizatorja in čaka.</span>
+        </div>
+      ))}
+      {zelena.filter((z) => !rdece.has(z.miza)).map((z) => (
+        <div key={`z${z.miza}`} className="mize__prisel" role="status">
+          <span className="mize__ni-prisel-naslov">{z.naslov}</span>
+          {z.besedilo && <span className="mize__ni-prisel-besedilo">{z.besedilo}</span>}
+        </div>
+      ))}
+    </>
+  )
+}
+
+/* Naslov javljanja, desno koliko minut sodnik že čaka (od zadnjega javljanja). */
+function GlavaJavljanja({ naslov, ob, zamikUre }: { naslov: string; ob: number | null; zamikUre: number }) {
+  return (
+    <span className="mize__ni-prisel-glava">
+      <span className="mize__ni-prisel-naslov">{naslov}</span>
+      {ob !== null && (
+        <span className="mize__ni-prisel-cas" title="Sodnik čaka že toliko minut">
+          {Math.max(0, Math.floor((Date.now() + zamikUre - ob) / 60000))}′
+        </span>
+      )}
+    </span>
+  )
+}
+
 /* ---------- igralec ni prišel (V84) ---------- */
 
 /* Pod mizo: sodnik je javil, da igralec ni prišel. Prvič (ali po ponovnem klicu) naj ga
    organizator pokliče in sodnik čaka; ko ga tudi po klicu ni, organizator odloči tukaj:
    pokliče ga še enkrat ali vpiše tekmo brez boja (zmaga nasprotnik). Ekipne tekme tu
    ni: tam »ni prišel« uredi organizator v zapisniku srečanja. */
-export function NiPriselNaMizi({ t, zamikUre, onOdloci }: {
+function NiPriselNaMizi({ t, zamikUre, onOdloci }: {
   t: TekmaMizeDto
   zamikUre: number
   onOdloci: (odlocitev: 'KLIC' | 'BREZ_BOJA') => Promise<unknown>
@@ -194,14 +249,7 @@ export function NiPriselNaMizi({ t, zamikUre, onOdloci }: {
   const ime = priimekTekme(t, s)
   const nasprotnik = priimekTekme(t, s === 1 ? 2 : 1)
   const odlocitev = cakaOdlocitev(p, t.ponovniKlici)
-  const minut = p.niPriselOb != null ? Math.max(0, Math.floor((Date.now() + zamikUre - p.niPriselOb) / 60000)) : null
-  /* koliko minut sodnik že čaka (od zadnjega javljanja), desno ob naslovu */
-  const glava = (naslov: string) => (
-    <span className="mize__ni-prisel-glava">
-      <span className="mize__ni-prisel-naslov">{naslov}</span>
-      {minut !== null && <span className="mize__ni-prisel-cas" title="Sodnik čaka že toliko minut">{minut}′</span>}
-    </span>
-  )
+  const glava = (naslov: string) => <GlavaJavljanja naslov={naslov} ob={p.niPriselOb ?? null} zamikUre={zamikUre} />
 
   const odloci = (o: 'KLIC' | 'BREZ_BOJA') => {
     nastaviTece(true)

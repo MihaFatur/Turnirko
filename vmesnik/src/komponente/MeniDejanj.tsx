@@ -1,7 +1,7 @@
 /* Prožilnik »⋯« s spustnim menijem dejanj v lepljivi glavi telefona.
 
    Na telefonu za vrsto gumbov v 56 px pasu ni prostora, glavno dejanje strani
-   (»+ Dogodek«, »Izvedi žreb«) pa mora ostati vidno. Preostala dejanja gredo
+   (»Izvedi žreb«) pa mora ostati vidno. Preostala dejanja gredo
    zato pod tri pike. Pogoji (»Mogoče šele, ko so zaključeni vsi dogodki«) so tu
    onemogočena postavka s pojasnilom in ne posebna vrstica v verzalkah.
 

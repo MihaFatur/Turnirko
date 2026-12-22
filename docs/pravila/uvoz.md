@@ -87,6 +87,8 @@
     »5.–8.« stopnja 3); `stopnja` ostane vrstni red vira (bere ga vrstni red
     ratinga v dnevu), vmesnik pa skupine s `prvoMesto` zbere pod en naslov
     »Finalne skupine«.
+- **Turnir, voden v Turnirku ob Stupi, se ne uvaža** (V85): `/uvoz` ga pokaže in
+  zavrne. Pravila v `prenos-zreba-stupa.md`.
 - **Stran `/uvoz` (Uvoz NTZS, samo admin)** vodi sinhronizacijo s Stupo:
   sezona → tekmovanja s stanjem zadnjega uvoza → predogled (preverbe, napake,
   odločitve o istovetnosti z vpisom manjkajočih podatkov, novi igralci s

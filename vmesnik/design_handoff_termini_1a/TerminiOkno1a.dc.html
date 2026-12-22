@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=IBM+Plex+Mono:wght@400;500;600&family=Karla:wght@200..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#dcd8d1;color:#14110f;font-family:Karla,sans-serif;font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased}
+*,*::before,*::after{box-sizing:border-box}
+a{color:#0071ab}a:hover{color:#005a88}
+input,button,select{font-family:Karla,sans-serif}
+input:focus,select:focus{outline:2px solid #0088ce;outline-offset:-2px}
+</style>
+</helmet>
+<div style="width:100%;height:{{ visina }};background:#dcd8d1;position:relative;color:#14110f;font-family:Karla,sans-serif;font-size:17px;line-height:1.5">
+<div ref="{{ drsnik }}" style="position:relative;height:100%;overflow-y:auto;background:rgba(20,17,15,0.55);padding:{{ z.odmik }}">
+<div role="dialog" aria-label="Termini kol" style="max-width:720px;margin:0 auto;background:#fbf9f5;border:{{ z.obroba }};min-height:{{ z.minVisina }};display:flex;flex-direction:column">
+
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:{{ z.glavaOdmik }};border-bottom:3px solid #14110f">
+    <h2 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-size:{{ z.h2 }};font-weight:800;letter-spacing:-0.03em;line-height:1">Termini kol<span style="display:block;margin-top:6px;font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.1em;text-transform:uppercase;color:#5b534d">Savinja liga B · 2026/27</span></h2>
+    <button type="button" aria-label="Zapri" style="border:none;background:none;padding:0;min-width:44px;min-height:44px;font:500 14px/1 'IBM Plex Mono',monospace;color:#5b534d;cursor:pointer">✕</button>
+  </div>
+
+  <div style="flex:1;padding:{{ z.teloOdmik }};display:flex;flex-direction:column;gap:20px">
+
+  <sc-if value="{{ jeRazpored }}" hint-placeholder-val="{{ true }}">
+    <p style="margin:0;max-width:60ch;font-weight:300;color:#332e29;text-wrap:pretty">Ob srečanju klikni <b style="font-weight:600">Prestavi</b>, če se ne bo igralo na dan svojega kola.<sc-if value="{{ namizje }}" hint-placeholder-val="{{ true }}"> Datum celega kola spremeniš z <b style="font-weight:600">Datum kola</b>. Nič ni shranjeno, dokler ne klikneš <b style="font-weight:600">Shrani</b>.</sc-if></p>
+
+    <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px">
+      <label style="display:flex;flex-direction:column;gap:8px;flex:{{ z.filter }};max-width:{{ z.filterMax }};min-width:0">
+        <span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;color:#5b534d">Pokaži ekipo</span>
+        <select value="{{ ekipa }}" onChange="{{ naEkipo }}" style="min-height:48px;padding:10px 12px;border:1px solid #14110f;border-radius:0;background:#fff;color:#14110f;font-size:17px;width:100%">
+          <sc-for list="{{ ekipeMoznosti }}" as="e"><option value="{{ e.v }}">{{ e.t }}</option></sc-for>
+        </select>
+      </label>
+      <button type="button" onClick="{{ naSamoPrest }}" style="flex:{{ z.gumb }};min-height:48px;padding:8px 12px;border:1px solid {{ prestGumb.obroba }};background:{{ prestGumb.ozadje }};color:{{ prestGumb.barva }};font:500 12px/1.2 'IBM Plex Mono',monospace;letter-spacing:0.1em;text-transform:uppercase;white-space:nowrap;cursor:pointer">{{ prestTekst }}</button>
+      <button type="button" onClick="{{ naVsa }}" style="flex:{{ z.gumb }};margin-left:{{ z.vsaRob }};min-height:48px;padding:12px 16px;border:1px solid #14110f;background:none;color:#14110f;font-size:15px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer" style-hover="color:#0071ab;border-color:#0088ce">Datumi vseh kol …</button>
+    </div>
+
+    <sc-if value="{{ imaEkipo }}"><p style="margin:-8px 0 0;font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.06em;text-transform:uppercase;color:#5b534d">{{ povzetekEkipe }}</p></sc-if>
+
+    <div style="display:flex;flex-direction:column;border-bottom:1px solid #ded7ce">
+      <sc-if value="{{ imaOdigrana }}">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:8px 0;border-top:3px solid #14110f">
+        <span style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px"><span style="font:600 12px/1.3 'IBM Plex Mono',monospace;letter-spacing:0.06em;text-transform:uppercase;color:#5b534d">{{ odigranaNaslov }}</span><span style="font-size:14px;color:#6e655e">{{ odigranaPod }}</span></span>
+        <button type="button" onClick="{{ naOdigrana }}" style="min-height:44px;padding:12px 16px;border:1px solid #ded7ce;background:none;color:#5b534d;font-size:14px;font-weight:500;line-height:1.2;cursor:pointer">{{ odigranaGumb }}</button>
+      </div>
+      </sc-if>
+
+      <sc-for list="{{ kolaPrikaz }}" as="k" hint-placeholder-count="6">
+      <section style="display:grid;grid-template-columns:{{ z.koloStolpci }};gap:{{ z.koloRazmik }};padding:14px 0 16px;border-top:{{ k.zgoraj }}">
+        <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px">
+          <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:{{ z.stevilka }};line-height:0.85;letter-spacing:-0.04em;color:{{ k.barvaSt }}">{{ k.st }}</span>
+          <span style="font:500 11px/1.2 'IBM Plex Mono',monospace;letter-spacing:0.1em;text-transform:uppercase;color:#5b534d">{{ k.podSt }}</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:44px">
+            <sc-if value="{{ k.datumSpremenjen }}"><span style="font-size:15px;color:#6e655e;text-decoration:line-through">{{ k.prejDatum }}</span></sc-if>
+            <span style="font-size:17px;font-weight:600;color:{{ k.barvaDatum }}">{{ k.datumTekst }}</span>
+            <span style="font:600 13px/1.2 'IBM Plex Mono',monospace;color:#332e29;font-variant-numeric:tabular-nums">{{ k.uraTekst }}</span>
+            <sc-for list="{{ k.oznake }}" as="o"><span style="padding:3px 6px;background:{{ o.ozadje }};color:{{ o.barva }};border:1px solid {{ o.obroba }};font:600 10px/1.2 'IBM Plex Mono',monospace;letter-spacing:0.1em;text-transform:uppercase;white-space:nowrap">{{ o.tekst }}</span></sc-for>
+            <sc-if value="{{ k.lahkoDatum }}"><button type="button" onClick="{{ k.urediDatum }}" style="margin-left:auto;min-height:44px;padding:0 4px;border:none;background:none;color:#0071ab;font:500 12px/1.2 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;white-space:nowrap;cursor:pointer" style-hover="color:#005a88;text-decoration:underline">{{ k.urediTekst }}</button></sc-if>
+          </div>
+
+          <sc-if value="{{ k.urejamDatum }}">
+          <div style="display:flex;flex-direction:column;gap:16px;margin:0 0 8px;padding:16px;border-left:4px solid #0088ce;background:#eaf3f9">
+            <span style="font-size:17px;font-weight:600">{{ ke.naslov }}</span>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+              <label style="display:flex;flex-direction:column;gap:8px;width:184px"><span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;color:#5b534d">Datum</span><input type="date" value="{{ ke.datum }}" onChange="{{ ke.naDatum }}" style="padding:12px 14px;min-height:48px;font-size:17px;border:1px solid #14110f;border-radius:0;background:#fff;color:#14110f;width:100%"><span style="font:500 11px/1.3 'IBM Plex Mono',monospace;letter-spacing:0.06em;text-transform:uppercase;color:{{ ke.danBarva }}">{{ ke.danTekst }}</span></label>
+              <sc-for list="{{ ke.ure }}" as="u"><label style="display:flex;flex-direction:column;gap:8px;width:128px"><span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;color:#5b534d">{{ u.oznaka }}</span><input type="time" value="{{ u.ura }}" onChange="{{ u.na }}" style="padding:12px 14px;min-height:48px;font-size:17px;border:1px solid #14110f;border-radius:0;background:#fff;color:#14110f;width:100%"></label></sc-for>
+            </div>
+            <sc-if value="{{ ke.lahkoZamakne }}">
+            <label style="display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer">
+              <input type="checkbox" checked="{{ ke.zamakni }}" onChange="{{ ke.naZamakni }}" style="width:28px;height:28px;margin:0;accent-color:#0088ce;flex:none">
+              <span style="font-size:16px;line-height:1.35">{{ ke.zamakniTekst }}</span>
+            </label>
+            </sc-if>
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+              <button type="button" onClick="{{ ke.potrdi }}" style="min-height:44px;padding:12px 16px;border:1px solid #0088ce;background:#0071ab;color:#fff;font-size:15px;font-weight:700;line-height:1.2;cursor:pointer">{{ ke.potrdiTekst }}</button>
+              <button type="button" onClick="{{ zapriUrejanje }}" style="min-height:44px;padding:12px 16px;border:1px solid #ded7ce;background:#fff;color:#5b534d;font-size:14px;font-weight:500;line-height:1.2;cursor:pointer">Prekliči</button>
+            </div>
+          </div>
+          </sc-if>
+
+          <div style="display:flex;flex-direction:column">
+            <sc-for list="{{ k.vrstice }}" as="s">
+            <sc-if value="{{ s.jeSrecanje }}">
+            <div data-sr="{{ s.id }}" style="border-top:1px solid #ede7df;border-left:{{ s.levo }};background:{{ s.ozadje }}">
+              <div style="display:grid;grid-template-columns:{{ z.vrstica }};gap:4px 12px;align-items:center;min-height:52px;padding:6px 0 6px {{ s.odmik }}">
+                <span style="font:600 13px/1.2 'IBM Plex Mono',monospace;color:{{ s.barvaUra }};font-variant-numeric:tabular-nums">{{ s.ura }}</span>
+                <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+                  <span style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px"><span style="font-size:17px;font-weight:{{ s.teza }};color:{{ s.barva }}">{{ s.ime }}</span><sc-for list="{{ s.oznake }}" as="o"><span style="padding:2px 6px;background:{{ o.ozadje }};color:{{ o.barva }};border:1px solid {{ o.obroba }};font:600 10px/1.2 'IBM Plex Mono',monospace;letter-spacing:0.1em;text-transform:uppercase;white-space:nowrap">{{ o.tekst }}</span></sc-for></span>
+                  <sc-if value="{{ s.imaPod }}"><span style="font-size:14px;font-weight:300;line-height:1.4;color:#5b534d">{{ s.pod }}</span></sc-if>
+                </div>
+                <sc-if value="{{ s.imaGumb }}"><button type="button" onClick="{{ s.prestavi }}" style="min-height:44px;padding:10px 14px;border:1px solid {{ s.gumbObroba }};background:{{ s.gumbOzadje }};color:{{ s.gumbBarva }};font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer" style-hover="border-color:#0088ce">{{ s.gumb }}</button></sc-if>
+              </div>
+
+              <sc-if value="{{ s.urejam }}">
+              <div style="display:flex;flex-direction:column;gap:16px;margin:0 0 12px;padding:16px;background:#eaf3f9">
+                <div style="display:flex;flex-direction:column;gap:2px">
+                  <span style="font-size:17px;font-weight:600">{{ mv.naslov }}</span>
+                  <span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.06em;text-transform:uppercase;color:#5b534d">{{ mv.pod }}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:4px">
+                  <sc-for list="{{ mv.ploscice }}" as="p"><button type="button" onClick="{{ p.klik }}" title="{{ p.opis }}" style="display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:68px;padding:8px 10px;border:{{ p.obroba }};background:{{ p.ozadje }};color:{{ p.barva }};text-align:left;cursor:pointer;min-width:0">
+                    <span style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:20px;line-height:1;letter-spacing:-0.02em">{{ p.st }}</span>
+                    <span style="font:500 11px/1.2 'IBM Plex Mono',monospace;color:{{ p.barva2 }}">{{ p.datum }}</span>
+                    <span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 10px/1.2 'IBM Plex Mono',monospace;letter-spacing:0.04em;text-transform:uppercase;color:{{ p.barvaStanje }}">{{ p.stanje }}</span>
+                  </button></sc-for>
+                </div>
+                <p style="margin:-8px 0 0;font:500 11px/1.5 'IBM Plex Mono',monospace;letter-spacing:0.04em;color:#5b534d"><span style="font-weight:600;color:#4a7500">PROSTO</span> ekipi tam ne igrata · <span style="font-weight:600;color:#332e29">IGRA</span> ekipa tam že igra, potrebna je druga ura · <span style="font-weight:600;color:#0071ab">ŽREB</span> kolo po žrebu</p>
+
+                <sc-if value="{{ mv.imaCilj }}">
+                <div style="display:flex;flex-direction:column;gap:16px;padding-top:16px;border-top:1px solid #c9dcea">
+                  <sc-if value="{{ mv.zDnem }}">
+                  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+                    <label style="display:flex;flex-direction:column;gap:8px;width:184px"><span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;color:#5b534d">Dan</span><input type="date" value="{{ mv.dan }}" onChange="{{ mv.naDan }}" style="padding:12px 14px;min-height:48px;font-size:17px;border:1px solid #14110f;border-radius:0;background:#fff;color:#14110f;width:100%"><span style="font:500 11px/1.3 'IBM Plex Mono',monospace;letter-spacing:0.06em;text-transform:uppercase;color:#5b534d">{{ mv.danTekst }}</span></label>
+                    <label style="display:flex;flex-direction:column;gap:8px;width:128px"><span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;color:#5b534d">Ura</span><input type="time" value="{{ mv.ura }}" onChange="{{ mv.naUro }}" style="padding:12px 14px;min-height:48px;font-size:17px;border:1px solid #14110f;border-radius:0;background:#fff;color:#14110f;width:100%"></label>
+                  </div>
+                  </sc-if>
+                  <sc-if value="{{ mv.imaOpozorilo }}">
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 14px;background:#fff;border-left:4px solid {{ mv.opozoriloRob }}">
+                    <p style="margin:0;flex:1 1 260px;font-size:15px;line-height:1.45;color:#332e29;text-wrap:pretty">{{ mv.opozorilo }}</p>
+                    <sc-if value="{{ mv.imaPredlog }}"><button type="button" onClick="{{ mv.uporabiPredlog }}" style="min-height:44px;padding:10px 14px;border:1px solid #14110f;background:#fff;color:#14110f;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer">{{ mv.predlogTekst }}</button></sc-if>
+                  </div>
+                  </sc-if>
+                  <sc-if value="{{ mv.zRazlogom }}">
+                  <label style="display:flex;flex-direction:column;gap:8px">
+                    <span style="display:flex;justify-content:space-between;gap:16px;font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;color:#5b534d"><span>Razlog · neobvezno</span><span>{{ mv.stevec }}</span></span>
+                    <input type="text" value="{{ mv.razlog }}" onChange="{{ mv.naRazlog }}" maxlength="200" placeholder="npr. dvorana zasedena" style="padding:12px 14px;min-height:48px;font-size:17px;border:1px solid #14110f;border-radius:0;background:#fff;color:#14110f;width:100%">
+                    <span style="font-size:14px;font-weight:300;color:#5b534d">Razlog je javen na strani lige. Brez osebnih podatkov.</span>
+                  </label>
+                  </sc-if>
+                </div>
+                </sc-if>
+
+                <div style="display:flex;flex-wrap:wrap;gap:8px">
+                  <button type="button" disabled="{{ mv.niCilja }}" onClick="{{ mv.potrdi }}" style="min-height:44px;padding:12px 16px;border:1px solid {{ mv.potrdiObroba }};background:{{ mv.potrdiOzadje }};color:{{ mv.potrdiBarva }};font-size:15px;font-weight:700;line-height:1.2;cursor:pointer">{{ mv.potrdiTekst }}</button>
+                  <button type="button" onClick="{{ zapriUrejanje }}" style="min-height:44px;padding:12px 16px;border:1px solid #ded7ce;background:#fff;color:#5b534d;font-size:14px;font-weight:500;line-height:1.2;cursor:pointer">Prekliči</button>
+                </div>
+              </div>
+              </sc-if>
+            </div>
+            </sc-if>
+            <sc-if value="{{ s.jeDuh }}">
+            <div style="display:grid;grid-template-columns:{{ z.vrstica }};gap:4px 12px;align-items:center;min-height:44px;padding:4px 0;border-top:1px dashed #ded7ce">
+              <span style="font:600 13px/1.2 'IBM Plex Mono',monospace;color:#6e655e">—</span>
+              <span style="font-size:15px;color:#6e655e;min-width:0">{{ s.ime }} <span style="font:500 11px/1.2 'IBM Plex Mono',monospace;letter-spacing:0.06em;text-transform:uppercase;color:#0071ab;white-space:nowrap">{{ s.kam }}</span></span>
+              <button type="button" onClick="{{ s.pokazi }}" style="min-height:44px;padding:0 4px;border:none;background:none;color:#0071ab;font:500 12px/1.2 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;white-space:nowrap;cursor:pointer">Pokaži</button>
+            </div>
+            </sc-if>
+            </sc-for>
+            <sc-if value="{{ k.prazno }}"><p style="margin:0;padding:12px 0;border-top:1px solid #ede7df;font-size:14px;color:#6e655e">{{ k.praznoTekst }}</p></sc-if>
+          </div>
+        </div>
+      </section>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{ niDodajam }}"><button type="button" onClick="{{ naDodaj }}" style="align-self:flex-start;min-height:48px;padding:12px 16px;border:1px solid #14110f;background:none;color:#14110f;font-size:15px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer" style-hover="color:#0071ab;border-color:#0088ce">+ Dodaj kolo</button></sc-if>
+    <sc-if value="{{ dodajam }}">
+    <div style="display:flex;flex-direction:column;gap:16px;padding:16px;border-left:4px solid #0088ce;background:#eaf3f9">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span style="font-size:17px;font-weight:600">{{ nk.naslov }}</span>
+        <span style="font-size:14px;font-weight:300;color:#5b534d">Kolo se doda med ostala, zaenkrat brez srečanj. Srečanja vanj prestaviš s »Prestavi«.</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+        <label style="display:flex;flex-direction:column;gap:8px;width:184px"><span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;color:#5b534d">Datum</span><input type="date" value="{{ nk.datum }}" onChange="{{ nk.naDatum }}" style="padding:12px 14px;min-height:48px;font-size:17px;border:1px solid #14110f;border-radius:0;background:#fff;color:#14110f;width:100%"><span style="font:500 11px/1.3 'IBM Plex Mono',monospace;letter-spacing:0.06em;text-transform:uppercase;color:{{ nk.danBarva }}">{{ nk.danTekst }}</span></label>
+        <sc-for list="{{ nk.ure }}" as="u"><label style="display:flex;flex-direction:column;gap:8px;width:128px"><span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;color:#5b534d">{{ u.oznaka }}</span><input type="time" value="{{ u.ura }}" onChange="{{ u.na }}" style="padding:12px 14px;min-height:48px;font-size:17px;border:1px solid #14110f;border-radius:0;background:#fff;color:#14110f;width:100%"></label></sc-for>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button type="button" disabled="{{ nk.brezDatuma }}" onClick="{{ nk.potrdi }}" style="min-height:44px;padding:12px 16px;border:1px solid {{ nk.obroba }};background:{{ nk.ozadje }};color:{{ nk.barva }};font-size:15px;font-weight:700;line-height:1.2;cursor:pointer">{{ nk.potrdiTekst }}</button>
+        <button type="button" onClick="{{ zapriUrejanje }}" style="min-height:44px;padding:12px 16px;border:1px solid #ded7ce;background:#fff;color:#5b534d;font-size:14px;font-weight:500;line-height:1.2;cursor:pointer">Prekliči</button>
+      </div>
+    </div>
+    </sc-if>
+  </sc-if>
+
+  <sc-if value="{{ jeVsa }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <button type="button" onClick="{{ naNazaj }}" style="align-self:flex-start;min-height:44px;padding:0;border:none;background:none;color:#0071ab;font:500 12px/1.2 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer">← Nazaj na razpored</button>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <h3 style="margin:0;font-family:'Bricolage Grotesque',sans-serif;font-size:24px;font-weight:800;letter-spacing:-0.02em;line-height:1.1">Datumi vseh kol</h3>
+        <p style="margin:0;max-width:60ch;font-weight:300;color:#332e29;text-wrap:pretty">Vpiši prvi datum in razmik; datume naslednjih kol izračunamo sami. Spodaj vidiš, kaj se spremeni, še preden kar koli uporabiš.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px;padding:16px;background:#f3efe9;border:1px solid #ded7ce">
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end">
+          <label style="display:flex;flex-direction:column;gap:8px;width:184px"><span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;color:#5b534d">Začni pri</span>
+            <select value="{{ va.od }}" onChange="{{ va.naOd }}" style="min-height:48px;padding:10px 12px;border:1px solid #14110f;border-radius:0;background:#fff;color:#14110f;font-size:17px;width:100%"><sc-for list="{{ va.moznosti }}" as="o"><option value="{{ o.v }}">{{ o.t }}</option></sc-for></select></label>
+          <label style="display:flex;flex-direction:column;gap:8px;width:184px"><span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;color:#5b534d">{{ va.datumOznaka }}</span><input type="date" value="{{ va.datum }}" onChange="{{ va.naDatum }}" style="padding:12px 14px;min-height:48px;font-size:17px;border:1px solid #14110f;border-radius:0;background:#fff;color:#14110f;width:100%"></label>
+          <sc-for list="{{ va.ure }}" as="u"><label style="display:flex;flex-direction:column;gap:8px;width:128px"><span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;color:#5b534d">{{ u.oznaka }}</span><input type="time" value="{{ u.ura }}" onChange="{{ u.na }}" style="padding:12px 14px;min-height:48px;font-size:17px;border:1px solid #14110f;border-radius:0;background:#fff;color:#14110f;width:100%"></label></sc-for>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;color:#5b534d">Kolo se igra vsakih</span>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">
+            <sc-for list="{{ va.razmiki }}" as="r"><button type="button" onClick="{{ r.klik }}" style="min-height:48px;padding:8px 14px;border:1px solid {{ r.obroba }};background:{{ r.ozadje }};color:{{ r.barva }};font:500 12px/1.2 'IBM Plex Mono',monospace;letter-spacing:0.1em;text-transform:uppercase;white-space:nowrap;cursor:pointer">{{ r.tekst }}</button></sc-for>
+            <sc-if value="{{ va.poMeri }}"><span style="display:flex;align-items:center;gap:8px;margin-left:8px"><input type="number" min="1" max="365" value="{{ va.razmik }}" onChange="{{ va.naRazmik }}" style="width:80px;min-height:48px;padding:10px;text-align:center;font:600 17px/1.3 'IBM Plex Mono',monospace;border:1px solid #14110f;border-radius:0;background:#fff;color:#14110f"><span style="font-size:15px">dni</span></span></sc-if>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding-bottom:8px;border-bottom:1px solid #14110f;font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.12em;text-transform:uppercase;color:#14110f"><span>Predogled</span><span style="letter-spacing:0.06em;color:{{ va.povzetekBarva }}">{{ va.povzetek }}</span></div>
+        <div style="display:grid;grid-template-columns:80px minmax(0,1fr) minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid #ded7ce;font:500 11px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.1em;text-transform:uppercase;color:#6e655e"><span>Kolo</span><span>Zdaj</span><span>Novo</span></div>
+        <sc-for list="{{ va.vrstice }}" as="r" hint-placeholder-count="7">
+        <div style="display:grid;grid-template-columns:80px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;min-height:44px;padding:6px 0;border-bottom:1px solid #ede7df;background:{{ r.ozadje }}">
+          <span style="font:600 12px/1.3 'IBM Plex Mono',monospace;letter-spacing:0.06em;text-transform:uppercase;color:{{ r.barvaKolo }}">{{ r.kolo }}</span>
+          <span style="font-size:15px;color:{{ r.barvaZdaj }};text-decoration:{{ r.crta }}">{{ r.zdaj }}</span>
+          <span style="font-size:15px;font-weight:{{ r.teza }};color:{{ r.barvaNovo }}">{{ r.novo }}</span>
+        </div>
+        </sc-for>
+        <p style="margin:0;padding-top:12px;font-size:14px;font-weight:300;line-height:1.45;color:#5b534d;max-width:62ch">{{ va.opomba }}</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button type="button" disabled="{{ va.nicNovega }}" onClick="{{ va.uporabi }}" style="min-height:44px;padding:12px 16px;border:1px solid {{ va.gumbObroba }};background:{{ va.gumbOzadje }};color:{{ va.gumbBarva }};font-size:15px;font-weight:700;line-height:1.2;cursor:pointer">{{ va.uporabiTekst }}</button>
+        <button type="button" onClick="{{ naNazaj }}" style="min-height:44px;padding:12px 16px;border:1px solid #ded7ce;background:none;color:#5b534d;font-size:14px;font-weight:500;line-height:1.2;cursor:pointer">Prekliči</button>
+      </div>
+    </div>
+  </sc-if>
+  </div>
+
+  <div style="position:sticky;bottom:0;z-index:10;background:#fbf9f5;border-top:1px solid #14110f">
+    <sc-if value="{{ pregledOdprt }}">
+    <div style="max-height:280px;overflow-y:auto;padding:{{ z.pregledOdmik }};border-bottom:1px solid #ded7ce;display:flex;flex-direction:column">
+      <span style="padding-bottom:8px;font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.12em;text-transform:uppercase;color:#14110f">Kaj boš shranil</span>
+      <sc-for list="{{ spremembe }}" as="c">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0;border-top:1px solid #ede7df">
+        <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+          <span style="font-size:16px;font-weight:600">{{ c.naslov }}</span>
+          <span style="font-size:14px;line-height:1.4;color:#5b534d"><span style="text-decoration:line-through;color:#6e655e">{{ c.prej }}</span> → <span style="font-weight:600;color:#0071ab">{{ c.zdaj }}</span></span>
+        </div>
+        <button type="button" onClick="{{ c.razveljavi }}" style="min-height:44px;padding:10px 12px;border:1px solid #ded7ce;background:#fff;color:#5b534d;font-size:14px;font-weight:500;line-height:1.2;cursor:pointer">Razveljavi</button>
+      </div>
+      </sc-for>
+    </div>
+    </sc-if>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:{{ z.nogaOdmik }}">
+      <sc-if value="{{ imaSpremembe }}"><button type="button" onClick="{{ naPregled }}" style="min-height:44px;padding:0;border:none;background:none;font:600 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.06em;text-transform:uppercase;color:#8c2b14;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px">{{ stanjeTekst }}</button></sc-if>
+      <sc-if value="{{ niSprememb }}"><span style="font:500 12px/1.4 'IBM Plex Mono',monospace;letter-spacing:0.06em;text-transform:uppercase;color:{{ stanjeBarva }}">{{ stanjeTekst }}</span></sc-if>
+      <div style="display:flex;gap:8px;margin-left:auto">
+        <button type="button" onClick="{{ naPreklici }}" style="min-height:44px;padding:12px 16px;border:1px solid #14110f;background:none;color:#14110f;font-size:15px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer">Prekliči</button>
+        <button type="button" disabled="{{ niSprememb }}" onClick="{{ naShrani }}" style="min-height:44px;padding:12px 16px;border:1px solid {{ shrani.obroba }};background:{{ shrani.ozadje }};color:{{ shrani.barva }};font-size:15px;font-weight:700;line-height:1.2;white-space:nowrap;cursor:pointer">{{ shraniTekst }}</button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;primer&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;ena&quot;,&quot;vec&quot;],&quot;default&quot;:&quot;ena&quot;,&quot;tsType&quot;:&quot;'ena' | 'vec'&quot;},&quot;telefon&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;}}">
+class Component extends DCLogic {
+  static P = {
+    ena: { ure: null, razmik: 7, kola: [[1,'2026-10-03'],[2,'2026-10-10'],[3,'2026-10-17'],[4,'2026-10-24'],[5,'2026-11-07'],[6,'2026-11-14'],[7,'2026-11-20'],[8,'2026-11-28'],[9,'2026-12-05'],[10,'2026-12-12']],
+      srecanja: [[1,'Velenje','Šoštanj',1,1,0,'18:00','','KONCANO'],[2,'Celje','Mozirje',1,1,0,'18:00','','KONCANO'],[3,'Ptuj','Žalec',1,1,0,'18:00','','KONCANO'],[4,'Mozirje','Velenje',2,2,0,'18:00','','KONCANO'],[5,'Žalec','Šoštanj',2,2,0,'18:00','','KONCANO'],[6,'Ptuj','Celje',2,2,0,'18:00','','KONCANO'],[7,'Velenje','Žalec',3,3,0,'18:00','','KONCANO'],[8,'Mozirje','Ptuj',3,3,0,'18:00','','KONCANO'],[9,'Šoštanj','Celje',3,3,0,'18:00','','KONCANO'],[10,'Ptuj','Velenje',4,6,0,'19:00','Dvorana zasedena (turnir mladincev)','RAZPORED'],[11,'Celje','Žalec',4,4,0,'18:00','','RAZPORED'],[12,'Šoštanj','Mozirje',4,4,0,'18:00','','RAZPORED'],[13,'Velenje','Celje',5,5,0,'18:00','','RAZPORED'],[14,'Ptuj','Šoštanj',5,5,0,'18:00','','RAZPORED'],[15,'Žalec','Mozirje',5,5,0,'18:00','','RAZPORED'],[16,'Šoštanj','Velenje',6,6,0,'18:00','','RAZPORED'],[17,'Mozirje','Celje',6,6,0,'18:00','','RAZPORED'],[18,'Žalec','Ptuj',6,6,0,'18:00','','RAZPORED'],[19,'Velenje','Mozirje',7,7,0,'18:00','','RAZPORED'],[20,'Šoštanj','Žalec',7,7,0,'18:00','','RAZPORED'],[21,'Celje','Ptuj',7,7,0,'18:00','','RAZPORED'],[22,'Žalec','Velenje',8,8,0,'18:00','','RAZPORED'],[23,'Ptuj','Mozirje',8,8,0,'18:00','','RAZPORED'],[24,'Celje','Šoštanj',8,8,0,'18:00','','RAZPORED'],[25,'Velenje','Ptuj',9,9,0,'18:00','','RAZPORED'],[26,'Žalec','Celje',9,9,0,'18:00','','RAZPORED'],[27,'Mozirje','Šoštanj',9,9,0,'18:00','','RAZPORED'],[28,'Celje','Velenje',10,10,0,'18:00','','RAZPORED'],[29,'Šoštanj','Ptuj',10,10,0,'18:00','','RAZPORED'],[30,'Mozirje','Žalec',10,10,0,'18:00','','RAZPORED']] },
+    vec: { ure: ['18:00','19:30'], razmik: 14, kola: [[1,'2026-10-10'],[2,'2026-10-24'],[3,'2026-11-07'],[4,'2026-11-21'],[5,'2026-12-05']],
+      srecanja: [[1,'Velenje','Šoštanj',1,1,0,'18:00','','KONCANO'],[2,'Celje','Mozirje',1,1,0,'18:00','','KONCANO'],[3,'Ptuj','Žalec',1,1,0,'18:00','','KONCANO'],[4,'Mozirje','Velenje',2,4,0,'19:00','Dvorana zasedena (turnir mladincev)','RAZPORED'],[5,'Žalec','Šoštanj',2,2,0,'18:00','','RAZPORED'],[6,'Ptuj','Celje',2,2,0,'18:00','','RAZPORED'],[7,'Velenje','Žalec',3,3,0,'18:00','','RAZPORED'],[8,'Mozirje','Ptuj',3,3,0,'18:00','','RAZPORED'],[9,'Šoštanj','Celje',3,3,0,'18:00','','RAZPORED'],[10,'Ptuj','Velenje',4,4,0,'18:00','','RAZPORED'],[11,'Celje','Žalec',4,4,0,'18:00','','RAZPORED'],[12,'Šoštanj','Mozirje',4,4,0,'18:00','','RAZPORED'],[13,'Velenje','Celje',5,5,0,'18:00','','RAZPORED'],[14,'Ptuj','Šoštanj',5,5,0,'18:00','','RAZPORED'],[15,'Žalec','Mozirje',5,5,0,'18:00','','RAZPORED'],[16,'Šoštanj','Velenje',1,1,1,'19:30','','KONCANO'],[17,'Mozirje','Celje',1,1,1,'19:30','','KONCANO'],[18,'Žalec','Ptuj',1,1,1,'19:30','','KONCANO'],[19,'Velenje','Mozirje',2,2,1,'19:30','','RAZPORED'],[20,'Šoštanj','Žalec',2,2,1,'19:30','','RAZPORED'],[21,'Celje','Ptuj',2,2,1,'19:30','','RAZPORED'],[22,'Žalec','Velenje',3,3,1,'19:30','','RAZPORED'],[23,'Ptuj','Mozirje',3,3,1,'19:30','','RAZPORED'],[24,'Celje','Šoštanj',3,3,1,'19:30','','RAZPORED'],[25,'Velenje','Ptuj',4,4,1,'19:30','','RAZPORED'],[26,'Žalec','Celje',4,4,1,'19:30','','RAZPORED'],[27,'Mozirje','Šoštanj',4,4,1,'19:30','','RAZPORED'],[28,'Celje','Velenje',5,5,1,'19:30','','RAZPORED'],[29,'Šoštanj','Ptuj',5,5,1,'19:30','','RAZPORED'],[30,'Mozirje','Žalec',5,5,1,'19:30','','RAZPORED']] }
+  };
+  drsnik = React.createRef();
+  state = this.zacetek(this.props.primer);
+  componentDidUpdate(prej) { if (prej.primer !== this.props.primer) this.setState(this.zacetek(this.props.primer)); }
+  componentWillUnmount() { clearTimeout(this.casovnik); }
+
+  // ---------- datumi in besede ----------
+  dan(d) { const [l, m, n] = (d || '').split('-').map(Number); if (!l || !m || !n) return ''; return ['ned','pon','tor','sre','čet','pet','sob'][new Date(Date.UTC(l, m - 1, n)).getUTCDay()]; }
+  danDolgo(d) { const i = ['ned','pon','tor','sre','čet','pet','sob'].indexOf(this.dan(d)); return i < 0 ? '' : ['nedelja','ponedeljek','torek','sreda','četrtek','petek','sobota'][i]; }
+  kratko(d) { const [, m, n] = (d || '').split('-').map(Number); return m && n ? `${n}. ${m}.` : ''; }
+  prestej(d, x) { const [l, m, n] = d.split('-').map(Number); const c = new Date(Date.UTC(l, m - 1, n)); c.setUTCDate(c.getUTCDate() + x); return c.toISOString().slice(0, 10); }
+  razlika(a, b) { const [la, ma, da] = a.split('-').map(Number); const [lb, mb, db] = b.split('-').map(Number); return Math.round((Date.UTC(lb, mb - 1, db) - Date.UTC(la, ma - 1, da)) / 86400000); }
+  modus(v) { const s = new Map(); v.forEach(x => s.set(x, (s.get(x) || 0) + 1)); let b = null, n = 0; for (const [x, c] of s) if (c > n) { b = x; n = c; } return b; }
+  sklon(n, a, b, c, d) { const k = Math.abs(n) % 100, z = k % 10; if (k !== 11 && z === 1) return a; if (k !== 12 && z === 2) return b; if (k !== 13 && k !== 14 && (z === 3 || z === 4)) return c; return d; }
+  kolT(n) { return this.sklon(n, 'kolo', 'kola', 'kola', 'kol'); }
+  srT(n) { return this.sklon(n, 'srečanje', 'srečanji', 'srečanja', 'srečanj'); }
+  dniT(n) { const a = Math.abs(n); return a === 1 ? '1 dan' : a === 2 ? '2 dni' : `${a} dni`; }
+  plusMin(u, m) { const [h, mi] = u.split(':').map(Number); const t = Math.min(h * 60 + mi + m, 23 * 60 + 30); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; }
+
+  // ---------- model ----------
+  zacetek(primer) {
+    const kljuc = primer === 'vec' ? 'vec' : 'ena';
+    const v = Component.P[kljuc];
+    const kola = v.kola.map(([kolo, datum]) => ({ kolo, datum, ura: v.ure ? v.ure[0] : '18:00', ure: v.ure ? v.ure.slice() : null }));
+    const vnosi = v.srecanja.map(([id, domaci, gost, izvirnoKolo, kolo, krog, ura, razlog, status]) => ({ id, domaci, gost, izvirnoKolo, kolo, datum: null, ura: kolo !== izvirnoKolo ? ura : '', uraVKolu: v.ure ? krog : 0, razlog, odigrano: status === 'KONCANO', smeCakati: status === 'RAZPORED' }));
+    return { kljuc, kola, vnosi, zac: JSON.stringify({ kola, vnosi }), ekipa: '', samoPrest: false, pokaziOdigrana: false, ured: null, pogled: 'razpored', vsa: null, pregled: false, shranjeno: false, zadnji: null };
+  }
+  k(kola, n) { return kola.find(x => x.kolo === n); }
+  osnovnaUra(k, s) { return k.ure ? k.ure[s.uraVKolu] : k.ura; }
+  uraS(s, kola) { if (s.ura) return s.ura; const k = this.k(kola, s.kolo); return k ? this.osnovnaUra(k, s) : ''; }
+  danS(s, kola) { if (s.kolo === null) return ''; return s.datum || (this.k(kola, s.kolo) || {}).datum || ''; }
+  prest(s) { return s.kolo === null || s.kolo !== s.izvirnoKolo; }
+  igra(s, e) { return s.domaci === e || s.gost === e; }
+  ime(s) { return `${s.domaci} – ${s.gost}`; }
+  odigranoKolo(vnosi, n) { const v = vnosi.filter(s => s.kolo === n); return v.length > 0 && v.every(s => s.odigrano); }
+  // Kdo od ekip srečanja v kolu že igra in ob kateri uri.
+  zasedenost(s, n, vnosi, kola) {
+    const dov = Component.P[this.state.kljuc].ure ? Component.P[this.state.kljuc].ure.length : 1;
+    return [s.domaci, s.gost].map(e => ({ ekipa: e, druga: vnosi.filter(d => d.id !== s.id && d.kolo === n && this.igra(d, e)).map(d => ({ ime: this.ime(d), ura: this.uraS(d, kola) })) })).filter(z => z.druga.length >= dov);
+  }
+  predlogUre(s, n, vnosi, kola) {
+    const k = this.k(kola, n);
+    const ure = vnosi.filter(d => d.id !== s.id && d.kolo === n && (this.igra(d, s.domaci) || this.igra(d, s.gost))).map(d => this.uraS(d, kola)).filter(Boolean).sort();
+    return ure.length ? this.plusMin(ure[ure.length - 1], 90) : this.osnovnaUra(k, s);
+  }
+  opisKola(k) { return k.datum ? `${this.dan(k.datum)} ${this.kratko(k.datum)} · ${k.ure ? k.ure.join(', ') : k.ura}` : 'brez datuma'; }
+  opisMesta(s, kola) { if (s.kolo === null) return 'brez termina'; const d = this.danS(s, kola); return `${s.kolo}. kolo · ${this.dan(d)} ${this.kratko(d)} · ${this.uraS(s, kola)}`; }
+
+  spremembe(st) {
+    const z = JSON.parse(st.zac); const out = [];
+    st.kola.forEach((k, i) => { const p = z.kola[i]; if (!p) { out.push({ naslov: `${k.kolo}. kolo — novo`, prej: 'ga ni bilo', zdaj: this.opisKola(k), razveljavi: () => this.setState(x => ({ kola: x.kola.filter(y => y.kolo !== k.kolo), vnosi: x.vnosi.map((y, j) => y.kolo === k.kolo ? z.vnosi[j] : y), ured: null })) }); return; } if (k.datum !== p.datum || k.ura !== p.ura || JSON.stringify(k.ure) !== JSON.stringify(p.ure)) out.push({ naslov: `${k.kolo}. kolo — vsa srečanja`, prej: this.opisKola(p), zdaj: this.opisKola(k), razveljavi: () => this.setState(x => ({ kola: x.kola.map(y => y.kolo === k.kolo ? p : y) })) }); });
+    st.vnosi.forEach((s, i) => { const p = z.vnosi[i]; if (s.kolo !== p.kolo || s.datum !== p.datum || s.ura !== p.ura || s.razlog !== p.razlog) { const samoRazlog = s.kolo === p.kolo && s.datum === p.datum && s.ura === p.ura; out.push({ naslov: this.ime(s), prej: samoRazlog ? (p.razlog || 'brez razloga') : this.opisMesta(p, z.kola), zdaj: samoRazlog ? (s.razlog || 'brez razloga') : this.opisMesta(s, st.kola), razveljavi: () => this.setState(x => ({ vnosi: x.vnosi.map(y => y.id === s.id ? p : y) })) }); } });
+    return out;
+  }
+
+  // ---------- dejanja ----------
+  odpriPrestavi(s) {
+    const st = this.state;
+    if (st.ured && st.ured.vrsta === 'srecanje' && st.ured.id === s.id) return this.setState({ ured: null });
+    const pr = this.prest(s);
+    this.setState({ ured: { vrsta: 'srecanje', id: s.id, cilj: pr ? (s.kolo === null ? 'caka' : s.kolo) : null, dan: pr ? this.danS(s, st.kola) : '', ura: pr ? this.uraS(s, st.kola) : '', razlog: s.razlog } });
+  }
+  izberiCilj(s, cilj) {
+    const st = this.state;
+    if (cilj === 'caka') return this.setState(p => ({ ured: { ...p.ured, cilj, dan: '', ura: '' } }));
+    const k = this.k(st.kola, cilj);
+    const ura = cilj === s.izvirnoKolo ? this.osnovnaUra(k, s) : (cilj === s.kolo && s.ura ? s.ura : this.predlogUre(s, cilj, st.vnosi, st.kola));
+    this.setState(p => ({ ured: { ...p.ured, cilj, dan: k.datum, ura } }));
+  }
+  potrdiPrestavi(s) {
+    const u = this.state.ured; if (!u || u.cilj === null) return;
+    let p;
+    if (u.cilj === 'caka') p = { kolo: null, datum: null, ura: '', razlog: u.razlog.trim() };
+    else {
+      const k = this.k(this.state.kola, u.cilj);
+      const dan = u.dan && u.dan !== k.datum ? u.dan : null;
+      if (u.cilj === s.izvirnoKolo) p = { kolo: u.cilj, datum: dan, ura: u.ura && u.ura !== this.osnovnaUra(k, s) ? u.ura : '', razlog: '' };
+      else p = { kolo: u.cilj, datum: dan, ura: u.ura || this.osnovnaUra(k, s), razlog: u.razlog.trim() };
+    }
+    this.setState(st => ({ vnosi: st.vnosi.map(x => x.id === s.id ? { ...x, ...p } : x), ured: null, zadnji: s.id }), () => this.pokazi(s.id));
+  }
+  odpriKolo(k) {
+    const st = this.state;
+    if (st.ured && st.ured.vrsta === 'kolo' && st.ured.kolo === k.kolo) return this.setState({ ured: null });
+    this.setState({ ured: { vrsta: 'kolo', kolo: k.kolo, datum: k.datum, ura: k.ura, ure: k.ure ? k.ure.slice() : null, zamakni: false } });
+  }
+  potrdiKolo() {
+    const u = this.state.ured;
+    this.setState(st => {
+      const k = this.k(st.kola, u.kolo);
+      const delta = k.datum && u.datum ? this.razlika(k.datum, u.datum) : 0;
+      return { ured: null, kola: st.kola.map(x => x.kolo === u.kolo ? { ...x, datum: u.datum, ura: u.ura, ure: u.ure } : (u.zamakni && delta && x.kolo > u.kolo && x.datum ? { ...x, datum: this.prestej(x.datum, delta) } : x)) };
+    });
+  }
+  odpriNovo() {
+    const st = this.state;
+    if (st.ured && st.ured.vrsta === 'novo') return this.setState({ ured: null });
+    const v = Component.P[st.kljuc];
+    const z = st.kola.filter(k => k.datum).pop();
+    this.setState({ ured: { vrsta: 'novo', datum: z ? this.prestej(z.datum, v.razmik) : '', ura: z ? z.ura : '18:00', ure: v.ure ? (z && z.ure ? z.ure.slice() : v.ure.slice()) : null } });
+  }
+  potrdiNovo() {
+    const u = this.state.ured; if (!u || u.vrsta !== 'novo' || !u.datum) return;
+    this.setState(st => { const n = Math.max(0, ...st.kola.map(k => k.kolo)) + 1; return { ured: null, kola: [...st.kola, { kolo: n, datum: u.datum, ura: u.ure ? u.ure[0] : u.ura, ure: u.ure ? u.ure.slice() : null }] }; });
+  }
+  pokazi(id) {
+    const d = this.drsnik.current; if (!d) return;
+    const el = d.querySelector(`[data-sr="${id}"]`); if (!el) return;
+    d.scrollTop += el.getBoundingClientRect().top - d.getBoundingClientRect().top - 140;
+    this.setState({ zadnji: id });
+  }
+  napovedVsa(st) {
+    const a = st.vsa; const v = Component.P[st.kljuc];
+    let i = 0;
+    return st.kola.map(k => {
+      if (k.kolo < a.od || !a.datum) return { k, novo: null };
+      const datum = this.prestej(a.datum, (i++) * a.razmik);
+      return { k, novo: { ...k, datum, ura: v.ure ? a.ure[0] : a.ura, ure: v.ure ? a.ure.slice() : null } };
+    });
+  }
+
+  renderVals() {
+    const st = this.state;
+    const v = Component.P[st.kljuc];
+    const zUrami = !!v.ure;
+    const tel = !!this.props.telefon;
+    const { kola, vnosi } = st;
+    const z = tel
+      ? { odmik: '0', obroba: 'none', minVisina: '100%', glavaOdmik: '14px 12px 14px 16px', h2: '24px', teloOdmik: '16px 16px 24px', koloStolpci: '36px minmax(0,1fr)', koloRazmik: '10px', stevilka: '30px', vrstica: '44px minmax(0,1fr) auto', nogaOdmik: '10px 16px', pregledOdmik: '12px 16px 4px', filter: '1 1 100%', filterMax: 'none', gumb: '1 1 0', vsaRob: '0' }
+      : { odmik: '32px 30px 0', obroba: '1px solid #14110f', minVisina: '0', glavaOdmik: '20px 24px', h2: '28px', teloOdmik: '24px', koloStolpci: '56px minmax(0,1fr)', koloRazmik: '16px', stevilka: '40px', vrstica: '52px minmax(0,1fr) auto', nogaOdmik: '14px 24px', pregledOdmik: '16px 24px 8px', filter: '1 1 180px', filterMax: '260px', gumb: '0 0 auto', vsaRob: 'auto' };
+    const zac = JSON.parse(st.zac);
+    const spremembe = this.spremembe(st);
+    const n = spremembe.length;
+    const spremenjeniId = new Set(vnosi.filter((s, i) => JSON.stringify(s) !== JSON.stringify(zac.vnosi[i])).map(s => s.id));
+    const ekipe = [...new Set(vnosi.flatMap(s => [s.domaci, s.gost]))].sort((a, b) => a.localeCompare(b, 'sl'));
+    const ekipa = st.ekipa || null;
+    const urejamS = st.ured && st.ured.vrsta === 'srecanje' ? st.ured : null;
+    const urejamK = st.ured && st.ured.vrsta === 'kolo' ? st.ured : null;
+    const vidno = s => (urejamS && urejamS.id === s.id) || s.id === st.zadnji || ((!ekipa || this.igra(s, ekipa)) && (!st.samoPrest || this.prest(s)));
+    const odig = x => this.odigranoKolo(vnosi, x);
+    const odigrana = kola.filter(k => odig(k.kolo));
+    const naslednje = (kola.find(k => !odig(k.kolo)) || {}).kolo;
+    const datumi = kola.filter(k => k.datum);
+    const razmikPrej = new Map();
+    datumi.forEach((k, i) => { if (i > 0) razmikPrej.set(k.kolo, this.razlika(datumi[i - 1].datum, k.datum)); });
+    const modusDan = this.modus(datumi.map(k => this.dan(k.datum)));
+    const modusRazmik = this.modus([...razmikPrej.values()]);
+    const oznaka = (tekst, vrsta) => ({ tekst, ...({ modro: { ozadje: '#0071ab', barva: '#ffffff', obroba: '#0071ab' }, sivo: { ozadje: '#ede7df', barva: '#5b534d', obroba: '#ede7df' }, rjavo: { ozadje: '#f8e5df', barva: '#8c2b14', obroba: '#f8e5df' }, obris: { ozadje: '#ffffff', barva: '#0071ab', obroba: '#c9dcea' }, novo: { ozadje: '#eaf3f9', barva: '#0071ab', obroba: '#0088ce' } }[vrsta]) });
+
+    const vrsticaSrecanja = (s, k) => {
+      const ured = urejamS && urejamS.id === s.id;
+      const spr = spremenjeniId.has(s.id);
+      const pr = this.prest(s);
+      const oz = [];
+      if (s.odigrano) oz.push(oznaka('odigrano', 'sivo'));
+      if (pr && s.kolo !== null) oz.push(oznaka(`iz ${s.izvirnoKolo}. kola`, 'obris'));
+      if (spr) oz.push(oznaka('neshranjeno', 'novo'));
+      const lastenDan = s.datum && k && s.datum !== k.datum;
+      const pod = [lastenDan ? `Igra se ${this.danDolgo(s.datum)}, ${this.kratko(s.datum)}` : '', pr && s.razlog ? s.razlog : ''].filter(Boolean).join(' · ');
+      const poudari = ured || spr || st.zadnji === s.id;
+      return {
+        jeSrecanje: true, jeDuh: false, id: s.id, urejam: ured,
+        levo: poudari ? '4px solid #0088ce' : '4px solid transparent', ozadje: ured ? '#eaf3f9' : spr ? '#f4f8fb' : 'transparent', odmik: tel ? '8px' : '12px',
+        ura: s.kolo === null ? '—' : this.uraS(s, kola), barvaUra: s.odigrano ? '#6e655e' : '#332e29',
+        ime: this.ime(s), teza: s.odigrano ? 500 : 600, barva: s.odigrano ? '#6e655e' : '#14110f',
+        oznake: oz, imaPod: !!pod, pod,
+        imaGumb: !s.odigrano, gumb: ured ? 'Zapri' : pr ? 'Uredi' : 'Prestavi',
+        gumbObroba: ured ? '#14110f' : '#ded7ce', gumbOzadje: ured ? '#14110f' : '#ffffff', gumbBarva: ured ? '#fbf9f5' : '#14110f',
+        prestavi: () => this.odpriPrestavi(s)
+      };
+    };
+    const duh = s => ({ jeSrecanje: false, jeDuh: true, id: s.id, ime: this.ime(s), kam: s.kolo === null ? '→ še brez termina' : `→ ${s.kolo}. kolo`, pokazi: () => this.pokazi(s.id) });
+
+    const kolaPrikaz = [];
+    kola.forEach((k, idx) => {
+      const jeOdig = odig(k.kolo);
+      if (jeOdig && !st.pokaziOdigrana) return;
+      const vK = vnosi.filter(s => s.kolo === k.kolo).sort((a, b) => this.uraS(a, kola).localeCompare(this.uraS(b, kola)) || a.id - b.id);
+      const vidna = vK.filter(vidno);
+      const duhovi = vnosi.filter(s => s.izvirnoKolo === k.kolo && s.kolo !== k.kolo && vidno(s));
+      if (st.samoPrest && vidna.length === 0 && duhovi.length === 0) return;
+      const p = zac.kola[idx];
+      const spr = !p || (k.datum !== p.datum || k.ura !== p.ura || JSON.stringify(k.ure) !== JSON.stringify(p.ure));
+      const oz = [];
+      if (k.kolo === naslednje) oz.push(oznaka('naslednje', 'modro'));
+      if (jeOdig) oz.push(oznaka('odigrano', 'sivo'));
+      if (k.datum && modusDan && this.dan(k.datum) !== modusDan) oz.push(oznaka(this.danDolgo(k.datum), 'rjavo'));
+      if (modusRazmik !== null && razmikPrej.has(k.kolo) && razmikPrej.get(k.kolo) !== modusRazmik) oz.push(oznaka(`razmik ${this.dniT(razmikPrej.get(k.kolo))}`, 'rjavo'));
+      if (!p) oz.push(oznaka('novo kolo', 'obris'));
+      if (spr) oz.push(oznaka('neshranjeno', 'novo'));
+      const ured = urejamK && urejamK.kolo === k.kolo;
+      kolaPrikaz.push({
+        st: String(k.kolo), podSt: 'kolo', barvaSt: jeOdig ? '#6e655e' : '#14110f', zgoraj: kolaPrikaz.length === 0 && odigrana.length === 0 ? '3px solid #14110f' : '1px solid #ded7ce',
+        datumSpremenjen: !!p && !!spr && p.datum !== k.datum, prejDatum: p ? `${this.dan(p.datum)} ${this.kratko(p.datum)}` : '',
+        datumTekst: k.datum ? `${this.danDolgo(k.datum)}, ${this.kratko(k.datum)}` : 'brez datuma', barvaDatum: spr ? '#0071ab' : jeOdig ? '#6e655e' : '#14110f',
+        uraTekst: k.ure ? k.ure.join(' · ') : k.ura, oznake: oz,
+        lahkoDatum: !jeOdig, urediTekst: ured ? 'Zapri' : (tel ? 'Datum' : 'Datum kola'), urediDatum: () => this.odpriKolo(k), urejamDatum: ured,
+        vrstice: [...vidna.map(s => vrsticaSrecanja(s, k)), ...duhovi.map(duh)],
+        prazno: vidna.length === 0 && duhovi.length === 0, praznoTekst: ekipa ? `${ekipa} v tem kolu ne igra.` : 'V tem kolu ni srečanj.'
+      });
+    });
+    const cakajoca = vnosi.filter(s => s.kolo === null && vidno(s));
+    if (cakajoca.length) kolaPrikaz.push({ st: '?', podSt: 'brez', barvaSt: '#14110f', zgoraj: '3px solid #14110f', datumSpremenjen: false, prejDatum: '', datumTekst: 'Termin še ni znan', barvaDatum: '#14110f', uraTekst: '', oznake: [], lahkoDatum: false, urediTekst: '', urediDatum: () => {}, urejamDatum: false, vrstice: cakajoca.map(s => vrsticaSrecanja(s, null)), prazno: false, praznoTekst: '' });
+
+    // urejevalnik srečanja
+    let mv = { naslov: '', pod: '', ploscice: [], imaCilj: false };
+    if (urejamS) {
+      const s = vnosi.find(x => x.id === urejamS.id);
+      const cilj = urejamS.cilj;
+      const ploscice = kola.map(k => {
+        const tu = s.kolo === k.kolo, zreb = s.izvirnoKolo === k.kolo, izbr = cilj === k.kolo, jeOd = odig(k.kolo);
+        const zas = this.zasedenost(s, k.kolo, vnosi, kola);
+        let stanje, bS = '#6e655e';
+        if (tu) stanje = 'zdaj tu'; else if (zreb && zas.length === 0) { stanje = 'žreb · prosto'; bS = '#0071ab'; } else if (zreb) { stanje = 'žreb'; bS = '#0071ab'; } else if (zas.length === 0) { stanje = 'prosto'; bS = '#4a7500'; } else { stanje = zas.length > 1 ? 'obe igrata' : `${zas[0].ekipa} igra`; bS = '#332e29'; }
+        if (jeOd && !tu) stanje = 'odigrano';
+        return { st: String(k.kolo), datum: `${this.dan(k.datum)} ${this.kratko(k.datum)}`, stanje, opis: `${k.kolo}. kolo, ${this.danDolgo(k.datum)} ${this.kratko(k.datum)}`,
+          obroba: izbr ? '2px solid #0071ab' : tu ? '1px solid #14110f' : (stanje === 'prosto' || stanje === 'žreb · prosto') ? '1px solid #7bb900' : zreb ? '1px solid #0088ce' : '1px solid #ded7ce',
+          ozadje: tu && !izbr ? '#14110f' : (stanje === 'prosto' || stanje === 'žreb · prosto') && !izbr ? '#eaf4d6' : '#ffffff',
+          barva: tu && !izbr ? '#fbf9f5' : jeOd ? '#6e655e' : '#14110f', barva2: tu && !izbr ? '#b9b0a6' : '#5b534d', barvaStanje: tu && !izbr ? '#b9b0a6' : bS,
+          klik: () => this.izberiCilj(s, k.kolo) };
+      });
+      if (s.smeCakati) ploscice.push({ st: '?', datum: 'brez dneva', stanje: s.kolo === null ? 'zdaj tu' : 'neznano', opis: 'Termin še ni znan', obroba: cilj === 'caka' ? '2px solid #0071ab' : '1px dashed #5b534d', ozadje: '#ffffff', barva: '#14110f', barva2: '#5b534d', barvaStanje: '#5b534d', klik: () => this.izberiCilj(s, 'caka') });
+      const imaCilj = cilj !== null;
+      const ciljK = typeof cilj === 'number' ? this.k(kola, cilj) : null;
+      const zas = ciljK ? this.zasedenost(s, cilj, vnosi, kola) : [];
+      const predlog = ciljK ? this.predlogUre(s, cilj, vnosi, kola) : '';
+      const vrnitev = cilj === s.izvirnoKolo;
+      let opozorilo = '', rob = '#0088ce';
+      if (cilj === 'caka') opozorilo = 'Srečanje se umakne iz razporeda in počaka na seznamu »Termin še ni znan«, dokler ga ne prestaviš v kolo.';
+      else if (ciljK && zas.length) {
+        const deli = zas.map((x, i) => `${x.ekipa} ${i === 0 ? 'že igra ' : ''}ob ${x.druga.map(d => d.ura).join(' in ')} (${x.druga.map(d => d.ime).join(', ')})`);
+        const trk = zas.some(x => x.druga.some(d => d.ura === urejamS.ura));
+        rob = trk ? '#b23a1e' : '#0088ce';
+        opozorilo = `V ${cilj}. kolu ${deli.join(', ')}. ${trk ? `Ob ${urejamS.ura} bi igrali dve srečanji hkrati.` : `Ob ${urejamS.ura || '…'} ni prekrivanja.`}`;
+      } else if (ciljK && vrnitev) opozorilo = `Srečanje se vrne v ${cilj}. kolo po žrebu, na dan in uro kola. Oznaka »iz ${s.izvirnoKolo}. kola« in razlog izgineta.`;
+      else if (ciljK) opozorilo = `Nobena od ekip v ${cilj}. kolu še ne igra.`;
+      const ciljTekst = cilj === 'caka' ? 'Pusti brez termina' : vrnitev && s.kolo !== s.izvirnoKolo ? `Vrni v ${cilj}. kolo` : cilj === s.kolo ? 'Potrdi' : ciljK ? `Prestavi v ${cilj}. kolo` : 'Izberi kolo';
+      mv = {
+        naslov: `Kam prestaviš ${this.ime(s)}?`,
+        pod: `po žrebu ${s.izvirnoKolo}. kolo${this.prest(s) ? ` · zdaj ${s.kolo === null ? 'brez termina' : `v ${s.kolo}. kolu`}` : ''}`,
+        ploscice, imaCilj, zDnem: !!ciljK, zRazlogom: imaCilj && !vrnitev,
+        dan: urejamS.dan, naDan: e => { const d = e.target.value; this.setState(p => ({ ured: { ...p.ured, dan: d } })); },
+        danTekst: urejamS.dan ? (ciljK && urejamS.dan !== ciljK.datum ? `${this.danDolgo(urejamS.dan)} · ne na dan kola` : `${this.danDolgo(urejamS.dan)} · dan kola`) : '',
+        ura: urejamS.ura, naUro: e => { const u = e.target.value; this.setState(p => ({ ured: { ...p.ured, ura: u } })); },
+        imaOpozorilo: !!opozorilo, opozorilo, opozoriloRob: rob,
+        imaPredlog: !!ciljK && zas.length > 0 && urejamS.ura !== predlog, predlogTekst: `Uporabi ${predlog}`, uporabiPredlog: () => this.setState(p => ({ ured: { ...p.ured, ura: predlog } })),
+        razlog: urejamS.razlog, naRazlog: e => { const r = e.target.value; this.setState(p => ({ ured: { ...p.ured, razlog: r } })); }, stevec: `${urejamS.razlog.length}/200`,
+        niCilja: !imaCilj, potrdiTekst: ciljTekst, potrdi: () => this.potrdiPrestavi(s),
+        potrdiObroba: imaCilj ? '#0088ce' : '#ede7df', potrdiOzadje: imaCilj ? '#0071ab' : '#ede7df', potrdiBarva: imaCilj ? '#ffffff' : '#6e655e'
+      };
+    }
+
+    // urejevalnik kola
+    let ke = { ure: [] };
+    if (urejamK) {
+      const k = this.k(kola, urejamK.kolo);
+      const delta = k.datum && urejamK.datum ? this.razlika(k.datum, urejamK.datum) : 0;
+      const naslednja = kola.filter(x => x.kolo > k.kolo && x.datum);
+      const odst = urejamK.datum && modusDan && this.dan(urejamK.datum) !== modusDan;
+      ke = {
+        naslov: `Kdaj se igra ${k.kolo}. kolo?`,
+        datum: urejamK.datum, naDatum: e => { const d = e.target.value; this.setState(p => ({ ured: { ...p.ured, datum: d } })); },
+        danTekst: urejamK.datum ? `${this.danDolgo(urejamK.datum)}${odst ? ` · druga kola: ${['nedelja','ponedeljek','torek','sreda','četrtek','petek','sobota'][['ned','pon','tor','sre','čet','pet','sob'].indexOf(modusDan)]}` : ''}` : '', danBarva: odst ? '#8c2b14' : '#5b534d',
+        ure: urejamK.ure ? urejamK.ure.map((u, i) => ({ oznaka: `${i + 1}. krog`, ura: u, na: e => { const x = e.target.value; this.setState(p => ({ ured: { ...p.ured, ure: p.ured.ure.map((y, j) => j === i ? x : y) } })); } })) : [{ oznaka: 'Ura', ura: urejamK.ura, na: e => { const x = e.target.value; this.setState(p => ({ ured: { ...p.ured, ura: x } })); } }],
+        lahkoZamakne: delta !== 0 && naslednja.length > 0, zamakni: urejamK.zamakni,
+        naZamakni: () => this.setState(p => ({ ured: { ...p.ured, zamakni: !p.ured.zamakni } })),
+        zamakniTekst: `Zamakni tudi ${naslednja.length === 1 ? `${naslednja[0].kolo}. kolo` : `${naslednja[0] ? naslednja[0].kolo : ''}.–${naslednja.length ? naslednja[naslednja.length - 1].kolo : ''}. kolo`} za ${delta > 0 ? '+' : '−'}${this.dniT(delta)}`,
+        potrdiTekst: urejamK.zamakni && delta && naslednja.length ? `Potrdi ${naslednja.length + 1} ${this.kolT(naslednja.length + 1)}` : 'Potrdi', potrdi: () => this.potrdiKolo()
+      };
+    }
+
+    // novo kolo
+    const urejamN = st.ured && st.ured.vrsta === 'novo' ? st.ured : null;
+    let nk = { ure: [] };
+    if (urejamN) {
+      const novaSt = Math.max(0, ...kola.map(k => k.kolo)) + 1;
+      const odst = urejamN.datum && modusDan && this.dan(urejamN.datum) !== modusDan;
+      const ok = !!urejamN.datum;
+      nk = {
+        naslov: `Kdaj se igra novo, ${novaSt}. kolo?`,
+        datum: urejamN.datum, naDatum: e => { const d = e.target.value; this.setState(p => ({ ured: { ...p.ured, datum: d } })); },
+        danTekst: urejamN.datum ? `${this.danDolgo(urejamN.datum)}${odst ? ` · druga kola: ${['nedelja','ponedeljek','torek','sreda','četrtek','petek','sobota'][['ned','pon','tor','sre','čet','pet','sob'].indexOf(modusDan)]}` : ''}` : '', danBarva: odst ? '#8c2b14' : '#5b534d',
+        ure: urejamN.ure ? urejamN.ure.map((u, i) => ({ oznaka: `${i + 1}. krog`, ura: u, na: e => { const x = e.target.value; this.setState(p => ({ ured: { ...p.ured, ure: p.ured.ure.map((y, j) => j === i ? x : y) } })); } })) : [{ oznaka: 'Ura', ura: urejamN.ura, na: e => { const x = e.target.value; this.setState(p => ({ ured: { ...p.ured, ura: x } })); } }],
+        brezDatuma: !ok, potrdiTekst: `Dodaj ${novaSt}. kolo`, potrdi: () => this.potrdiNovo(),
+        obroba: ok ? '#0088ce' : '#ede7df', ozadje: ok ? '#0071ab' : '#ede7df', barva: ok ? '#ffffff' : '#6e655e'
+      };
+    }
+
+    // datumi vseh kol
+    let va = { moznosti: [], ure: [], razmiki: [], vrstice: [] };
+    if (st.pogled === 'vsa' && st.vsa) {
+      const a = st.vsa;
+      const nap = this.napovedVsa(st);
+      const spr = nap.filter(x => x.novo && (x.novo.datum !== x.k.datum || x.novo.ura !== x.k.ura || JSON.stringify(x.novo.ure) !== JSON.stringify(x.k.ure)));
+      const pred = kola.filter(k => k.kolo < a.od);
+      const set = p => this.setState(s => ({ vsa: { ...s.vsa, ...p } }));
+      va = {
+        od: String(a.od), naOd: e => { const od = Number(e.target.value); const k = this.k(kola, od); set({ od, datum: k.datum }); },
+        moznosti: kola.map(k => ({ v: String(k.kolo), t: `${k.kolo}. kolo${k.kolo === naslednje ? ' (naslednje)' : odig(k.kolo) ? ' (odigrano)' : ''}` })),
+        datumOznaka: `Datum ${a.od}. kola`, datum: a.datum, naDatum: e => set({ datum: e.target.value }),
+        ure: zUrami ? a.ure.map((u, i) => ({ oznaka: `${i + 1}. krog`, ura: u, na: e => { const x = e.target.value; this.setState(s => ({ vsa: { ...s.vsa, ure: s.vsa.ure.map((y, j) => j === i ? x : y) } })); } })) : [{ oznaka: 'Ura', ura: a.ura, na: e => set({ ura: e.target.value }) }],
+        razmiki: [[7, '7 dni'], [14, '14 dni'], [0, 'Drugo']].map(([d, t]) => { const ak = d === 0 ? a.poMeri : !a.poMeri && a.razmik === d; return { tekst: t, obroba: ak ? '#14110f' : '#ded7ce', ozadje: ak ? '#14110f' : '#ffffff', barva: ak ? '#fbf9f5' : '#5b534d', klik: () => set(d === 0 ? { poMeri: true } : { razmik: d, poMeri: false }) }; }),
+        poMeri: a.poMeri, razmik: String(a.razmik), naRazmik: e => set({ razmik: Math.max(1, Number(e.target.value) || 1) }),
+        povzetek: spr.length ? `spremeni se ${spr.length} ${this.kolT(spr.length)}` : 'nič se ne spremeni', povzetekBarva: spr.length ? '#0071ab' : '#5b534d',
+        vrstice: nap.filter(x => x.novo).map(x => { const ch = x.novo.datum !== x.k.datum || x.novo.ura !== x.k.ura || JSON.stringify(x.novo.ure) !== JSON.stringify(x.k.ure); return { kolo: `${x.k.kolo}. kolo`, zdaj: this.opisKola(x.k), novo: ch ? this.opisKola(x.novo) : 'enako', crta: ch ? 'line-through' : 'none', barvaZdaj: ch ? '#6e655e' : '#14110f', barvaNovo: ch ? '#0071ab' : '#6e655e', teza: ch ? 600 : 400, barvaKolo: '#14110f', ozadje: ch ? '#f4f8fb' : 'transparent' }; }),
+        opomba: `${pred.length ? `${pred.length === 1 ? '1. kolo ostane' : `1.–${pred[pred.length - 1].kolo}. kolo ostanejo`}, kot so. ` : ''}Prestavljena srečanja ostanejo v svojih kolih. Spremembe se dodajo k ostalim in se shranijo šele s »Shrani«.`,
+        nicNovega: spr.length === 0, uporabiTekst: spr.length ? `Uporabi za ${spr.length} ${this.kolT(spr.length)}` : 'Ni sprememb',
+        gumbObroba: spr.length ? '#0088ce' : '#ede7df', gumbOzadje: spr.length ? '#0071ab' : '#ede7df', gumbBarva: spr.length ? '#ffffff' : '#6e655e',
+        uporabi: () => { const n2 = this.napovedVsa(this.state); this.setState({ kola: n2.map(x => x.novo || x.k), pogled: 'razpored', vsa: null }); }
+      };
+    }
+
+    const nEk = ekipa ? vnosi.filter(s => this.igra(s, ekipa)) : [];
+    const prestavljenih = vnosi.filter(s => this.prest(s)).length;
+    return {
+      drsnik: this.drsnik, z, namizje: !tel, visina: this.props.visina || '100vh',
+      jeRazpored: st.pogled === 'razpored', jeVsa: st.pogled === 'vsa',
+      ekipa: st.ekipa, naEkipo: e => this.setState({ ekipa: e.target.value }),
+      ekipeMoznosti: [{ v: '', t: 'Vse ekipe' }, ...ekipe.map(e => ({ v: e, t: e }))],
+      prestGumb: st.samoPrest ? { obroba: '#14110f', ozadje: '#14110f', barva: '#fbf9f5' } : { obroba: '#ded7ce', ozadje: '#ffffff', barva: '#5b534d' },
+      prestTekst: tel ? `Prestavljena (${prestavljenih})` : `Samo prestavljena (${prestavljenih})`, naSamoPrest: () => this.setState(s => ({ samoPrest: !s.samoPrest })),
+      naVsa: () => { const k = this.k(kola, naslednje) || kola[0]; this.setState({ pogled: 'vsa', ured: null, pregled: false, vsa: { od: k.kolo, datum: k.datum, ura: k.ura, ure: k.ure ? k.ure.slice() : null, razmik: v.razmik, poMeri: false } }); },
+      naNazaj: () => this.setState({ pogled: 'razpored', vsa: null }),
+      imaEkipo: !!ekipa, povzetekEkipe: ekipa ? `${ekipa} · ${nEk.length} ${this.srT(nEk.length)} · prestavljenih ${nEk.filter(s => this.prest(s)).length}` : '',
+      imaOdigrana: odigrana.length > 0,
+      odigranaNaslov: odigrana.length === 1 ? '1. kolo odigrano' : `1.–${odigrana[odigrana.length - 1] ? odigrana[odigrana.length - 1].kolo : ''}. kolo odigrano`,
+      odigranaPod: odigrana.length ? `${odigrana.length === 1 ? this.kratko(odigrana[0].datum) : `${this.kratko(odigrana[0].datum)} – ${this.kratko(odigrana[odigrana.length - 1].datum)}`} · ${vnosi.filter(s => odig(s.kolo)).length} srečanj` : '',
+      odigranaGumb: st.pokaziOdigrana ? 'Skrij' : 'Pokaži', naOdigrana: () => this.setState(s => ({ pokaziOdigrana: !s.pokaziOdigrana })),
+      nk, dodajam: !!urejamN, niDodajam: !urejamN, naDodaj: () => this.odpriNovo(),
+      kolaPrikaz, mv, ke, va, zapriUrejanje: () => this.setState({ ured: null }),
+      pregledOdprt: st.pregled && n > 0, spremembe, imaSpremembe: n > 0, niSprememb: n === 0,
+      stanjeTekst: n ? `${n} ${this.sklon(n, 'sprememba ni shranjena', 'spremembi nista shranjeni', 'spremembe niso shranjene', 'sprememb ni shranjenih')} · ${st.pregled ? 'skrij' : 'preglej'}` : st.shranjeno ? 'Shranjeno' : 'Ni neshranjenih sprememb',
+      stanjeBarva: st.shranjeno ? '#4a7500' : '#6e655e',
+      naPregled: () => this.setState(s => ({ pregled: !s.pregled })),
+      shrani: n ? { obroba: '#0088ce', ozadje: '#0071ab', barva: '#ffffff' } : { obroba: '#ede7df', ozadje: '#ede7df', barva: '#6e655e' },
+      shraniTekst: n ? `Shrani (${n})` : 'Shrani',
+      naShrani: () => { this.setState(s => ({ zac: JSON.stringify({ kola: s.kola, vnosi: s.vnosi }), pregled: false, shranjeno: true, ured: null, zadnji: null })); clearTimeout(this.casovnik); this.casovnik = setTimeout(() => this.setState({ shranjeno: false }), 2500); },
+      naPreklici: () => { const z2 = JSON.parse(this.state.zac); this.setState({ kola: z2.kola, vnosi: z2.vnosi, ured: null, pregled: false, pogled: 'razpored', zadnji: null }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

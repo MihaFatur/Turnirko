@@ -197,7 +197,7 @@ export interface TurnirDto {
   idLastnik: number | null
   idKlubLastnik: number | null
   klubLastnik: string | null
-  /* Stevci cez dogodke turnirja: pas "Danes v dvorani" in kolofon ju bereta
+  /* Stevci cez dogodke turnirja: seznam turnirjev in pas "Danes v dvorani" ju bereta
      brez dodatne poizvedbe. */
   steviloDogodkov: number
   dogodkovVTeku: number
@@ -581,6 +581,8 @@ export interface SkupinaDto {
   lestvica: VrsticaLestviceDto[]
   /* Izračun krogov te skupine; prazno, če kroga ni. */
   krogi: KrogDto[]
+  /* Vrstni red izenačenih je določila zveza in se razlikuje od izračuna (V85). */
+  vrstniRedZveze?: boolean
 }
 
 /* Ena skupina v predogledu razreza: katera mesta jakostne lestvice zajame. */
@@ -760,6 +762,10 @@ export interface MrezaDto {
   izbor: IzborDto | null
   /* SV regija: nivoji, skupine in žrebi; null pri drugih sistemih. */
   svRegija: SvRegijaDto | null
+  /* Uradni žreb nastane v Stupi (V85): računalniškega žreba ne ponudimo. */
+  zrebIzStupe?: boolean
+  /* Krožni sistem: vrstni red izenačenih je določila zveza. */
+  vrstniRedZveze?: boolean
 }
 
 /* Prijavljeni uporabnik (administrator ali igralec); gost nima zapisa.
@@ -2063,7 +2069,11 @@ export interface LigaVnos {
    bo igralo (različno od kola iz žreba ga prestavi, enako ga vrne), `cakaNaTermin`
    ga pusti brez dneva (kolo in začetek se prezreta), `razlog` pa je neobvezen
    javni opis. Začetek strežnik ne ugiba — poda ga vmesnik; `razlog` brez vrednosti
-   obstoječega razloga ne spremeni, prazen niz ga zbriše. */
+   obstoječega razloga ne spremeni, prazen niz ga zbriše.
+
+   `dodatnaKola` so kola, dodana na konec razporeda (V86): seznam je CELOTNO novo
+   stanje (tudi prazen), manjkajoče polje jih pusti pri miru. V `kola` se ne
+   ponovijo. */
 export interface TerminiVnos {
   kola: { kolo: number; zacetek: string | null }[]
   srecanja?: {
@@ -2073,6 +2083,14 @@ export interface TerminiVnos {
     cakaNaTermin?: boolean
     razlog?: string | null
   }[]
+  dodatnaKola?: DodatnoKoloDto[]
+}
+
+/* Kolo, ki ga je organizator dodal na konec razporeda. Dan ima vedno; ura 00:00
+   pomeni, da ni določena. */
+export interface DodatnoKoloDto {
+  kolo: number
+  zacetek: string
 }
 
 /* Ročno vpisan razpored lige: kdo s kom igra v katerem kolu. Ločeno od žreba,
@@ -3075,7 +3093,124 @@ export interface UvozDogodekDto {
   sezona: string | null
   idTurnir: number | null
   idLiga: number | null
+  /* Turnir, ki se ob tem dogodku vodi v Turnirku (V85): tak se ne uvaža. */
+  idVodenega: number | null
   zadnjiUvoz: UvozZagonDto | null
+}
+
+/* ---------- Vodenje ob Stupi (V85): prenos žreba in prepis izidov ---------- */
+
+export interface KandidatStupe {
+  id: number
+  ime: string
+  zacetek: string | null
+  konec: string | null
+  objavljen: boolean
+  predlagan: boolean
+  /* Turnir v Turnirku, ki ta dogodek že ima. */
+  zaseden: number | null
+}
+
+export interface PovezavaStupeDto {
+  idDogodkaStupe: number | null
+  imeStupe: string | null
+  prenesenoOb: string | null
+  kandidati: KandidatStupe[]
+}
+
+export type VrstaDelaZreba = 'SKUPINE' | 'VSAK_Z_VSAKIM' | 'MREZA' | 'FINALNE_SKUPINE' | 'VRSTNI_RED'
+export type StanjeDelaZreba = 'NOVO' | 'SPREMENJENO' | 'ENAKO' | 'ZAKLENJENO' | 'CAKA_IZIDE'
+
+export interface DelZreba {
+  vrsta: VrstaDelaZreba
+  stanje: StanjeDelaZreba
+  igralcev: number
+  skupin: number
+  tekem: number
+  spremembe: string[]
+}
+
+export interface ManjkajociIzid {
+  skupina: string | null
+  igralec1: string
+  igralec2: string
+  /* null: izida nima niti Stupa */
+  izid: string | null
+}
+
+export interface KategorijaPrenosa {
+  idKategorije: number
+  idDogodek: number | null
+  ime: string
+  disciplina: Disciplina | null
+  sistem: SistemTekmovanja | null
+  /* Zakaj se kategorija ne prenese; null = lahko. */
+  zadrzek: string | null
+  cakaOdlocitev: boolean
+  zapisano: boolean
+  deli: DelZreba[]
+  manjkajociIzidi: ManjkajociIzid[]
+  opozorila: string[]
+}
+
+export interface PrenosZrebaDto {
+  idDogodkaStupe: number
+  imeStupe: string | null
+  posnetek: string
+  kategorije: KategorijaPrenosa[]
+  odlocitve: OdlocitevIstovetnosti[]
+  noviIgralci: NovIgralecUvoza[]
+}
+
+export interface PrenosZrebaZahteva {
+  idDogodkaStupe: number
+  /* null = nov posnetek (samo predogled) */
+  posnetek: string | null
+  odlocitve: OdlocitevUvoza[]
+  kategorije: number[] | null
+  prevzemiIzide: number[] | null
+}
+
+export interface TekmaPrepisa {
+  id: number
+  sklop: string
+  kolo: number
+  igralec1: string
+  igralec2: string
+  zmagovalecStran: number
+  izidTip: IzidTekme
+  nizi1: number
+  nizi2: number
+  tocke: { tocke1: number; tocke2: number }[]
+  odtis: string
+  vpisano: boolean
+  vpisanoOb: string | null
+  /* Izid je bil vpisan, potem pa v Turnirku popravljen. */
+  popravljen: boolean
+}
+
+export interface PrepisStupaDto {
+  idTurnir: number
+  imeTurnirja: string
+  idDogodkaStupe: number
+  imeStupe: string | null
+  kategorije: { idDogodek: number; ime: string; tekme: TekmaPrepisa[] }[]
+}
+
+export interface RazlikaPrepisa {
+  idTekma: number
+  kategorija: string
+  sklop: string
+  igralec1: string
+  igralec2: string
+  turnirko: string
+  stupa: string
+}
+
+export interface PreverbaPrepisa {
+  seznam: PrepisStupaDto
+  potrjenih: number
+  razlike: RazlikaPrepisa[]
 }
 
 export interface UgotovitevUvoza {
@@ -3790,6 +3925,11 @@ export interface PotekDto {
   niPriselJavljen?: number | null
   /* kdaj je sodnik nazadnje javil »ni prišel« */
   niPriselOb?: number | null
+  /* kdaj je sodnik poklical organizatorja k mizi, na katerega še čaka (null = ga ne
+     kliče); starejši zapisi polja nimajo */
+  organizatorOb?: number | null
+  /* sodnik je zadnji klic preklical: organizatorju ni treba priti */
+  organizatorPreklican?: boolean | null
 }
 
 export interface NapravaKodaDto {

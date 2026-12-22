@@ -4,6 +4,7 @@
 import type { SkupinaDto, TekmaDto } from '../api/tipi'
 import { sklonEkip, sklonIgralcev } from '../pomozno/oblikovanje'
 import { Lestvica } from './Lestvica'
+import { VrstniRedZveze } from './VrstniRedZveze'
 import type { KlikTekme } from './TekmaKartica'
 import { TekmeSeznam } from './TekmeSeznam'
 
@@ -50,6 +51,7 @@ export function VsebinaSkupine({
           strnjena
           ekipno={ekipno}
         />
+        {skupina.vrstniRedZveze && <VrstniRedZveze />}
         {napreduje !== undefined && (
           <div className="legenda">
             <span className="legenda__postavka">

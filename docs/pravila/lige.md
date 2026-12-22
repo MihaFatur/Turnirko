@@ -168,7 +168,9 @@
   ročnega vpisa — ker je šele takrat znano, koliko kol liga ima. Popravke po kolih dela `nastaviTermine`
   (`PUT /lige/{id}/termini`) — kot prehodi **v vsakem stanju lige** in ne pod
   zaklepom pravil, ker se kolo prestavi tudi sredi sezone. Prestavljeno kolo
-  **ne premakne naslednjih** (ta so že objavljena) in semena ne popravi.
+  **samo ne premakne naslednjih** (ta so že objavljena) in semena ne popravi; v oknu
+  je zamik poznejših kol izbira (»Zamakni tudi 6.–10. kolo za +1 dan«, privzeto
+  izklopljena, brez dodanih in odigranih kol).
   **Dan** je last kola; ura je pri kolu z enim krogom ena za vsa srečanja,
   liga z urami kola (spodaj) pa ima uro pri vsakem srečanju.
   Ura `00:00` pomeni »ura ni določena« — vmesnik takrat izpiše samo datum.
@@ -194,9 +196,12 @@
   - **Srečanje si zapomni svojo uro kola** (`srecanje.ura_v_kolu`, V32;
     `SrecanjeDto.uraVKolu`, prazno pri ligi brez ur). Iz začetka se je ne da
     zanesljivo prebrati: liga brez datuma ga ob žrebu nima, organizator pa ga
-    sme prestaviti. Po njej `terminSrecanja` izračuna začetek, polnilo v
-    `TerminiOkno` vrne uro lige, predlog (`ParRazporedaDto.uraVKolu`) in ročni
-    vpis (`ParVnos.uraVKolu`) pa pomenita isto.
+    sme prestaviti. Po njej `terminSrecanja` izračuna začetek, okno »Termini kol«
+    ponudi uro kroga, predlog (`ParRazporedaDto.uraVKolu`) in ročni vpis
+    (`ParVnos.uraVKolu`) pa pomenita isto. **Ura kroga v oknu** je najpogostejša
+    ura njegovih neprestavljenih srečanj (`uraKroga`), da popravek enega srečanja
+    ne obvelja za ves krog; nov datum kola popravljene ure ne prepiše, nova ura
+    kroga pa jo.
   - **Ekipa ne igra dveh srečanj hkrati — na treh mestih**: žreb (po zgradbi),
     ročni vpis (`rocniRazpored`: ključ je kolo + ura kola; pri ligi brez ur je
     ura vedno 0, zato je to celo kolo) in popravek terminov
@@ -214,15 +219,50 @@
     dobi naslov z dnevom. `RocniZrebOkno` srečanja kola razdeli po urah (tako
     jih ima papirnati razpored); zamenjava ekip velja samo med srečanji iste
     ure.
+- **Dodano kolo** (V86, dec 2026; `liga_dodatno_kolo`, `TerminiVnos.dodatnaKola`,
+  `GET /lige/{id}/dodatna-kola` samo za urejevalca). Nadomestni termin, ki ga
+  organizator doda na konec razporeda in vanj prestavi srečanja. Svoj zapis
+  potrebuje, ker je kolo sicer samo številka pri srečanjih: prazno kolo bi izginilo.
+  - Številka nadaljuje najvišje kolo **iz žreba** (`izvirno_kolo`, sicer `kolo`),
+    dodana kola tečejo brez vrzeli, `zacetek` je obvezen (00:00 = brez ure).
+  - Manjkajoče polje v vnosu pusti dodana kola pri miru, seznam (tudi prazen) je
+    **celotno novo stanje**. Okno zato urejanja ne dovoli, dokler jih ne naloži.
+    Med `kola` se ne ponovijo.
+  - Kola, v katerem je po vnosu še srečanje, ni mogoče odstraniti; v oknu se
+    odstrani samo zadnje in prazno. `razveljaviRazpored` jih zbriše.
+  - V ritem lige ne štejejo: običajni dan in razmik, zamik poznejših kol in
+    »Datumi vseh kol« jih izpustijo.
+  - **Javni prikaz se ne spremeni**: prazno dodano kolo gledalcu ni vidno; ko dobi
+    srečanje, se v razporedu pojavi samo in »odigrano N od M kol« ima kolo več.
+  - Testi: `DodatnaKolaTest`, `DodatnaKolaDostopTest`.
 - **Prestavitev srečanja** (V47, okt 2026; `TerminiVnos.TerminSrecanja`,
   `Srecanje.prestaviVKolo` / `zacniCakatiNaTermin`). Organizator jo vpiše **samo v
-  oknu »Termini kol«** (zavihek »Srečanja po kolih«, komponenta `SrecanjaPoKolih`:
-  vsa kola s svojimi srečanji, filter ekipe, izberi srečanje → klikni kolo ali ga
-  povleci; opozorilo, ne prepoved, ko ekipa v kolu igra več srečanj, kot jih ima
-  običajno; do 31. 10. 2026 je bil razdelek »Prestavitve« z iskalnikom po
-  srečanjih, ki je kazal osem zadetkov) — odločitev
-  lastnika; gumba pri vrstici razporeda ni. Gre v istem `PUT /lige/{id}/termini`
-  kot termini kol: najprej prestavitve, nato termini kol, nazadnje izrecni začetki.
+  oknu »Termini kol«** z gumbom »Prestavi« ob srečanju — odločitev lastnika; gumba
+  pri vrstici razporeda ni. Gre v istem `PUT /lige/{id}/termini` kot termini kol:
+  najprej dodana kola in prestavitve, nato termini kol, nazadnje izrecni začetki.
+  - **Okno je en seznam kol** (prenova 22. 12. 2026, `design_handoff_termini_1a`;
+    prej zavihka »Datumi kol« in »Srečanja po kolih«): `TerminiOkno` (stanje, noga),
+    `KoloTerminov`, `UrejevalnikSrecanja`, `UrejevalnikKola`, `DatumiVsehKol`,
+    `SeznamSprememb`; logika v `pomozno/srecanjaPoKolih.ts` (prestavitev, ploščice,
+    opozorilo) in `pomozno/terminiVnos.ts` (stanje, dejanja, seznam sprememb, vnos).
+    Povleci in spusti je odpadel zavestno.
+  - Potrditev urejevalnika spremeni samo stanje okna, na strežnik gre vse s
+    »Shrani (n)«. `n` je dolžina **izračunanega** seznama razlik (`spremembe`), ne
+    števec klikov: kar se vrne na staro, s seznama izgine. Odprt nepotrjen vnos
+    »Shrani« ustavi, zaprtje z neshranjenim vpraša.
+  - **Zasedenost se presoja po dnevu, ne po kolu**: enaka ura je trk (strežnik ga
+    zavrne, potrditev je onemogočena), manj kot 90 minut
+    (`MINUT_MED_SRECANJEMA`) samo opozorilo. Predlog ure je zadnje srečanje ene od
+    ekip tisti dan + 90 minut, po 22.00 predloga ni; če ta dan ne igrata, ura kola.
+  - V kolu iz žreba srečanje **nima lastnega dne** (datum kola se bere iz
+    neprestavljenih srečanj, premaknilo bi se celo kolo). Pri ligi z urami se tam
+    popravi samo ura srečanja, pri ligi brez ur nič.
+  - Zložena so kola, v katerih je **vpisan vsak izid** (kolo z neodigranim srečanjem
+    mora ostati na očeh, ker se od tam prestavlja); oznaka »naslednje« pa sledi
+    `PotekLige` (kolo z minulim datumom ni naslednje), da okno in glava lige
+    povesta isto.
+  - Bleda sled »Ptuj – Velenje → 6. kolo« v kolu, ki ga je srečanje zapustilo, je
+    **samo v tem oknu**; javni razpored ga kaže samo v kolu igranja.
   - **`kolo` je kolo, v katerem se srečanje IGRA**, ne kolo iz žreba: prestavljeno
     srečanje stoji v razporedu, v oknu ekipe, v koledarju in v poteku lige
     **samo v kolu igranja** (odločitev lastnika: »samo v kolu novega termina«, ne
@@ -252,8 +292,8 @@
     kolo, ki je bilo v torek. **Strežnik začetka ne ugiba**: vnos ga poda
     izrecno (`zacetek` null = brez termina), vmesnik prestavljenemu srečanju vedno
     pošlje svojega, sicer bi ga termin kola pogazil ali pa zadel ob uro, ob kateri
-    obe ekipi v kolu že igrata (`preveriHkratnaSrecanja` to zavrne). Zato je ura
-    pri novi prestavitvi prazna (00:00 = ni določena), vpiše jo organizator.
+    obe ekipi v kolu že igrata (`preveriHkratnaSrecanja` to zavrne). Uro predlaga
+    vmesnik (zgoraj); prazna pomeni »ni določena« (00:00).
   - **Razlog** (neobvezen, ≤ 200 znakov) je **javen**; okno opozori, naj bo brez
     osebnih podatkov (zdravje, naslovi). `razlog` brez vrednosti ga pusti, prazen
     niz ga zbriše; z vrnitvijo v kolo iz žreba izgine.

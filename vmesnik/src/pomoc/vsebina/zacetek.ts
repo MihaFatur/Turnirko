@@ -97,7 +97,7 @@ export const ZACETEK: Clanek[] = [
         tip: 'seznam',
         postavke: [
           '**Kategorija** se zaključi sama, ko je odigrana zadnja tekma. Pri sistemu s skupinami in izločilnim delom šele, ko izbereš izločilni del in se odigra.',
-          '**Turnir** zaključiš sam: v dejanjih turnirja **Zaključi turnir**. Mogoče je šele, ko so zaključene vse kategorije, in tega ni mogoče preklicati.',
+          '**Turnir** zaključiš sam: na strani turnirja **Zaključi turnir**. Mogoče je šele, ko so zaključene vse kategorije, in tega ni mogoče preklicati.',
           '**Liga** gumba za zaključek nima. Ko so vsa kola odigrana, glava lige to pove sama.',
         ],
       },
@@ -124,7 +124,7 @@ export const ZACETEK: Clanek[] = [
         postavke: [
           '**Ustvaril si ga.** Turnir ali liga, ki ju ustvariš, sta tvoja.',
           '**Si v istem klubu.** Organizatorji istega kluba urejajo tekmovanja drug drugega — tako lahko turnir vodi več ljudi hkrati.',
-          '**Dostop ti je dodelil admin.** Na strani tekmovanja ima admin gumb **Organizatorji**, kjer doda organizatorja iz drugega kluba.',
+          '**Dostop ti je dodelil admin.** Admin na strani tekmovanja odpre **Organizatorji** (pri turnirju pod **Uredi turnir**) in doda organizatorja iz drugega kluba.',
         ],
       },
       { tip: 'razdelek', id: 'uvozeno', naslov: 'Uvožena tekmovanja' },

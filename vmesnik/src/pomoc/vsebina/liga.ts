@@ -238,8 +238,8 @@ export const LIGA: Clanek[] = [
     naslov: 'Termini kol',
     poglavje: 'liga',
     kratko:
-      'Datume kol izračuna žreb iz začetka prvega kola in razmika (npr. vsakih 7 dni). Posamezno kolo nato premakneš v oknu »Termini kol« — tudi sredi sezone. Prestavljeno kolo ne premakne naslednjih.',
-    kljucne: ['termin', 'datum', 'ura', 'kolo', 'razmik', 'koledar', 'napolni po razmiku'],
+      'Datume kol izračuna žreb iz začetka prvega kola in razmika (npr. vsakih 7 dni). Posamezno kolo nato premakneš v oknu »Termini kol« z »Datum kola« — tudi sredi sezone. Naslednja kola se premaknejo samo, če to izbereš.',
+    kljucne: ['termin', 'datum', 'ura', 'kolo', 'razmik', 'koledar', 'napolni po razmiku', 'datumi vseh kol', 'dodaj kolo', 'zamakni kola'],
     shemaNamiga: 'termini',
     vsebina: [
       { tip: 'kje', pot: ['Liga', 'Termini', 'Termini kol'] },
@@ -249,15 +249,35 @@ export const LIGA: Clanek[] = [
         postavke: [
           'Že ob ustvarjanju lige vpiši **Prvo kolo** (datum in uro) in **Razmik** (koliko dni po prejšnjem).',
           'Ob razporedu dobijo vsa kola datume.',
-          'V oknu **Termini kol** popravi kolo, ki je na drug dan (praznik, zasedena dvorana), in shrani.',
-          '**Napolni po razmiku** prepiše datume vseh kol iz prvega; prestavljena srečanja ostanejo.',
+          'V oknu **Termini kol** pri kolu, ki je na drug dan (praznik, zasedena dvorana), klikni **Datum kola**, vpiši novega in **Potrdi**.',
+          'Če se s kolom premaknejo tudi naslednja, označi **Zamakni tudi …**; sicer ostanejo, kjer so.',
+          'Klikni **Shrani**. Dokler ne shraniš, ni spremenjeno nič; pod **preglej** vidiš, kaj čaka, in posamezno spremembo **Razveljaviš**.',
         ],
       },
+      { tip: 'razdelek', id: 'vsa-kola', naslov: 'Datumi vseh kol' },
+      {
+        tip: 'seznam',
+        postavke: [
+          '**Datumi vseh kol …** izračuna datume od izbranega kola naprej: vpišeš datum in razmik.',
+          'Pred uporabo vidiš, katera kola se spremenijo. Prestavljena srečanja in dodana kola ostanejo.',
+          '**Zbriši vse datume** pusti kola brez termina.',
+        ],
+      },
+      { tip: 'razdelek', id: 'dodaj-kolo', naslov: 'Dodaj kolo' },
+      {
+        tip: 'seznam',
+        postavke: [
+          '**+ Dodaj kolo** na koncu seznama ustvari nadomestni termin. Kolo je najprej prazno; srečanja vanj prestaviš s **Prestavi**.',
+          'Prazno kolo gledalec ne vidi. V razporedu se pojavi, ko je v njem srečanje.',
+          'Napačno dodano kolo odstraniš z **Datum kola → Odstrani kolo**, dokler je prazno in zadnje.',
+        ],
+      },
+      { tip: 'razdelek', id: 'dobro-vedeti', naslov: 'Dobro je vedeti' },
       {
         tip: 'seznam',
         postavke: [
           'Ura 00:00 pomeni »ura ni določena« — izpiše se samo datum.',
-          'Prestavljeno kolo ne premakne naslednjih: ta so že objavljena.',
+          'Prestavljeno kolo samo od sebe ne premakne naslednjih: ta so že objavljena.',
           'Kolo je za gledalca »odigrano«, ko je njegov datum mimo — tudi če kak zapisnik še ni vpisan.',
         ],
       },
@@ -269,19 +289,19 @@ export const LIGA: Clanek[] = [
     naslov: 'Prestavitev srečanja',
     poglavje: 'liga',
     kratko:
-      'Posamezno srečanje prestaviš v drugo kolo v oknu Termini, zavihek »Srečanja po kolih«: izberi srečanje in klikni kolo (ali ga povleci). Če termin še ni znan, ga povleci na »?«.',
+      'Posamezno srečanje prestaviš v oknu Termini: ob srečanju klikni »Prestavi«, izberi kolo in potrdi. Če termin še ni znan, izberi »?«. Na koncu shrani.',
     kljucne: ['prestavitev', 'prestavi', 'preloži', 'odpoved', 'termin ni znan', 'nadomestni termin'],
     shemaNamiga: 'prestavitev',
     vsebina: [
-      { tip: 'kje', pot: ['Liga', 'Termini', 'Srečanja po kolih'] },
+      { tip: 'kje', pot: ['Liga', 'Termini', 'Prestavi'] },
       { tip: 'shema', shema: 'prestavitev', opis: 'Srečanje iz 3. kola gre v 5. kolo; srečanje brez termina gre na »?«.' },
       {
         tip: 'koraki',
         postavke: [
-          'Odpri **Termini** in zavihek **Srečanja po kolih**. S filtrom ekipe hitro najdeš srečanje.',
-          'Izberi srečanje in klikni kolo, v katerem se bo igralo (na računalniku ga lahko povlečeš).',
-          'Vpiši dan in uro novega termina ter, če želiš, **Razlog** (neobvezno).',
-          'Shrani.',
+          'Odpri **Termini**. S **Pokaži ekipo** hitro najdeš srečanje; odigrana kola so zložena.',
+          'Ob srečanju klikni **Prestavi** in izberi kolo. Pri vsakem piše, ali sta ekipi tam prosti.',
+          'Preveri dan in uro. Če ekipa tisti dan že igra, je predlagana ura po njenem srečanju. **Razlog** je neobvezen.',
+          'Klikni **Prestavi v … kolo**, nato na dnu okna **Shrani**.',
         ],
       },
       {
@@ -289,8 +309,10 @@ export const LIGA: Clanek[] = [
         postavke: [
           'Srečanje stoji **samo v kolu, v katerem se igra** — v razporedu, koledarju in pri ekipi.',
           'Prestaviš lahko tudi že odigrano srečanje (odigrano prej) ali neodigrano izpred kola; izid ostane.',
-          '**Termin še ni znan**: povleci srečanje na polje »?«. V razporedu je pod gumbom **?** na koncu traku kol.',
-          'Okno opozori, kadar bi ekipa v kolu igrala več srečanj kot običajno, a ne prepove.',
+          '**Termin še ni znan**: namesto kola izberi »?«. V razporedu je pod gumbom **?** na koncu traku kol.',
+          'V isti uri ekipa ne more igrati dveh srečanj; če je med njima manj kot uro in pol, okno samo opozori.',
+          '**Nazaj v kolo iz žreba**: klikni **Uredi** in izberi kolo z oznako »žreb«. Dan, ura in razlog prestavitve se zbrišejo.',
+          'Nobeno kolo ni primerno? Dodaj novo. [Dodaj kolo](termini-kol#dodaj-kolo)',
         ],
       },
       {

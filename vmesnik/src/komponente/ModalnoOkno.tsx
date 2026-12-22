@@ -33,6 +33,10 @@ interface Lastnosti {
   /* Na telefonu (≤ 640 px) spodnji list čez širino zaslona namesto okna pod
      vrhom - zgornji del strani ostane viden (poziv k računu, DESIGN.md 5f). */
   spodaj?: boolean
+  /* Predal dejanj strani (»Uredi turnir«, DESIGN.md 4f): na namizju ob desnem robu
+     čez celo višino (460 px). Na telefonu je spodnji list, zato gre skupaj s
+     `spodaj`. Za razliko od predala pomoči je modalen. */
+  predal?: boolean
   /* Delovna ploskev žreba (prenova »Popravi skupine«, 23. 11. 2026): zelo široko
      okno (1180 px, na višino zaslona), na telefonu celozaslonski list. Okno
      poskrbi samo za lupino (zastor, portal, fokus, Escape); glavo, orodno
@@ -67,6 +71,7 @@ export function ModalnoOkno({
   zapisnik,
   brezObrazca,
   spodaj,
+  predal,
   zeloSiroko,
   celZaslon,
   krog,
@@ -101,6 +106,9 @@ export function ModalnoOkno({
   useEffect(() => {
     const koren = document.getElementById('koren')
     const prejsnjiOverflow = document.body.style.overflow
+    /* Okno v oknu (vprašanje nad oknom »Termini kol«): ko se zapre, mora ozadje
+       ostati nedostopno, ker je spodnje okno še odprto. */
+    const zeNedostopno = koren?.hasAttribute('inert') ?? false
     koren?.setAttribute('inert', '')
     document.body.style.overflow = 'hidden'
 
@@ -113,7 +121,7 @@ export function ModalnoOkno({
     }
 
     return () => {
-      koren?.removeAttribute('inert')
+      if (!zeNedostopno) koren?.removeAttribute('inert')
       document.body.style.overflow = prejsnjiOverflow
       /* Fokus vrnemo takoj (ne v requestAnimationFrame): v zavihku, ki ni v
          ospredju, se sliki ne izrisujeta in rAF se ne bi sprozil, okno pa se
@@ -132,6 +140,7 @@ export function ModalnoOkno({
     + (razdeljeno ? ' modal--razdeljeno' : '')
     + (zapisnik ? ' modal--zapisnik' : '')
     + (spodaj ? ' modal--spodaj' : '')
+    + (predal ? ' modal--predal' : '')
     + (zeloSiroko ? ' modal--zelo-siroko' : '')
     + (celZaslon ? ' modal--cel-zaslon' : '')
     + (krog ? ' modal--krog' : '')
@@ -144,6 +153,7 @@ export function ModalnoOkno({
       className={
         'modal__zastor'
         + (spodaj ? ' modal__zastor--spodaj' : '')
+        + (predal ? ' modal__zastor--predal' : '')
         + (zeloSiroko ? ' modal__zastor--zelo-siroko' : '')
         + (celZaslon ? ' modal__zastor--cel-zaslon' : '')
         + (krog ? ' modal__zastor--krog' : '')

@@ -75,7 +75,7 @@ import si.turnirko.uvoz.UvozOblike;
 
 final class PreslikavaTurnirjaStupe {
 
-    private enum VrstaIzlocilne { GLAVNA, TOLAZILNA, ZA_PRVO, ZA_TRETJE }
+    enum VrstaIzlocilne { GLAVNA, TOLAZILNA, ZA_PRVO, ZA_TRETJE }
 
     /* Mesto tekme v mrezi pred zapisom; tekma == null je prosti prehod. */
     private record Postavitev(FazaTekme faza, int kolo, int pozicija, JsonNode tekma, Prijava prosta,
@@ -993,7 +993,7 @@ final class PreslikavaTurnirjaStupe {
     // Pomozno
     // ---------------------------------------------------------------------
 
-    private static VrstaIzlocilne vrstaIzlocilne(String ime, boolean glavnaZe) {
+    static VrstaIzlocilne vrstaIzlocilne(String ime, boolean glavnaZe) {
         String n = brezSumnikov(ime).toUpperCase();
         if (n.matches(".*ZA\\s*1\\s*\\.?\\s*MESTO.*")) {
             return VrstaIzlocilne.ZA_PRVO;
@@ -1037,7 +1037,7 @@ final class PreslikavaTurnirjaStupe {
         return i == null || i.length() < 3 ? "Turnir " + id : i;
     }
 
-    private static String imeKategorije(JsonNode kat) {
+    static String imeKategorije(JsonNode kat) {
         String ime = UvozOblike.ocisti(kat.path("category_display_label").asText(null));
         if (ime == null) {
             ime = UvozOblike.ocisti(kat.path("category_description").asText(null));
@@ -1049,7 +1049,7 @@ final class PreslikavaTurnirjaStupe {
         return ime == null || ime.length() < 3 ? "Kategorija " + kat.path("id").asLong() : ime;
     }
 
-    private static SpolKategorija spolKategorije(JsonNode kat, int tip) {
+    static SpolKategorija spolKategorije(JsonNode kat, int tip) {
         String opis = brezSumnikov(kat.path("category_description").asText("") + " "
                 + kat.path("category_display_label").asText("")).toUpperCase();
         if (tip == 4 || (tip == 3 && (opis.contains("MESAN") || kat.path("gender_id").asInt() == 3))) {
@@ -1062,7 +1062,7 @@ final class PreslikavaTurnirjaStupe {
         };
     }
 
-    private static int privzetoSteviloNizov(List<JsonNode> tekme, Disciplina disciplina) {
+    static int privzetoSteviloNizov(List<JsonNode> tekme, Disciplina disciplina) {
         Map<Integer, Integer> stetje = new HashMap<>();
         for (JsonNode t : tekme) {
             List<JsonNode> vir = new ArrayList<>();

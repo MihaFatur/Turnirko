@@ -259,9 +259,9 @@ iz `../api/tipi`. Poizvedbe vedno prek `@tanstack/react-query`.
    Na namizju je glava lepljiva (ostane na zaslonu med drsenjem, neprosojna
    papirna podlaga, brez sence — loči jo debela črta).
 2. **Naslov strani** — nadnaslov 200 / naslov 800 v dveh vrsticah, levo;
-   desno bodisi blok rezultata (polna modra) bodisi kolofon.
+   desno bodisi blok rezultata (polna modra) bodisi kolofon. Turnir odstopa (4f).
 3. **Kolofon** — 4–5 vrstic `oznaka mono ↔ vrednost mono`, ločenih s hairline.
-   Nadomešča pas kazalnikov; nikoli mreža kartic s številkami.
+   Nadomešča pas kazalnikov; nikoli mreža kartic s številkami. Turnir ga nima (4f).
 4. **Naslov sekcije** — `border-top: 3px solid var(--barva-crnilo)`,
    `padding-top: 16px`, naslov 40 px 800 levo, mono meta ali segmentirani
    izbirnik desno.
@@ -414,6 +414,15 @@ so namerni).
   ratinga pred uvrstitvijo — `.profil-glava__oseba` je tam `display: contents`).
 - Preverjanje: razvojna pot `/dev/profil-glava?stanje=moj|gost&meni=1`
   (`dev/ProfilGlavaPosnetki`), fiksni podatki iz predaje; posnetki 1280 in 390 px.
+
+### 4f. Glava turnirja (december 2026)
+
+Odločitev lastnika: glava turnirja **nima desnega stolpca in kolofona**. Pod imenom je ena vrstica: levo dejanja, desno napredek (palica 6 px, vzorec 7).
+
+- **En glavni gumb, ki se menja po fazi** (`pomozno/glavaTurnirja.ts`): prazen ali neizžreban turnir → »+ Nov dogodek«, izžreban → »Odpri mize«, vse odigrano → »Zaključi turnir«.
+- Ob njem so največ trije navadni gumbi. **Novo orodje gre v predal »Uredi turnir«**, ne v vrstico. Izjema je prepis v Stupo, dokler kaj čaka.
+- Predal (`PredalTurnirja`, `ModalnoOkno predal`) je na namizju 460 px ob desnem robu, na telefonu spodnji list. Za razliko od predala pomoči je modalen.
+- Kar je zaklenjeno, ostane vidno in pove razlog.
 
 ## 5. Prepovedano
 
@@ -961,9 +970,13 @@ razredi `.enanaena*` in `.vrv*`. Izjema velja samo tu:
    telefon svetlejši `--barva-prvi-mehko` in `--barva-drugi-mehko`, ker po njiju teče besedilo.
 
 4. **Portreta ob izidu** (odločitev lastnika, 22. 12. 2026; v predaji ju ni): slika 240 px nad
-   imenom, izid na sredini njene višine; na telefonu čez cel stolpec, v sklopu domače strani 184 px
-   ob imenu. Namesto črnega okvirja ima pas v barvi igralca, debel kot vrv. Kadar ima sliko le eden,
+   imenom, izid na sredini njene višine; na telefonu čez cel stolpec, v sklopu domače strani 280 px
+   ob imenu, pod 1101 px nad njim, na telefonu pokončna 4 : 5. Namesto črnega okvirja ima pas v barvi igralca, debel kot vrv. Kadar ima sliko le eden,
    dobi drugi obris glave v svoji barvi; brez obeh slik okvirjev ni in veljajo mere predaje.
+
+5. **Sredinska poravnava** (odločitev lastnika, 22. 12. 2026, mimo predaje): gumb za naslednji par
+   je na strani pod izidom, v sklopu domače strani pod vrvjo; napoved je na sredini dna strani.
+   Ploščica izida v sklopu je povezava na stran para (ob prehodu podčrtana).
 
 Drugih izjem ni: brez zaobljenih robov, senc in animacij. Pod 1101 px velja telefonska oblika vrvi.
 

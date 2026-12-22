@@ -31,6 +31,7 @@ import {
   PogojiStran,
   PomocStran,
   PoveziNapravoStran,
+  PrepisStupaStran,
   ProfilStran,
   RacuniStran,
   RatingStran,
@@ -185,6 +186,7 @@ const MizeZaslonPosnetki = import.meta.env.DEV
 const DiagnozaBranjaPosnetek = import.meta.env.DEV ? lazy(() => import('./dev/DiagnozaBranjaPosnetek')) : null
 const NapravaListekPosnetki = import.meta.env.DEV ? lazy(() => import('./dev/NapravaListekPosnetki')) : null
 const SkupinePosnetki = import.meta.env.DEV ? lazy(() => import('./dev/SkupinePosnetki')) : null
+const GlavaTurnirjaPosnetki = import.meta.env.DEV ? lazy(() => import('./dev/GlavaTurnirjaPosnetki')) : null
 
 export function App() {
   useDrsenjeNaVrh()
@@ -303,6 +305,7 @@ export function App() {
       <Route element={<Postavitev />}>
         {MizePosnetki && <Route path="/dev/mize/:id" element={<Suspense fallback={null}><MizePosnetki /></Suspense>} />}
         {SkupinePosnetki && <Route path="/dev/skupine" element={<Suspense fallback={null}><SkupinePosnetki /></Suspense>} />}
+        {GlavaTurnirjaPosnetki && <Route path="/dev/glava-turnirja/*" element={<Suspense fallback={null}><GlavaTurnirjaPosnetki /></Suspense>} />}
         <Route index element={<DomacaStran />} />
         <Route path="/turnirji" element={<TurnirjiStran />} />
         <Route path="/turnirji/:id" element={<TurnirStran />} />
@@ -391,6 +394,15 @@ export function App() {
           element={
             <SamoUrejevalec>
               <BranjeListkovStran />
+            </SamoUrejevalec>
+          }
+        />
+        {/* Prepis izidov v Stupo (V85); kdo sme, odloči strežnik. */}
+        <Route
+          path="/turnirji/:id/prepis-stupa"
+          element={
+            <SamoUrejevalec>
+              <PrepisStupaStran />
             </SamoUrejevalec>
           }
         />

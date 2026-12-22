@@ -26,7 +26,7 @@ export interface Nazaj {
   pot: string
   oznaka: string
   /* Ali ob puscici ostane se kontekst uporabnika. Privzeto ne: podstran ima
-     v 390 px pasu poleg glavnega dejanja ("+ Dogodek", "Zreb") in menija
+     v 390 px pasu poleg glavnega dejanja ("Uredi turnir", "Zreb") in menija
      zanj premalo prostora. Stran, ki glavnega dejanja nima (liga), ga sme
      obdrzati - gledalec tam ostane dlje kot eno potezo. */
   sKontekstom?: boolean

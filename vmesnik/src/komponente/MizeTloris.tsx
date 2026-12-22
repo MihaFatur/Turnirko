@@ -18,13 +18,14 @@ import { Namig } from '../pomoc/Namig'
 import { MeniDejanj } from './MeniDejanj'
 import {
   EkipnoNaMizi,
+  JavljanjaPodMizo,
   KartonPloscica,
-  NiPriselNaMizi,
   PotekNaMizi,
   kartonStrani,
   stanjeNaprave,
   useZamikUre,
   type KartonIgralca,
+  type ZelenoObvestilo,
 } from './MizeNaprave'
 import {
   MEJA_PREDOLGO_MIN,
@@ -394,7 +395,7 @@ export function Tloris({
   podatki,
   predlogi,
   poudarjene,
-  prisli,
+  zelena,
   urejanje,
   vlecem,
   nadMizo,
@@ -406,8 +407,8 @@ export function Tloris({
   /* Prvi predlog proste mize (številka mize → kandidat). */
   predlogi: Map<number, KandidatMizeDto>
   poudarjene: Set<number>
-  /* mize, kjer je igralec, javljen kot »ni prišel«, pravkar prišel (miza → priimek) */
-  prisli: Map<number, string>
+  /* kratka zelena obvestila pod mizami (igralec je prišel, klic organizatorja preklican) */
+  zelena: Map<number, ZelenoObvestilo>
   urejanje: boolean
   vlecem: boolean
   nadMizo: number | null
@@ -438,7 +439,7 @@ export function Tloris({
             zamikUre={zamikUre}
             predlog={predlogi.get(m.stevilka)}
             poudarjena={poudarjene.has(m.stevilka)}
-            prisel={prisli.get(m.stevilka)}
+            zelena={[m.stevilka, m.tekma?.miza2 ?? null].flatMap((st) => (st === null ? [] : zelena.get(st) ?? []))}
             urejanje={urejanje}
             vlecem={vlecem}
             nadMizo={nadMizo === m.stevilka}
@@ -464,7 +465,7 @@ function EnotaMize({
   zamikUre,
   predlog,
   poudarjena,
-  prisel,
+  zelena,
   urejanje,
   vlecem,
   nadMizo,
@@ -479,8 +480,8 @@ function EnotaMize({
   naprave: boolean
   predlog: KandidatMizeDto | undefined
   poudarjena: boolean
-  /* priimek igralca, ki je po »ni prišel« pravkar prišel (zeleno pod mizo) */
-  prisel: string | undefined
+  /* zelena obvestila mize (pri ekipnem srečanju obeh miz) */
+  zelena: ZelenoObvestilo[]
   urejanje: boolean
   vlecem: boolean
   nadMizo: boolean
@@ -532,6 +533,11 @@ function EnotaMize({
       ...klikljivo(`Miza ${oznakaMize(t)}, ${imenaTekme(t)}, ${minute} min. Vnesi izid`, () => dejanja.izid(t)),
     }
 
+    /* zunaj klikljive enote: gumba odločitve nista del klika »Vnesi izid« */
+    const javljanja = (
+      <JavljanjaPodMizo t={t} zelena={zelena} zamikUre={zamikUre} onNiPrisel={(o) => dejanja.niPrisel(t, o)} />
+    )
+
     if (t.ekipno) {
       return (
         <li className="mize__miza mize__miza--ekipno">
@@ -554,6 +560,7 @@ function EnotaMize({
               </div>
             )}
           </div>
+          {naprave && javljanja}
         </li>
       )
     }
@@ -585,15 +592,7 @@ function EnotaMize({
             </div>
           )}
         </div>
-        {/* zunaj klikljive enote: gumba odločitve nista del klika »Vnesi izid« */}
-        {naprave && <NiPriselNaMizi t={t} zamikUre={zamikUre} onOdloci={(o) => dejanja.niPrisel(t, o)} />}
-        {/* kratko zeleno na mestu rdečega »ni prišel« (lastnik 14. 12. 2026); novo javljanje
-            ima prednost */}
-        {naprave && prisel && !t.potek?.niPrisel && (
-          <div className="mize__prisel" role="status">
-            <span className="mize__ni-prisel-naslov">{prisel} je prišel</span>
-          </div>
-        )}
+        {naprave && javljanja}
       </li>
     )
   }

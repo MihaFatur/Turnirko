@@ -49,7 +49,12 @@ export const TURNIR: Clanek[] = [
       {
         tip: 'odstavek',
         besedilo:
-          'Podatke turnirja urediš z **Uredi turnir** na strani turnirja. Ob njem so še **Logotip**, **Pokrovitelji**, tisk žreba in **Zaključi turnir**. Na telefonu so ta dejanja pod tremi pikami v glavi.',
+          'Pod imenom turnirja je en moder gumb, ki se menja: najprej **+ Nov dogodek**, po žrebu **Odpri mize**, na koncu **Zaključi turnir**. Vse drugo je pod **Uredi turnir** (na telefonu desno zgoraj): **Osnovni podatki**, **Logotip**, **Pokrovitelji**, tisk žreba, **Branje listkov** in zaključek turnirja.',
+      },
+      {
+        tip: 'odstavek',
+        besedilo:
+          'Kar je zaklenjeno, ostane v seznamu in pove razlog. **Osnovne podatke** lahko spreminjaš do žreba prve kategorije.',
       },
     ],
     povezani: ['kategorija-nova', 'rating-tekmovanja', 'logotip'],
@@ -63,7 +68,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['dogodek', 'kategorija', 'nov dogodek', 'disciplina', 'nizi', 'starostna kategorija', 'prijavnina', 'rok prijave'],
     shemaNamiga: 'sistemi',
     vsebina: [
-      { tip: 'kje', pot: ['Turnir', '+ Dogodek'] },
+      { tip: 'kje', pot: ['Turnir', '+ Nov dogodek'] },
       {
         tip: 'tabela',
         glava: ['Polje', 'Kaj pomeni'],
@@ -523,6 +528,11 @@ export const TURNIR: Clanek[] = [
     shemaNamiga: 'statusi',
     vsebina: [
       { tip: 'kje', pot: ['Turnir', 'Zaključi turnir'] },
+      {
+        tip: 'odstavek',
+        besedilo:
+          'Ko so zaključene vse kategorije, je **Zaključi turnir** glavni gumb pod imenom turnirja. Dotlej je pod **Uredi turnir** in pove, na kaj čaka.',
+      },
       {
         tip: 'seznam',
         postavke: [

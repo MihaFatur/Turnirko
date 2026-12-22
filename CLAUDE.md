@@ -160,6 +160,7 @@ Preden spreminjaš področje, preberi ustrezni dokument v `docs/pravila/`.
 | Rating v vmesniku: graf, profil, napoved tekme, /rating, /o-ratingu, lestvica na telefonu | `docs/pravila/rating-vmesnik.md` |
 | Sistem SV regija | `docs/pravila/sv-regija.md` |
 | Uvoz in sinhronizacija (Stupa, stara stran NTZS), uvoženo samo za branje, stran /uvoz, klubi | `docs/pravila/uvoz.md` |
+| Prenos uradnega žreba iz Stupe na turnir, prepis izidov v Stupo | `docs/pravila/prenos-zreba-stupa.md` |
 | Slike in logotip tekmovanja, profilna slika, pokrovitelji | `docs/pravila/slike-in-pokrovitelji.md` |
 | Naročnine, cene, Stripe, kode popusta, strani /narocnina | `docs/pravila/narocnine-in-placila.md` |
 | Maskota in oglas Igralec Premium, preizkus Premium in poziv k računu | `docs/pravila/premium-igralca.md` |

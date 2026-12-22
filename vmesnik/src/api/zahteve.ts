@@ -43,6 +43,7 @@ import type {
   CiklusPlacila,
   DogodekDto,
   DogodekVnos,
+  DodatnoKoloDto,
   DostopTekmovanjaDto,
   DomovIgralecDto,
   DruzinaAdmin,
@@ -153,6 +154,11 @@ import type {
   VnosRezultataSrecanja,
   ZadnjaTekmaDto,
   ZanimivostiNastavitveDto,
+  PovezavaStupeDto,
+  PrenosZrebaDto,
+  PrenosZrebaZahteva,
+  PrepisStupaDto,
+  PreverbaPrepisa,
 } from './tipi'
 
 export const turnirjiApi = {
@@ -733,6 +739,8 @@ export const ligeApi = {
      sezone). Odgovor so vsa srečanja lige, ker se je spremenil razpored. */
   termini: (id: number, vnos: TerminiVnos) =>
     api.posodobi<SrecanjeDto[]>(`/lige/${id}/termini`, vnos),
+  /* Kola, dodana na konec razporeda (V86); samo za tistega, ki ligo ureja. */
+  dodatnaKola: (id: number) => api.vrni<DodatnoKoloDto[]>(`/lige/${id}/dodatna-kola`),
   /* Izbor lig za domačo stran (največ dve). Preklop in ne polje obrazca —
      pravila se ob žrebu zaklenejo, ligo na domači strani pa je treba zamenjati
      prav takrat, ko teče. Sme samo admin; strežnik zavrne tretjo ligo. */
@@ -845,6 +853,22 @@ export const uvozApi = {
   uvozi: (id: number, vnos: UvozZahtevaDto) =>
     api.objavi<IzidUvozaDto>(`/uvoz/stupa/dogodki/${id}/uvoz`, vnos),
   zagoni: () => api.vrni<UvozZagonDto[]>('/uvoz/stupa/zagoni'),
+}
+
+/* Turnir, voden ob Stupi (V85): prenos uradnega žreba (samo admin) in prepis izidov. */
+export const stupaApi = {
+  povezava: (idTurnirja: number) => api.vrni<PovezavaStupeDto>(`/uvoz/stupa/turnirji/${idTurnirja}/prenos`),
+  predogledZreba: (idTurnirja: number, vnos: PrenosZrebaZahteva) =>
+    api.objavi<PrenosZrebaDto>(`/uvoz/stupa/turnirji/${idTurnirja}/prenos/predogled`, vnos),
+  prenesiZreb: (idTurnirja: number, vnos: PrenosZrebaZahteva) =>
+    api.objavi<PrenosZrebaDto>(`/uvoz/stupa/turnirji/${idTurnirja}/prenos`, vnos),
+  povzetekPrepisa: (idTurnirja: number) =>
+    api.vrni<{ povezan: boolean; preostalih: number }>(`/turnirji/${idTurnirja}/prepis-stupa/povzetek`),
+  prepis: (idTurnirja: number) => api.vrni<PrepisStupaDto>(`/turnirji/${idTurnirja}/prepis-stupa`),
+  oznaciVpisano: (idTurnirja: number, idTekme: number, vpisano: boolean, odtis: string) =>
+    api.posodobi<void>(`/turnirji/${idTurnirja}/prepis-stupa/${idTekme}`, { vpisano, odtis }),
+  preveriPrepis: (idTurnirja: number) =>
+    api.objavi<PreverbaPrepisa>(`/turnirji/${idTurnirja}/prepis-stupa/preveri`),
 }
 
 /* Domača stran: povzetki lig in osebni izbor spremljanih lig. */

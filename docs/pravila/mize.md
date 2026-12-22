@@ -368,6 +368,18 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   brez njega in je tekma še na mizi, pult pokaže zeleno »X je prišel« pod mizo (isto
   mesto in oblika kot rdeče, 10 s, `prisliIgralci` v `pomozno/mize.ts`) z dvojnim piskom.
   Ob odprtju strani, ob brez boja (miza prosta) in pri tekmi, ki je še ni javil, nič.
+- **Klic organizatorja** (lastnik 22. 12. 2026), vse tekme na napravi, tudi tekme ekipnega
+  srečanja. Meni **Več** → »Pokliči organizatorja« → zaslon »Čakam na organizatorja« z uro,
+  ki šteje čakanje, ter gumboma **Prekliči klic** in **Organizator je prišel**. Potek nosi
+  `organizatorOb` (kdaj; čas gre v uro strežnika kot `niPriselOb`) in `organizatorPreklican`
+  (zadnji klic je sodnik preklical); oboje je v JSON poteka, migracije ni. Časovnik (odmor,
+  time-out) in začeti vpis niza ostaneta, po klicu se tekma nadaljuje, kjer je bila; klic
+  tekme ne začne. Pult: rdeče »Pridi k mizi N« z minutami pod mizo in dvojni pisk; ob
+  preklicu zeleno »Ni treba k mizi N« (10 s) in isti pisk; ob prihodu rdeče samo izgine
+  (organizator je takrat pri mizi). Pisk šteje samo prehod »ni klica → klic«, ne časa klica:
+  ta se ob vsakem pošiljanju naprave malo premakne (zamik ur). Brez povezave zaslon sodniku
+  pove, da organizator klica še ne vidi. Pri ekipnem srečanju na dveh mizah so javljanja
+  pod skupno enoto, številka mize je v naslovu (`JavljanjaPodMizo`).
 - Kartoni po ITTF: rumeni = opomin (enkrat), rdeči 1. = +1 točka nasprotniku, 2. = +2,
   3. = poziv organizatorju. Pri štetju točk naprava kazen prišteje sama; pri vpisu niza
   (Listek) kazenskih točk ne prišteje nihče, sodnik jih upošteva v izidu, ki ga natipka,
@@ -403,8 +415,8 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   8. 12. 2026): papirnat sodniški listek, vsak niz je vrstica, sodnik po **Konec N. niza**
   natipka točke obeh igralcev (`tipka`/`brisi`/`naprej` v `pomozno/naprava.ts`), odmor
   teče med vpisom (`odpriOdmor`, `vpisiNiz`), vpisan niz popravi s tapom nanj (popravek,
-  ki tekmo odloči prej, odreže kasnejše nize). Predaja, »ni prišel« in način vpisa so v
-  meniju **Več**. **Način si tablica zapomni** (lastnik 14. 12. 2026; `localStorage`
+  ki tekmo odloči prej, odreže kasnejše nize). Predaja, »ni prišel«, klic
+  organizatorja in način vpisa so v meniju **Več**. **Način si tablica zapomni** (lastnik 14. 12. 2026; `localStorage`
   `turnirko-naprava-nacin`, `zacetniNacin`): nova tekma začne v načinu, ki ga je sodnik
   nazadnje izbral (privzeto vpis niza); kadar sodi poraženec (`NapravaDto.Stanje.porazenecSodi`,
   nastavitev turnirja, pri skupnih mizah glavnega), vedno vpis niza in izbira se takrat ne
@@ -464,7 +476,13 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   `display: contents`). Slog je v razdelku »Naprava mize: ležeči položaj« v `slog.css`.
   Ogrevanje (2 min) je začetek igre, sicer prvi vpis. Time-out 1 min enkrat na stran. Ob
   izteku časovnika zvok in vibriranje (zvok se odklene ob prvem dotiku), ob novi tekmi
-  dvojni pisk. Wake Lock drži zaslon prižgan. Slog: razdelek »Naprava mize« v
+  dvojni pisk. Wake Lock drži zaslon prižgan. **Baterija (lastnik 22. 12. 2026: prva
+  tablica je zdržala 8 ur, več kot pol porabe je bil procesor):** zaslon naprave je prižgan
+  ves dan, zato med čakanjem ne sme ničesar delati zaman. Zvok med piskoma spi
+  (`AudioContext.suspend` v `pomozno/casovnikNaprave.ts`), ura se izriše enkrat na sekundo
+  točno ob spremembi (`useTik` z začetkom štetja), **neskončnih animacij CSS na zaslonih
+  naprave ni** (utripajoče pike so silile ~45 izrisov na sekundo; zdaj jih prižiga ura).
+  Slog: razdelek »Naprava mize« v
   `slog.css` (`np-*`; kartona v svoji barvi sta izjema od DESIGN.md, potrdil lastnik).
 - **Zaslon čakanja** (`CakaZaslon` v `NapravaStran.tsx`, prenova 14. 12. 2026; od
   oddane tekme do klica nove). Odločitve lastnika: zaslon je za **sodnika, ki ostane pri
@@ -504,7 +522,7 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   pisk** (880 Hz, prej zvok proste mize) = novo opozorilo naprave (`novaOpozorila` v
   `pomozno/mize.ts`): vsako javljanje »ni prišel« (`niPriselJavljen` naraste, tudi pri tekmi
   ekipnega srečanja, ključ = tekma + oznaka), vsak prihod javljenega igralca (zeleno »X je
-  prišel«) in vsak rdeči karton od tretjega naprej. Vsako
+  prišel«), klic organizatorja in njegov preklic ter vsak rdeči karton od tretjega naprej. Vsako
   javljanje zapiska enkrat, brez ponavljanja; ob odprtju strani nič. Oba zvoka veljata za
   isto stikalo; če prideta hkrati, gong zazveni 0,8 s za piskom.
 - **Gledalec**: `GET /api/v1/turnirji/{id}/v-zivo` (javno, predpomnjeno 3 s, brez kartonov

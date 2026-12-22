@@ -50,6 +50,8 @@ export function prazenPotek(nacin: PotekDto['nacin'] = 'NIZ'): PotekDto {
     zacetekOb: null,
     niPriselJavljen: null,
     niPriselOb: null,
+    organizatorOb: null,
+    organizatorPreklican: null,
   }
 }
 
@@ -355,6 +357,20 @@ export const seVednoNiPrisel = (p: PotekDto, zdaj: number): PotekDto =>
 export const igralecPrisel = (p: PotekDto): PotekDto =>
   ({ ...p, niPrisel: null, niPriselJavljen: null, niPriselOb: null })
 
+/* ---------- klic organizatorja (lastnik 22. 12. 2026) ----------
+   Sodnik ga pokliče k mizi in čaka. Časovnik (odmor, time-out) in začeti vpis niza
+   ostaneta, da se tekma po klicu nadaljuje, kjer je bila. Preklic je svoj podatek, ker
+   ga organizator na strani Mize izve (»ni treba priti«), prihoda pa ne: takrat je pri mizi. */
+
+export const pokliciOrganizatorja = (p: PotekDto, zdaj: number): PotekDto =>
+  ({ ...p, organizatorOb: zdaj, organizatorPreklican: null })
+
+export const prekliciOrganizatorja = (p: PotekDto): PotekDto =>
+  ({ ...p, organizatorOb: null, organizatorPreklican: true })
+
+export const organizatorPrisel = (p: PotekDto): PotekDto =>
+  ({ ...p, organizatorOb: null, organizatorPreklican: null })
+
 export const preklopiRdeci = (trenutno: number, n: 1 | 2) => (trenutno >= n ? n - 1 : n)
 
 /* ---------- ekipno srečanje (V82) ---------- */
@@ -561,5 +577,6 @@ export function vUroNaprave(p: PotekDto, zamikStreznika: number): PotekDto {
     zacetekOb: p.zacetekOb === null ? null : p.zacetekOb - zamikStreznika,
     casovnik: p.casovnik ? { ...p.casovnik, zacetekOb: p.casovnik.zacetekOb - zamikStreznika } : null,
     niPriselOb: p.niPriselOb == null ? null : p.niPriselOb - zamikStreznika,
+    organizatorOb: p.organizatorOb == null ? null : p.organizatorOb - zamikStreznika,
   }
 }

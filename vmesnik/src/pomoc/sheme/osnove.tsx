@@ -63,7 +63,7 @@ export function ShemaDostop() {
         <div className="sh-stolpec sh-stolpec--tesno">
           <Skatla naslov="1 · Ustvaril">tvoje tekmovanje</Skatla>
           <Skatla naslov="2 · Isti klub">kolegi iz kluba</Skatla>
-          <Skatla naslov="3 · Dodelil admin">gumb Organizatorji</Skatla>
+          <Skatla naslov="3 · Dodelil admin">okno Organizatorji</Skatla>
         </div>
         <Puscica />
         <div className="sh-stolpec sh-stolpec--tesno">

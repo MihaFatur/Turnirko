@@ -74,6 +74,7 @@ public class IzlocilniZrebStoritev {
         if (dogodek.getSistemTekmovanja() == SistemTekmovanja.IZLOCILNI) {
             return zrebStoritev.izvediZreb(idDogodka);
         }
+        zrebStoritev.preveriRacunalniski(idDogodka);
         Udelezenci udelezenci = udelezenci(dogodek);
         List<Prijava> poSeedu = nosilci.vMrezoIzSkupin(udelezenci.prvi(), udelezenci.drugi());
         razveljaviIzlocilni(dogodek);
@@ -129,7 +130,7 @@ public class IzlocilniZrebStoritev {
 
     /* Popravek izlocilnega dela: stara mreza se zbrise, dokler se nobena njena tekma ni
        zacela. Skupinske tekme ostanejo. */
-    private void razveljaviIzlocilni(Dogodek dogodek) {
+    public void razveljaviIzlocilni(Dogodek dogodek) {
         List<Tekma> izlocilne = tekmaRepozitorij.najdiZaDogodek(dogodek.getId()).stream()
                 .filter(t -> t.getFaza() == FazaTekme.GLAVNI || t.getFaza() == FazaTekme.TOLAZILNI)
                 .toList();

@@ -8,7 +8,10 @@
    Termin kola dobijo vsa srecanja kola. Kolo, ki ga seznam ne nasteje, ostane
    nedotaknjeno; kolo z zacetkom null termin izgubi. Liga z urami srecanj (V31)
    ima v kolu vec ur, zato sme vnos nasteti se posamezna srecanja - njihov
-   zacetek obvelja ZA terminom kola. */
+   zacetek obvelja ZA terminom kola.
+
+   Dodana kola (V86) so locen seznam in ne del `kola`: kolo iz zreba obstaja,
+   ker so v njem srecanja, dodano pa samo zato, ker ga ta seznam nasteje. */
 package si.turnirko.dto;
 
 import java.time.LocalDateTime;
@@ -21,17 +24,31 @@ import jakarta.validation.constraints.Size;
 public record TerminiVnos(
         @NotNull(message = "seznam kol je obvezen") @Valid List<TerminKola> kola,
         // neobvezno: popravki posameznih srecanj rednega dela
-        @Valid List<TerminSrecanja> srecanja
+        @Valid List<TerminSrecanja> srecanja,
+        /* neobvezno: kola, dodana na konec razporeda. Manjkajoce polje jih pusti
+           nedotaknjena, seznam (tudi prazen) pa je CELOTNO novo stanje - kolo,
+           ki ga ni v njem, se odstrani. */
+        @Valid List<DodatnoKolo> dodatnaKola
 ) {
 
+    public TerminiVnos(List<TerminKola> kola, List<TerminSrecanja> srecanja) {
+        this(kola, srecanja, null);
+    }
+
     public TerminiVnos(List<TerminKola> kola) {
-        this(kola, null);
+        this(kola, null, null);
     }
 
     // zacetek = null pomeni "to kolo nima termina" (izpise se spet "razpored")
     public record TerminKola(
             @NotNull(message = "stevilka kola je obvezna") Integer kolo,
             LocalDateTime zacetek
+    ) {}
+
+    // dodano kolo dan vedno ima: brez njega je samo stevilka (V86)
+    public record DodatnoKolo(
+            @NotNull(message = "stevilka kola je obvezna") Integer kolo,
+            @NotNull(message = "datum dodanega kola je obvezen") LocalDateTime zacetek
     ) {}
 
     /* Stanje enega srecanja rednega dela.

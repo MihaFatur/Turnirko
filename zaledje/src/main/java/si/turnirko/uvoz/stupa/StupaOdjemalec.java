@@ -65,6 +65,17 @@ public class StupaOdjemalec {
 
     /* Posnetek enega dogodka v mapo (glej PosnetekDogodka za postavitev). */
     public void posnemiDogodek(JsonNode vrstica, JsonNode sezona, Path mapa) throws IOException {
+        posnemi(vrstica, sezona, mapa, false);
+    }
+
+    /* Posnetek dogodka sredi zrebanja. Vir tekme izlocilnega dela naredi ze ob zrebu skupin,
+       a jih do objave steje, ne pokaze (OT Celje, 28. 11. 2026: vrnjenih 66 od 90) - manj
+       tekem od navedenega stevila je tu obicajno stanje, ne nepopoln prenos. */
+    public void posnemiZreb(JsonNode vrstica, JsonNode sezona, Path mapa) throws IOException {
+        posnemi(vrstica, sezona, mapa, true);
+    }
+
+    private void posnemi(JsonNode vrstica, JsonNode sezona, Path mapa, boolean skriteTekme) throws IOException {
         long id = vrstica.path("id").asLong();
         Files.createDirectories(mapa);
         Files.writeString(mapa.resolve("dogodek.json"), json.writeValueAsString(vrstica), StandardCharsets.UTF_8);
@@ -89,14 +100,24 @@ public class StupaOdjemalec {
         }
         Files.write(mapa.resolve("udelezenci.json"), udelezenci);
 
+        Files.write(mapa.resolve("tekme.json"), prenesiTekme(id, skriteTekme));
+    }
+
+    /* Trenutne tekme dogodka z izidi, brez posnetka (preverba prepisa v Stupo med turnirjem,
+       zato so skrite tekme obicajne - glej posnemiZreb). */
+    public List<JsonNode> tekme(long idDogodka) throws IOException {
+        return PosnetekDogodka.seznam(json.readTree(prenesiTekme(idDogodka, true)).path("matches"));
+    }
+
+    private byte[] prenesiTekme(long id, boolean skriteTekme) throws IOException {
         byte[] tekme = prenesi("/ott/v1/matches?event_id=" + id
                 + "&limit=10000&load_sub_matches=true&load_walkover_reason=true&include_summary=true");
         JsonNode t = json.readTree(tekme);
-        if (t.path("total_count").isInt() && t.path("total_count").asInt() != t.path("matches").size()) {
+        if (!skriteTekme && t.path("total_count").isInt() && t.path("total_count").asInt() != t.path("matches").size()) {
             throw new IOException("Stupa je vrnila " + t.path("matches").size() + " od "
                     + t.path("total_count").asInt() + " tekem dogodka " + id + ".");
         }
-        Files.write(mapa.resolve("tekme.json"), tekme);
+        return tekme;
     }
 
     /* Posnetek enega dogodka je osem zahtev, zato bi ena sama prehodna napaka

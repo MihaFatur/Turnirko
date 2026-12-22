@@ -17,5 +17,7 @@ public record SkupinaDto(
         int nivo,
         List<VrsticaLestviceDto> lestvica,
         /* Izracun krogov te skupine; prazno, ce kroga ni. */
-        List<KrogDto> krogi
+        List<KrogDto> krogi,
+        /* Vrstni red izenacenih je dolocila zveza (Stupa) in se razlikuje od izracuna. */
+        boolean vrstniRedZveze
 ) {}

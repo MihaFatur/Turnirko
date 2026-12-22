@@ -66,8 +66,11 @@ import {
   odvzemiRdeci,
   odvzemiTocko,
   opisNaprave,
+  organizatorPrisel,
+  pokliciOrganizatorja,
   pozabiRdeci,
   prazenPotek,
+  prekliciOrganizatorja,
   preberiNapravo,
   preberiTekme,
   prenesiKartone,
@@ -103,7 +106,14 @@ import {
   useZaklepNaprave,
   type Prikaz,
 } from '../pomozno/zaklepNaprave'
-import { KartoniIgralca, Listek, PotrditevIgralcev, PrviServis, type StanjePovezave } from './NapravaListek'
+import {
+  KartoniIgralca,
+  Listek,
+  PotrditevIgralcev,
+  PrviServis,
+  UraOrganizatorja,
+  type StanjePovezave,
+} from './NapravaListek'
 import { PovezavaZaslon, Ura } from './NapravaPovezava'
 
 /* Naprava sprašuje strežnik na toliko (nova tekma na mizi, premik, preklic). */
@@ -598,6 +608,12 @@ export function NapravaVsebina() {
           onSeVedno={() => spremeni((x) => seVednoNiPrisel(x, Date.now()))} />
       )
       vIgri = false
+    } else if (p.organizatorOb != null) {
+      oder = (
+        <OrganizatorZaslon ob={p.organizatorOb} brezPovezave={!povezava}
+          onPrisel={() => spremeni(organizatorPrisel)} onPreklici={() => spremeni(prekliciOrganizatorja)} />
+      )
+      vIgri = false
     } else if (!predaja && p.zacetekOb === null && p.nizi.length === 0) {
       const opomini = srecanje && t.idIgre
         ? kartoniSrecanja(srecanje, lokalniPoteki).filter((k) =>
@@ -727,6 +743,10 @@ export function NapravaVsebina() {
             }}
             onNiPrisel={(s) => {
               spremeni((x) => javiNiPrisel(x, s, Date.now()))
+              nastaviPosebno(null)
+            }}
+            onOrganizator={() => {
+              spremeni((x) => pokliciOrganizatorja(x, Date.now()))
               nastaviPosebno(null)
             }}
             onPopravi={() => {
@@ -1114,6 +1134,8 @@ function CakaZaslon({ miza, stanje, povezava, neposlanih, prikaz, zamik, onPripr
   zamik: number; onPriprava: () => void
 }) {
   const zdaj = useZdaj(zamik)
+  // vsako sekundo ena pika več, nato vse ugasnejo; brez animacije CSS (glej slog.css)
+  const pik = Math.floor(zdaj / 1000) % 4
   const z = stanje?.zadnja ?? null
   const prostaOd = stanje?.prostaOdMs ?? null
   const sodnik = stanje?.sodnikNaslednje ?? null
@@ -1137,7 +1159,11 @@ function CakaZaslon({ miza, stanje, povezava, neposlanih, prikaz, zamik, onPripr
           <div className="np-cz__stanje">
             <p className="np-cz__caka">
               Čakam na naslednjo tekmo
-              <span className="np-cz__pike" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
+              <span className="np-cz__pike" aria-hidden="true">
+                {[1, 2, 3].map((i) => (
+                  <span key={i} className={i <= pik ? 'np-cz__pika--prizgana' : undefined}>.</span>
+                ))}
+              </span>
             </p>
             {prostaOd !== null && zdaj >= prostaOd && (
               <p className="np-cz__prosta">Prosta {trajanjeBesedilo(zdaj - prostaOd)}</p>
@@ -1304,7 +1330,7 @@ function PosiljanjeZaslon({ t, povezava }: { t: TekmaNaNapravi; povezava: boolea
 function NiPriselZaslon({ t, p, stran, onPrisel, onSeVedno }: {
   t: TekmaNapraveDto; p: PotekDto; stran: Stran; onPrisel: () => void; onSeVedno: () => void
 }) {
-  useTik(p.niPriselOb != null)
+  useTik(p.niPriselOb != null, p.niPriselOb ?? 0)
   const koraki = !t.idIgre
   const odlocitev = koraki && cakaOdlocitev(p, t.ponovniKlici ?? 0)
   const caka = p.niPriselOb != null ? mmss(Math.max(0, Math.floor((Date.now() - p.niPriselOb) / 1000))) : null
@@ -1335,6 +1361,27 @@ function NiPriselZaslon({ t, p, stran, onPrisel, onSeVedno }: {
   )
 }
 
+/* Sodnik je v meniju Več poklical organizatorja (lastnik 22. 12. 2026) in čaka nanj. */
+function OrganizatorZaslon({ ob, brezPovezave, onPrisel, onPreklici }: {
+  ob: number; brezPovezave: boolean; onPrisel: () => void; onPreklici: () => void
+}) {
+  return (
+    <div className="np-c__casovnik">
+      <div className="np-c__ura">
+        <UraOrganizatorja ob={ob} brezPovezave={brezPovezave} />
+      </div>
+      <div className="np-c__klic-gumba">
+        <button type="button" className="np-gumb np-gumb--velik np-c__spodaj" onClick={onPreklici}>
+          Prekliči klic
+        </button>
+        <button type="button" className="np-gumb np-gumb--glavni np-gumb--velik np-c__spodaj" onClick={onPrisel}>
+          Organizator je prišel
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function ZavrnjenoZaslon({ t, onZapri }: { t: TekmaNaNapravi; onZapri: () => void }) {
   const d = dobljeni(t.potek.nizi)
   return (
@@ -1355,14 +1402,14 @@ function ZavrnjenoZaslon({ t, onZapri }: { t: TekmaNaNapravi; onZapri: () => voi
 }
 
 function Plast({ t, p, posebno, zapri, spremeni, onNacin, kazenOdvzema, onRdeci, onOdvzemiRdeci, onOdvzemiRumeni,
-  onPredaja, onNiPrisel, onPopravi }: {
+  onPredaja, onNiPrisel, onOrganizator, onPopravi }: {
   t: TekmaNapraveDto; p: PotekDto; posebno: Exclude<Posebno, null>; zapri: () => void
   spremeni: (f: (p: PotekDto) => PotekDto) => void
   onNacin: (n: PotekDto['nacin']) => void
   /* koliko točk odvzem zadnjega rdečega strani odšteje nasprotniku */
   kazenOdvzema: (s: Stran) => number
   onRdeci: (s: Stran) => void; onOdvzemiRdeci: (s: Stran) => void; onOdvzemiRumeni: (s: Stran) => void
-  onPredaja: (s: Stran) => void; onNiPrisel: (s: Stran) => void; onPopravi: () => void
+  onPredaja: (s: Stran) => void; onNiPrisel: (s: Stran) => void; onOrganizator: () => void; onPopravi: () => void
 }) {
   let vsebina: ReactNode
   if (posebno === 'meni') {
@@ -1382,11 +1429,16 @@ function Plast({ t, p, posebno, zapri, spremeni, onNacin, kazenOdvzema, onRdeci,
         )}
         <PlastIzbira naslov="Predaja – kdo odstopi?" t={t} onIzberi={onPredaja} />
         <PlastIzbira naslov="Igralec ni prišel – kdo?" t={t} onIzberi={onNiPrisel} />
-        {zadnji && (
-          <button type="button" className="np-gumb np-gumb--siroko" onClick={onPopravi}>
-            Popravi zadnji niz ({zadnji.tocke1} : {zadnji.tocke2})
+        <div className="np-plast__dejanja">
+          <button type="button" className="np-gumb np-gumb--siroko" onClick={onOrganizator}>
+            Pokliči organizatorja
           </button>
-        )}
+          {zadnji && (
+            <button type="button" className="np-gumb np-gumb--siroko" onClick={onPopravi}>
+              Popravi zadnji niz ({zadnji.tocke1} : {zadnji.tocke2})
+            </button>
+          )}
+        </div>
       </>
     )
   } else if ('rumeni' in posebno) {

@@ -55,11 +55,13 @@ import si.turnirko.izjeme.NiNajdenoIzjema;
 import si.turnirko.modeli.Dogodek;
 import si.turnirko.modeli.Spol;
 import si.turnirko.modeli.StatusTekmovanja;
+import si.turnirko.modeli.StupaTurnir;
 import si.turnirko.modeli.Turnir;
 import si.turnirko.modeli.UvozZagon;
 import si.turnirko.modeli.VirTekmovanja;
 import si.turnirko.modeli.ZunanjaPovezava;
 import si.turnirko.pomozno.SlovenskaAbeceda;
+import si.turnirko.repozitoriji.StupaTurnirRepozitorij;
 import si.turnirko.repozitoriji.UvozZagonRepozitorij;
 import si.turnirko.storitve.AnonimizacijaIgralcevStoritev;
 import si.turnirko.storitve.LestvicaLigeStoritev;
@@ -89,6 +91,7 @@ public class UvozStupeStoritev {
     private final PreracunRatingaStoritev preracun;
     private final UvozZagonRepozitorij zagoni;
     private final AnonimizacijaIgralcevStoritev anonimizacije;
+    private final StupaTurnirRepozitorij vodeni;
     private final TransactionTemplate transakcija;
     private final TransactionTemplate dnevnikTransakcija;
     private final ObjectMapper json = new ObjectMapper();
@@ -99,7 +102,7 @@ public class UvozStupeStoritev {
     public UvozStupeStoritev(StupaOdjemalec odjemalec, RepozitorijiUvoza repo, RazvrstitevStoritev razvrstitev,
                              LestvicaLigeStoritev lestvice, PreracunRatingaStoritev preracun,
                              UvozZagonRepozitorij zagoni, AnonimizacijaIgralcevStoritev anonimizacije,
-                             PlatformTransactionManager upravitelj) {
+                             StupaTurnirRepozitorij vodeni, PlatformTransactionManager upravitelj) {
         this.odjemalec = odjemalec;
         this.repo = repo;
         this.razvrstitev = razvrstitev;
@@ -107,6 +110,7 @@ public class UvozStupeStoritev {
         this.preracun = preracun;
         this.zagoni = zagoni;
         this.anonimizacije = anonimizacije;
+        this.vodeni = vodeni;
         this.transakcija = new TransactionTemplate(upravitelj);
         this.dnevnikTransakcija = new TransactionTemplate(upravitelj);
         this.dnevnikTransakcija.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -151,6 +155,7 @@ public class UvozStupeStoritev {
                     PopravkiStupe.privzeti().dogodek(id).map(PopravkiStupe.Dogodek::konec)
                             .orElseGet(() -> UvozOblike.datum(d.path("event_end_date").asText(null))),
                     imenaSezon.get(sezona), liga ? null : lokalni, liga ? lokalni : null,
+                    vodeni.findByIdDogodkaStupe(id).map(StupaTurnir::getIdTurnir).orElse(null),
                     z == null ? null : UvozZagonDto.iz(z)));
         }
         r.sort(Comparator.comparing(UvozDogodekDto::zacetek, Comparator.nullsLast(Comparator.naturalOrder()))
@@ -188,8 +193,9 @@ public class UvozStupeStoritev {
     // ---------------------------------------------------------------------
 
     public PredogledUvozaDto predogled(long idDogodka, UvozZahtevaDto zahteva) {
+        preveriNiVoden(idDogodka);
         String oznaka = idDogodka + "-" + LocalDateTime.now().format(OBLIKA_POSNETKA);
-        Path mapa = posnemi(idDogodka, oznaka);
+        Path mapa = posnemi(idDogodka, oznaka, false);
         PosnetekDogodka p = PosnetekDogodka.beri(mapa, null, null, datumPosnetka(oznaka));
         Map<Long, IdentitetaStupe.Odlocitev> odlocitve = odlocitve(zahteva);
         Long prevzem = zahteva == null ? null : zahteva.prevzemiTurnir();
@@ -269,11 +275,8 @@ public class UvozStupeStoritev {
         if (!m.matches() || Long.parseLong(m.group(1)) != idDogodka) {
             throw new NeveljavenVnosIzjema("Oznaka posnetka ni veljavna za ta dogodek.");
         }
-        Path mapa = Path.of(mapaPosnetkov).resolve(zahteva.posnetek());
-        if (!Files.isDirectory(mapa)) {
-            throw new NiNajdenoIzjema("Posnetka " + zahteva.posnetek() + " ni vec - naredi predogled znova.");
-        }
-        PosnetekDogodka p = PosnetekDogodka.beri(mapa, null, null, datumPosnetka(zahteva.posnetek()));
+        preveriNiVoden(idDogodka);
+        PosnetekDogodka p = posnetek(idDogodka, zahteva.posnetek());
         preveriPrevzem(p, zahteva.prevzemiTurnir());
 
         UvozZagon zagon = dnevnikTransakcija.execute(s -> zagoni.save(new UvozZagon(VirTekmovanja.STUPA,
@@ -345,6 +348,7 @@ public class UvozStupeStoritev {
        namesto novega (PrevzemKoledarja; klicatelj ga je preveril). */
     public Izvedba izvedi(PosnetekDogodka p, IdentitetaStupe.Nacin nacin, Map<Long, IdentitetaStupe.Odlocitev> odlocitve,
                           Map<Long, IdentitetaStupe.Oseba> znaneOsebe, Long prevzem) {
+        preveriNiVoden(p.id());
         PorociloUvoza r = new PorociloUvoza();
         SledUvoza sled = new SledUvoza();
         if (p.osirotelihTekem() > 0) {
@@ -400,8 +404,36 @@ public class UvozStupeStoritev {
        zgodovine, PopravekZgodovineUkaz). Posnetek se shrani med ostale, zato
        je zgostitev v dnevniku zagonov primerljiva s sprotnimi uvozi. */
     public PosnetekDogodka posnemiSvez(long idDogodka) {
+        return posnetek(idDogodka, posnemiNov(idDogodka, false));
+    }
+
+    /* Svez posnetek; vrne njegovo oznako (prenos zreba ga ob potrditvi bere znova). */
+    String posnemiNov(long idDogodka, boolean zreb) {
         String oznaka = idDogodka + "-" + LocalDateTime.now().format(OBLIKA_POSNETKA);
-        return PosnetekDogodka.beri(posnemi(idDogodka, oznaka), null, null, datumPosnetka(oznaka));
+        posnemi(idDogodka, oznaka, zreb);
+        return oznaka;
+    }
+
+    /* Ze narejen posnetek dogodka po oznaki. */
+    PosnetekDogodka posnetek(long idDogodka, String oznaka) {
+        var m = OZNAKA_POSNETKA.matcher(oznaka == null ? "" : oznaka);
+        if (!m.matches() || Long.parseLong(m.group(1)) != idDogodka) {
+            throw new NeveljavenVnosIzjema("Oznaka posnetka ni veljavna za ta dogodek.");
+        }
+        Path mapa = Path.of(mapaPosnetkov).resolve(oznaka);
+        if (!Files.isDirectory(mapa)) {
+            throw new NiNajdenoIzjema("Posnetka " + oznaka + " ni vec - naredi predogled znova.");
+        }
+        return PosnetekDogodka.beri(mapa, null, null, datumPosnetka(oznaka));
+    }
+
+    /* Dogodek, ob katerem se turnir vodi v Turnirku (prenos zreba, V85), se ne uvozi:
+       v Turnirku ostane zapis, ki je nastal ob mizi, uvoz bi naredil dvojnika. */
+    private void preveriNiVoden(long idDogodka) {
+        vodeni.findByIdDogodkaStupe(idDogodka).ifPresent(v -> {
+            throw new DomenskaIzjema("Ta dogodek se vodi v Turnirku (turnir " + v.getIdTurnir()
+                    + "), zato se iz Stupe ne uvaža.");
+        });
     }
 
     // ---------------------------------------------------------------------
@@ -428,7 +460,7 @@ public class UvozStupeStoritev {
         repo.em().flush();
     }
 
-    private Path posnemi(long idDogodka, String oznaka) {
+    private Path posnemi(long idDogodka, String oznaka, boolean zreb) {
         try {
             JsonNode vrstica = odjemalec.dogodki().stream()
                     .filter(d -> d.path("id").asLong() == idDogodka)
@@ -439,7 +471,11 @@ public class UvozStupeStoritev {
                     .filter(s -> s.path("id").asLong() == idSezone)
                     .findFirst().orElse(null);
             Path mapa = Path.of(mapaPosnetkov).resolve(oznaka);
-            odjemalec.posnemiDogodek(vrstica, sezona, mapa);
+            if (zreb) {
+                odjemalec.posnemiZreb(vrstica, sezona, mapa);
+            } else {
+                odjemalec.posnemiDogodek(vrstica, sezona, mapa);
+            }
             return mapa;
         } catch (AccessDeniedException e) {
             // sporocilo te izjeme je gola pot, iz katere se ne vidi, kaj je narobe
@@ -497,9 +533,13 @@ public class UvozStupeStoritev {
     }
 
     private static Map<Long, IdentitetaStupe.Odlocitev> odlocitve(UvozZahtevaDto zahteva) {
+        return odlocitve(zahteva == null ? null : zahteva.odlocitve());
+    }
+
+    static Map<Long, IdentitetaStupe.Odlocitev> odlocitve(List<UvozZahtevaDto.Odlocitev> seznam) {
         Map<Long, IdentitetaStupe.Odlocitev> r = new HashMap<>();
-        if (zahteva != null && zahteva.odlocitve() != null) {
-            for (UvozZahtevaDto.Odlocitev o : zahteva.odlocitve()) {
+        if (seznam != null) {
+            for (UvozZahtevaDto.Odlocitev o : seznam) {
                 Spol spol = null;
                 if (o.spol() != null && !o.spol().isBlank()) {
                     try {

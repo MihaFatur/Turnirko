@@ -573,10 +573,13 @@ public class NapraveStoritev {
         // niz time-outa ima pomen samo, ce je stran time-out vzela
         // javljanje in cas »ni prisel« imata pomen samo, ce igralca res pogresajo
         boolean niPrisel = p.niPrisel() != null;
+        // preklic velja samo, dokler sodnik organizatorja ne poklice znova
+        Boolean preklican = p.organizatorOb() == null && Boolean.TRUE.equals(p.organizatorPreklican()) ? true : null;
         return new PotekDto(p.nacin(), nizi, tocke, p.servisPrvi(), p.timeout1(), p.timeout2(),
                 p.rumeni1(), p.rumeni2(), p.rdeci1(), p.rdeci2(), p.casovnik(), p.niPrisel(), p.zacetekOb(),
                 p.timeout1() ? p.timeoutNiz1() : null, p.timeout2() ? p.timeoutNiz2() : null,
-                niPrisel ? p.niPriselJavljen() : null, niPrisel ? p.niPriselOb() : null);
+                niPrisel ? p.niPriselJavljen() : null, niPrisel ? p.niPriselOb() : null,
+                p.organizatorOb(), preklican);
     }
 
     /* Izid iz poteka: odigrana tekma potrebuje odlocene nize, predaja delni izid. */
@@ -814,7 +817,8 @@ public class NapraveStoritev {
         return new PotekDto(p.nacin(), p.nizi(), p.tocke(), p.servisPrvi(), p.timeout1(), p.timeout2(),
                 p.rumeni1(), p.rumeni2(), p.rdeci1(), p.rdeci2(), c, p.niPrisel(),
                 p.zacetekOb() == null ? null : p.zacetekOb() + zamik, p.timeoutNiz1(), p.timeoutNiz2(),
-                p.niPriselJavljen(), p.niPriselOb() == null ? null : p.niPriselOb() + zamik);
+                p.niPriselJavljen(), p.niPriselOb() == null ? null : p.niPriselOb() + zamik,
+                p.organizatorOb() == null ? null : p.organizatorOb() + zamik, p.organizatorPreklican());
     }
 
     private NapravaDto.Stanje stanjeNaprave(NapravaMize n) {

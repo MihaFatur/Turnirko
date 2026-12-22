@@ -44,6 +44,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -76,7 +77,9 @@ public class RazvrstitevStoritev {
     }
 
     /* Urejena lestvica in izracun krogov, ki so jo dolocili. */
-    public record Razvrstitev(List<VrsticaLestviceDto> vrstice, List<KrogDto> krogi) {}
+    /* poZvezi: vrstni red izenacenih je dolocila zveza in se razlikuje od izracunanega
+       (turnir, voden ob Stupi) - izracun krogov ga takrat ne razlozi, zato ga ni. */
+    public record Razvrstitev(List<VrsticaLestviceDto> vrstice, List<KrogDto> krogi, boolean poZvezi) {}
 
     /* Vmesni sestevek uspeha enega udelezenca v CELI skupini. */
     private static final class Vmesni {
@@ -209,6 +212,18 @@ public class RazvrstitevStoritev {
             zacetek = konec;
         }
 
+        boolean poZvezi = false;
+        if (vseTekmeOdigrane && imaUradniVrstniRed(urejeni, tekme)) {
+            List<Vmesni> uradni = new ArrayList<>(urejeni);
+            uradni.sort(Comparator.comparingInt(v -> v.prijava.getUradnoMesto()));
+            poZvezi = !uradni.equals(urejeni);
+            if (poZvezi) {
+                urejeni = uradni;
+                krogi = List.of();
+                stevilkeKrogov = Map.of();
+            }
+        }
+
         List<VrsticaLestviceDto> vrstice = new ArrayList<>();
         int mesto = 1;
         for (Vmesni v : urejeni) {
@@ -220,7 +235,27 @@ public class RazvrstitevStoritev {
                     v.odigrane, v.zmage, v.porazi, v.niziZa, v.niziProti, mesto++,
                     stevilkeKrogov.get(v.id())));
         }
-        return new Razvrstitev(vrstice, krogi);
+        return new Razvrstitev(vrstice, krogi, poZvezi);
+    }
+
+    /* Uradni vrstni red (Prijava.uradnoMesto) velja, ko ga imajo VSI udelezenci, je
+       enolicen in je to lestvica njihove predtekmovalne skupine - finalna skupina za
+       mesta ima svoj vrstni red. */
+    private static boolean imaUradniVrstniRed(List<Vmesni> udelezenci, List<Tekma> tekme) {
+        Set<Integer> mesta = new HashSet<>();
+        for (Vmesni v : udelezenci) {
+            if (v.prijava.getUradnoMesto() == null || !mesta.add(v.prijava.getUradnoMesto())) {
+                return false;
+            }
+        }
+        Set<Long> idji = new HashSet<>();
+        udelezenci.forEach(v -> idji.add(v.id()));
+        return !udelezenci.isEmpty() && tekme.stream()
+                .filter(t -> t.getPrijava1() != null && idji.contains(t.getPrijava1().getId())
+                        && t.getPrijava2() != null && idji.contains(t.getPrijava2().getId()))
+                // krozni sistem skupine nima: prazno je na obeh straneh
+                .allMatch(t -> Objects.equals(t.getIdSkupina(), t.getPrijava1().getIdSkupina())
+                        && Objects.equals(t.getIdSkupina(), t.getPrijava2().getIdSkupina()));
     }
 
     /* Krog: enako zmag IN enako porazov. */

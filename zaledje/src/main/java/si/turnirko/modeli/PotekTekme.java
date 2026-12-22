@@ -1,7 +1,7 @@
 /* Zadnje stanje tekme, ki ga je poslala naprava mize (V81; NapraveStoritev).
 
    Naprava drzi celotno stanje (nizi, tocke trenutnega niza, servis, time-outi,
-   kartoni, casovnik, »ni prisel«) in ga ob vsaki spremembi poslje v celoti z
+   kartoni, casovnik, »ni prisel«, klic organizatorja) in ga ob vsaki spremembi poslje v celoti z
    narascajoco razlicico. Streznik shrani samo novejso razlicico, zato sta ponovljeno
    in zamujeno posiljanje varna, brez povezave pa se po vrnitvi poslje le zadnje stanje.
    Stanje je JSON, ki ga je streznik preveril in zapisal znova (StanjePoteka). */

@@ -51,6 +51,15 @@ public final class ZnaneOsebeStupe {
         return znane;
     }
 
+    /* Osebe iz seznama skupin enega posnetka. Od jeseni 2026 vir datuma rojstva v seznamu
+       prijav in v tekmah ne pove vec, v skupinah pa ga ima - brez tega bi prenos zreba
+       za vsakega novega igralca vprasal admina. */
+    static Map<Long, IdentitetaStupe.Oseba> izSkupin(PosnetekDogodka p) {
+        Map<Long, IdentitetaStupe.Oseba> znane = new HashMap<>();
+        p.skupine().forEach(g -> obisci(g, znane));
+        return znane;
+    }
+
     /* Zapis osebe je vsak predmet z user_role_id, imenom in meta_data (zapisi
        starsev - klubov in regij - imena osebe nimajo). */
     private static void obisci(JsonNode vozel, Map<Long, IdentitetaStupe.Oseba> znane) {

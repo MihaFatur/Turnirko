@@ -111,18 +111,23 @@ export function IzlocilniZrebDel({
       <p className="obvestilo">
         {zreban
           ? 'Izločilni del je žreban, prva tekma še ni začeta. Razporeditev lahko še popraviš.'
+          : podatki.zrebIzStupe
+          ? 'Vse skupine so odigrane. Uradni žreb izločilnega dela nastane v Stupi in ga prenese'
+            + ' administrator; ročna razporeditev je samo za silo.'
           : 'Vse skupine so odigrane. Izločilni del še ni žreban: izberi računalniški žreb'
             + ' ali ročno razporeditev mest.'}
       </p>
       <div className="zreb__krmila">
-        <button
-          type="button"
-          className="gumb"
-          disabled={zrebi.isPending}
-          onClick={() => zrebi.mutate()}
-        >
-          {zrebi.isPending ? 'Žrebam …' : zreban ? 'Ponovi računalniški žreb' : 'Računalniški žreb'}
-        </button>
+        {!podatki.zrebIzStupe && (
+          <button
+            type="button"
+            className="gumb"
+            disabled={zrebi.isPending}
+            onClick={() => zrebi.mutate()}
+          >
+            {zrebi.isPending ? 'Žrebam …' : zreban ? 'Ponovi računalniški žreb' : 'Računalniški žreb'}
+          </button>
+        )}
         <button type="button" className="gumb" onClick={() => nastaviRocnaOdprta(true)}>
           {zreban ? 'Popravi ročno' : 'Ročna razporeditev'}
         </button>

@@ -94,7 +94,8 @@ export const TISK: Clanek[] = [
     kljucne: ['žreb skupin', 'skupine tisk', 'oglasna deska', 'vrata', 'križna tabela'],
     shemaNamiga: 'skupine-a4',
     vsebina: [
-      { tip: 'kje', pot: ['Kategorija ali Turnir', 'Žreb skupin za tiskanje'] },
+      { tip: 'kje', pot: ['Kategorija', 'Žreb skupin za tiskanje'] },
+      { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Žreb skupin za tiskanje'] },
       { tip: 'shema', shema: 'skupine-a4', opis: 'Skupina: križna tabela in razpored, list A4 v šestinah.' },
       {
         tip: 'seznam',
@@ -117,7 +118,8 @@ export const TISK: Clanek[] = [
     kljucne: ['mreža tisk', 'izločilni žreb', 'bracket', 'vrata dvorane'],
     shemaNamiga: 'mreza-a4',
     vsebina: [
-      { tip: 'kje', pot: ['Kategorija ali Turnir', 'Izločilni žreb za tiskanje'] },
+      { tip: 'kje', pot: ['Kategorija', 'Izločilni žreb za tiskanje'] },
+      { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Izločilni žreb za tiskanje'] },
       { tip: 'shema', shema: 'mreza-a4', opis: 'Mreža na ležečem A4.' },
       {
         tip: 'odstavek',
@@ -160,7 +162,7 @@ export const TISK: Clanek[] = [
       {
         tip: 'nasvet',
         besedilo:
-          'Razvrstitev gre na en list, največ dva (okoli 80 udeležencev na list). Logotip in pokrovitelje turnirja nastaviš na strani turnirja. [Logotip](logotip)',
+          'Razvrstitev gre na en list, največ dva (okoli 80 udeležencev na list). Logotip in pokrovitelje nastaviš na strani turnirja pod **Uredi turnir**. [Logotip](logotip)',
       },
     ],
     povezani: ['zakljucek-turnirja', 'logotip', 'pokrovitelji'],

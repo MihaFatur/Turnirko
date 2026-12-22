@@ -127,6 +127,11 @@ public class Prijava {
     @Column(name = "mesto_v_skupini")
     private Integer mestoVSkupini;
 
+    /* Uradno mesto v predtekmovalni skupini, kot ga je dolocila zveza (V85); samo na
+       turnirju, vodenem ob Stupi, po prenosu izlocilnega dela. */
+    @Column(name = "uradno_mesto")
+    private Integer uradnoMesto;
+
     /* Koncna uvrstitev na dogodku (1 = zmagovalec). */
     @Column(name = "koncno_mesto")
     private Integer koncnoMesto;
@@ -244,6 +249,9 @@ public class Prijava {
 
     public Integer getMestoVSkupini() { return mestoVSkupini; }
     public void setMestoVSkupini(Integer mestoVSkupini) { this.mestoVSkupini = mestoVSkupini; }
+
+    public Integer getUradnoMesto() { return uradnoMesto; }
+    public void setUradnoMesto(Integer uradnoMesto) { this.uradnoMesto = uradnoMesto; }
 
     public Integer getKoncnoMesto() { return koncnoMesto; }
     public void setKoncnoMesto(Integer koncnoMesto) { this.koncnoMesto = koncnoMesto; }

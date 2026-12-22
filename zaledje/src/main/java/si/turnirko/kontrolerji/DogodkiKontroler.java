@@ -58,6 +58,7 @@ import si.turnirko.repozitoriji.NizRepozitorij;
 import si.turnirko.repozitoriji.PrijavaRepozitorij;
 import si.turnirko.repozitoriji.SkupinaRepozitorij;
 import si.turnirko.repozitoriji.SrecanjeRepozitorij;
+import si.turnirko.repozitoriji.StupaDogodekRepozitorij;
 import si.turnirko.repozitoriji.TekmaRepozitorij;
 import si.turnirko.storitve.EkipeDogodkaStoritev;
 import si.turnirko.storitve.IzborStoritev;
@@ -92,6 +93,7 @@ public class DogodkiKontroler {
     private final SvRegijaStoritev svRegija;
     private final IzlocilniZrebStoritev izlocilniZrebStoritev;
     private final ListkiStoritev listkiStoritev;
+    private final StupaDogodekRepozitorij stupaDogodki;
 
     public DogodkiKontroler(DogodekRepozitorij dogodekRepozitorij,
                             PrijavaRepozitorij prijavaRepozitorij,
@@ -108,7 +110,8 @@ public class DogodkiKontroler {
                             EkipeDogodkaStoritev ekipeDogodka,
                             SvRegijaStoritev svRegija,
                             IzlocilniZrebStoritev izlocilniZrebStoritev,
-                            ListkiStoritev listkiStoritev) {
+                            ListkiStoritev listkiStoritev,
+                            StupaDogodekRepozitorij stupaDogodki) {
         this.dogodekRepozitorij = dogodekRepozitorij;
         this.prijavaRepozitorij = prijavaRepozitorij;
         this.tekmaRepozitorij = tekmaRepozitorij;
@@ -125,6 +128,7 @@ public class DogodkiKontroler {
         this.svRegija = svRegija;
         this.izlocilniZrebStoritev = izlocilniZrebStoritev;
         this.listkiStoritev = listkiStoritev;
+        this.stupaDogodki = stupaDogodki;
     }
 
     /* Celotna slika dogodka: podatki, prijave, mreza in - glede na sistem -
@@ -208,6 +212,7 @@ public class DogodkiKontroler {
         List<SkupinaDto> skupine = List.of();
         List<VrsticaLestviceDto> lestvica = List.of();
         List<KrogDto> krogi = List.of();
+        boolean poZvezi = false;
         IzborDto izbor = null;
         SvRegijaDto svPregled = null;
 
@@ -231,10 +236,12 @@ public class DogodkiKontroler {
                     .toList();
             RazvrstitevStoritev.Razvrstitev razvrstitev = razvrstitevStoritev.razvrsti(udelezenci, tekmeEntitete);
             lestvica = razvrstitev.vrstice();
+            poZvezi = razvrstitev.poZvezi();
             krogi = razvrstitev.krogi();
         }
 
-        return new MrezaDto(dogodek, prijave, tekme, skupine, lestvica, krogi, izbor, svPregled);
+        return new MrezaDto(dogodek, prijave, tekme, skupine, lestvica, krogi, izbor, svPregled,
+                stupaDogodki.existsById(id), poZvezi);
     }
 
     /* Jakostni vrstni red pred zrebom; pri formatu TOP se crta reza in
@@ -321,7 +328,7 @@ public class DogodkiKontroler {
         RazvrstitevStoritev.Razvrstitev razvrstitev = razvrstitevStoritev.razvrsti(clani, tekmeSkupine);
         return new SkupinaDto(skupina.getId(), skupina.getOznaka(), skupina.getStopnja(),
                 skupina.getIme(), skupina.getPrvoMesto(), skupina.getNivo(),
-                razvrstitev.vrstice(), razvrstitev.krogi());
+                razvrstitev.vrstice(), razvrstitev.krogi(), razvrstitev.poZvezi());
     }
 
     @PostMapping("/{id}/prijave")

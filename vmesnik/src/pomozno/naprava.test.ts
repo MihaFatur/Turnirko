@@ -33,7 +33,11 @@ import {
   zmagovalecTekme,
   kazenOdvzema,
   odvzemiRdeci,
+  organizatorPrisel,
+  pokliciOrganizatorja,
   pozabiRdeci,
+  prekliciOrganizatorja,
+  vUroNaprave,
   zacetniNacin,
   zapisiRdeci,
   zapomniNacin,
@@ -198,6 +202,24 @@ describe('kartoni in time-out', () => {
     expect(kazenOdvzema(p, 2, z)).toBe(1)
     const tretji = dajRdeci(p, 2)
     expect(kazenOdvzema(tretji, 2, zapisiRdeci(z, p, 2))).toBe(0)
+  })
+})
+
+/* Klic organizatorja (lastnik 22. 12. 2026). */
+describe('klic organizatorja', () => {
+  it('časovnik in izid ostaneta, preklic in prihod se ločita', () => {
+    const p = vzemiTimeout({ ...prazenPotek(), nizi: [{ tocke1: 11, tocke2: 8 }] }, 1, 500)
+    const klic = pokliciOrganizatorja(p, 900)
+    expect(klic).toMatchObject({ organizatorOb: 900, organizatorPreklican: null, casovnik: p.casovnik, nizi: p.nizi })
+    expect(prekliciOrganizatorja(klic)).toMatchObject({ organizatorOb: null, organizatorPreklican: true })
+    expect(organizatorPrisel(klic)).toEqual(p)
+    // nov klic po preklicu
+    expect(pokliciOrganizatorja(prekliciOrganizatorja(klic), 950)).toMatchObject({ organizatorOb: 950, organizatorPreklican: null })
+  })
+
+  it('nadomestna naprava dobi čas klica v svoji uri', () => {
+    expect(vUroNaprave({ ...prazenPotek(), organizatorOb: 5000 }, 2000).organizatorOb).toBe(3000)
+    expect(vUroNaprave(prazenPotek(), 2000).organizatorOb).toBeNull()
   })
 })
 

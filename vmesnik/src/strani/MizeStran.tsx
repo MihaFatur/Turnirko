@@ -43,7 +43,7 @@ import { MaliTloris, NaslovTelefon, PodrobnostiMize, VrstaTelefon } from '../kom
 import { OknoIzida, OknoKlica, PrviZagon, type Klic, type PotrditevKlica } from '../komponente/MizeOkna'
 import { ProstiZaSojenje } from '../komponente/MizeProsti'
 import { OknoSkupnihMiz } from '../komponente/MizeSkupne'
-import { OknoNaprav } from '../komponente/MizeNaprave'
+import { OknoNaprav, type ZelenoObvestilo } from '../komponente/MizeNaprave'
 import { useTiskListkov } from '../komponente/MizeListekTisk'
 import { NapakaPoizvedbe } from '../komponente/NapakaPoizvedbe'
 import { PotrditvenoOkno } from '../komponente/PotrditvenoOkno'
@@ -59,6 +59,7 @@ import {
   privzetiSodnik,
   novaOpozorila,
   priimkiTekme,
+  preklicaniKlici,
   prisliIgralci,
   prosteMize,
   prviPredlogi,
@@ -78,8 +79,9 @@ const OSVEZITEV_MS = 4000
 const POUDAREK_MS = 30_000
 /* Kako dolgo stoji sporočilo z razveljavitvijo. */
 const SPOROCILO_MS = 6000
-/* Kako dolgo stoji zeleno »X je prišel« pod mizo (lastnik 14. 12. 2026: kratko). */
-const PRISEL_MS = 10_000
+/* Kako dolgo stoji zeleno obvestilo pod mizo: »X je prišel« (lastnik 14. 12. 2026: kratko),
+   »Ni treba k mizi« ob preklicu klica organizatorja (22. 12. 2026). */
+const ZELENO_MS = 10_000
 const KLJUC_PISKA = 'turnirko-mize-pisk'
 const KLJUC_PRESKOKOV = 'turnirko-mize-preskoki'
 
@@ -166,28 +168,34 @@ export function MizeStran() {
   /* Sproščene mize: gong in poudarek; novo opozorilo naprave (»ni prišel«, 3. rdeči):
      dvojni pisk (lastnik 13. 12. 2026: zvoka se morata razlikovati). Igralec, javljen kot
      »ni prišel«, je vendarle prišel: zeleno obvestilo pod mizo in isti dvojni pisk
-     (lastnik 14. 12. 2026). Primerjava s prejšnjo osvežitvijo, zato stran ne zvoni, ko
+     (lastnik 14. 12. 2026). Enako klic organizatorja: rdeče ob klicu, zeleno ob preklicu
+     (lastnik 22. 12. 2026). Primerjava s prejšnjo osvežitvijo, zato stran ne zvoni, ko
      se odpre. Gong sledi tudi organizatorjevemu vnosu izida: pove, da je miza prosta, ne
      kdo jo je sprostil. */
   const [pisk, nastaviPisk] = useState(() => beriPisk())
   const zvoki = useZvokiMiz()
   const prejsnje = useRef<MizaDto[] | undefined>(undefined)
   const [poudarjene, nastaviPoudarjene] = useState<Map<number, number>>(new Map())
-  const [prisli, nastaviPrisle] = useState<Map<number, { priimek: string; do: number }>>(new Map())
+  const [zelena, nastaviZelena] = useState<Map<number, ZelenoObvestilo & { do: number }>>(new Map())
   useEffect(() => {
     const zdaj = pregled.data?.mize
     if (!zdaj) return
     const sproscene = sprosceneMize(prejsnje.current, zdaj)
     const opozorila = novaOpozorila(prejsnje.current, zdaj)
-    const prihodi = prisliIgralci(prejsnje.current, zdaj)
+    const novaZelena: ZelenoObvestilo[] = [
+      ...prisliIgralci(prejsnje.current, zdaj)
+        .map(([miza, priimek]) => ({ miza, naslov: `${priimek} je prišel`, besedilo: null })),
+      ...preklicaniKlici(prejsnje.current, zdaj)
+        .map((miza) => ({ miza, naslov: `Ni treba k mizi ${miza}`, besedilo: 'Sodnik je klic preklical.' })),
+    ]
     prejsnje.current = zdaj
-    const piskaj = opozorila.length > 0 || prihodi.length > 0
+    const piskaj = opozorila.length > 0 || novaZelena.length > 0
     if (pisk && piskaj) zvoki.pisk()
-    if (prihodi.length > 0) {
-      const do_ = Date.now() + PRISEL_MS
-      nastaviPrisle((p) => {
+    if (novaZelena.length > 0) {
+      const do_ = Date.now() + ZELENO_MS
+      nastaviZelena((p) => {
         const nov = new Map(p)
-        prihodi.forEach(([st, priimek]) => nov.set(st, { priimek, do: do_ }))
+        novaZelena.forEach((z) => nov.set(z.miza, { ...z, do: do_ }))
         return nov
       })
     }
@@ -211,15 +219,14 @@ export function MizeStran() {
   }, [poudarjene])
   const poudarjeneMize = useMemo(() => new Set(poudarjene.keys()), [poudarjene])
   useEffect(() => {
-    if (prisli.size === 0) return
-    const prvi = Math.min(...[...prisli.values()].map((x) => x.do))
+    if (zelena.size === 0) return
+    const prvi = Math.min(...[...zelena.values()].map((x) => x.do))
     const casovnik = window.setTimeout(() => {
       const zdaj = Date.now()
-      nastaviPrisle((p) => new Map([...p].filter(([, x]) => x.do > zdaj)))
+      nastaviZelena((p) => new Map([...p].filter(([, x]) => x.do > zdaj)))
     }, Math.max(0, prvi - Date.now()) + 50)
     return () => window.clearTimeout(casovnik)
-  }, [prisli])
-  const prisliNaMizah = useMemo(() => new Map([...prisli].map(([st, x]) => [st, x.priimek])), [prisli])
+  }, [zelena])
 
   /* ---------- nastavitve dvorane ---------- */
 
@@ -830,7 +837,7 @@ export function MizeStran() {
             podatki={podatki}
             predlogi={predlogi}
             poudarjene={poudarjeneMize}
-            prisli={prisliNaMizah}
+            zelena={zelena}
             urejanje={urejanje}
             vlecem={vlecemTekmo}
             nadMizo={nadMizo}

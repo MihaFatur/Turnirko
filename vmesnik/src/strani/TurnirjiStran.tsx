@@ -646,7 +646,7 @@ export function TurnirObrazecOkno({
   }
 
   return (
-    <ModalnoOkno naslov={urejanje ? 'Uredi turnir' : 'Nov turnir'} onZapri={onZapri}>
+    <ModalnoOkno naslov={urejanje ? 'Osnovni podatki turnirja' : 'Nov turnir'} onZapri={onZapri}>
       <form className="obrazec" onSubmit={obOddaji}>
         <label className="obrazec__polje">
           <span>Ime turnirja *</span>

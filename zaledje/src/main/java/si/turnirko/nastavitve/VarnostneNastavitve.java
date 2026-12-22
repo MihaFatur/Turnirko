@@ -188,6 +188,9 @@ public class VarnostneNastavitve {
                                 "/api/v1/turnirji/*/organizatorji/*",
                                 "/api/v1/lige/*/organizatorji",
                                 "/api/v1/lige/*/organizatorji/*").hasRole("ADMIN")
+                        // dodana kola lige (V86): prazno kolo je organizatorjev nacrt, ne del
+                        // javnega razporeda - tudi GET (lastnistvo preveri LigaStoritev)
+                        .requestMatchers("/api/v1/lige/*/dodatna-kola").hasAnyRole("ADMIN", "ORGANIZATOR")
                         // kode popusta (seznam kaze, koliko je kdo uporabil): samo admin,
                         // tudi branje - pred splosnim "GET je javen"
                         .requestMatchers("/api/v1/kode-popusta", "/api/v1/kode-popusta/**").hasRole("ADMIN")
@@ -236,6 +239,10 @@ public class VarnostneNastavitve {
                         // organizatorjevo delo, ne javni podatek - tudi GET (lastnistvo preveri
                         // MizeStoritev); klic in preklic (/tekme/*/klic) ujame splosno pravilo spodaj
                         .requestMatchers("/api/v1/turnirji/*/mize", "/api/v1/turnirji/*/mize/**")
+                                .hasAnyRole("ADMIN", "ORGANIZATOR")
+                        // prepis izidov v Stupo (V85): delovni seznam organizatorja, tudi GET
+                        // (lastnistvo preveri PrepisStupaStoritev)
+                        .requestMatchers("/api/v1/turnirji/*/prepis-stupa", "/api/v1/turnirji/*/prepis-stupa/**")
                                 .hasAnyRole("ADMIN", "ORGANIZATOR")
                         // podpora klubu (V61): izbira kluba in popust organizatorja sta osebna
                         .requestMatchers("/api/v1/podpora-kluba", "/api/v1/podpora-kluba/**").authenticated()

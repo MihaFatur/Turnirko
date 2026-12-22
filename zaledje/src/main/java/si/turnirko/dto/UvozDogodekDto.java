@@ -15,5 +15,7 @@ public record UvozDogodekDto(
         /* uvozeno tekmovanje v Turnirku (null, ce se ni uvozeno) */
         Long idTurnir,
         Long idLiga,
+        /* turnir, ki se ob tem dogodku VODI v Turnirku (V85) - tak se ne uvaza */
+        Long idVodenega,
         UvozZagonDto zadnjiUvoz
 ) {}

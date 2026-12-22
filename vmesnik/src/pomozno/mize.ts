@@ -72,8 +72,9 @@ export function sprosceneMize(prej: MizaDto[] | undefined, zdaj: MizaDto[]): num
 }
 
 /* Mize z novim opozorilom naprave od prejšnje osvežitve (pisk; lastnik 13. 12. 2026):
-   sodnik je (znova) javil, da igralec ni prišel, ali je igralec dobil 3. ali višji rdeči
-   karton (poziv organizatorju). Vsako javljanje zapiska enkrat; ob odprtju strani ne. */
+   sodnik je (znova) javil, da igralec ni prišel, je poklical organizatorja (lastnik
+   22. 12. 2026) ali je igralec dobil 3. ali višji rdeči karton (poziv organizatorju).
+   Vsako javljanje zapiska enkrat; ob odprtju strani ne. */
 export function novaOpozorila(prej: MizaDto[] | undefined, zdaj: MizaDto[]): number[] {
   if (!prej) return []
   const prejsnji = new Map<string, PotekDto>()
@@ -84,6 +85,9 @@ export function novaOpozorila(prej: MizaDto[] | undefined, zdaj: MizaDto[]): num
     const javljen = (x: PotekDto | undefined) => (x?.niPrisel ? (x.niPriselJavljen ?? 1) : 0)
     const rdeci = (x: PotekDto | undefined, s: 1 | 2) => (s === 1 ? x?.rdeci1 : x?.rdeci2) ?? 0
     if (javljen(p) > javljen(q)) mize.add(miza)
+    // čas klica se ob vsakem pošiljanju naprave malo premakne (zamik ur), zato šteje samo,
+    // ali klic je; po njem ne piskaj
+    if (p.organizatorOb != null && q?.organizatorOb == null) mize.add(miza)
     for (const s of [1, 2] as const) {
       if (rdeci(p, s) >= 3 && rdeci(p, s) > rdeci(q, s)) mize.add(miza)
     }
@@ -105,6 +109,31 @@ export function prisliIgralci(prej: MizaDto[] | undefined, zdaj: MizaDto[]): [nu
     if (manjkal && !p.niPrisel) izid.push([miza, priimek(manjkal)])
   }
   return izid
+}
+
+/* Mize, kjer je sodnik od prejšnje osvežitve preklical klic organizatorja (lastnik
+   22. 12. 2026): zeleno »ni treba priti« in dvojni pisk. Ko organizator pride, sodnik klic
+   zaključi brez preklica in obvestila ni. */
+export function preklicaniKlici(prej: MizaDto[] | undefined, zdaj: MizaDto[]): number[] {
+  if (!prej) return []
+  const klicali = new Set<string>()
+  for (const [kljuc, p] of potekiNaMizah(prej)) if (p.organizatorOb != null) klicali.add(kljuc)
+  const mize = new Set<number>()
+  for (const [kljuc, p, miza] of potekiNaMizah(zdaj)) {
+    if (klicali.has(kljuc) && p.organizatorOb == null && p.organizatorPreklican) mize.add(miza)
+  }
+  return [...mize].sort((a, b) => a - b)
+}
+
+/* Sodniki tekme, ki zdaj čakajo organizatorja: [miza, od kdaj v uri strežnika]. Pri ekipnem
+   srečanju na dveh mizah lahko kličeta obe. */
+export function kliciOrganizatorja(t: TekmaMizeDto): [number, number][] {
+  const klici: [number, number][] = []
+  if (t.miza !== null && t.potek?.organizatorOb != null) klici.push([t.miza, t.potek.organizatorOb])
+  for (const i of t.ekipnoNaMizah?.igre ?? []) {
+    if (i.potek?.organizatorOb != null) klici.push([i.miza, i.potek.organizatorOb])
+  }
+  return klici
 }
 
 /* Poteki naprav na mizah: [ključ tekme, potek, miza, priimek strani]. Tekme ekipnega

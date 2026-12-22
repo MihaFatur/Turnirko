@@ -3,8 +3,11 @@
    Odločitev lastnika: »Preberi več« ne odpelje s strani, ker ima organizator
    med turnirjem odprto mrežo ali vnos rezultata. Predal zato NI modalen — stran
    pod njim ostane uporabna in na namizju se da brati in klikati hkrati. Stoji
-   nad modalnimi okni (z-index), ker ga lahko odpre gumb »?« v oknu. */
+   nad modalnimi okni (z-index), ker ga lahko odpre gumb »?« v oknu. Iz istega
+   razloga je portal v <body>: okno da korenu aplikacije »inert« in predal v njem
+   bi se videl, kliki pa bi šli skozenj v okno pod njim. */
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 
 import { potDoClanka, SkokPomociKontekst } from './Besedilo'
@@ -50,7 +53,7 @@ export function PredalPomoci() {
     .map((id) => najdiClanek(id))
     .filter((c) => c && smeVideti(c, pomoc.jeAdmin))
 
-  return (
+  return createPortal(
     <aside className="pomoc-predal" role="dialog" aria-labelledby="pomoc-predal-naslov">
       <div className="pomoc-predal__glava">
         <div className="pomoc-predal__vrstica">
@@ -113,6 +116,7 @@ export function PredalPomoci() {
           Vsa navodila
         </Link>
       </div>
-    </aside>
+    </aside>,
+    document.body,
   )
 }
