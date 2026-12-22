@@ -477,15 +477,42 @@ public class StatistikaStoritev {
 
         for (int i = 0; i < kandidati.size() && i < POSKUSOV_ZREBA; i++) {
             Long id = kandidati.get(i);
-            Set<Long> nasprotniki = new LinkedHashSet<>(tekmaRepozitorij.nasprotniki(id));
-            nasprotniki.addAll(tekmaSrecanjaRepozitorij.nasprotniki(id));
-            nasprotniki.removeAll(anonimizirani);
-            if (!nasprotniki.isEmpty()) {
-                List<Long> izbira = new ArrayList<>(nasprotniki);
+            List<Long> izbira = javniNasprotniki(id, anonimizirani);
+            if (!izbira.isEmpty()) {
                 return new NakljucniParDto(id, izbira.get(nakljucje.nextInt(izbira.size())));
             }
         }
         return parBrezMedsebojnih();
+    }
+
+    /* Nakljucen nasprotnik za DANEGA igralca ("Drug nasprotnik"): prijavljeni
+       igralec na strani 1 na 1 gleda sebe in ne tujega para.
+
+       Kdor nasprotnikov nima, dobi 404 in ne nadomestnega para - da pade na
+       navadni zreb, odloci vmesnik, ker takrat zamenja tudi napis gumba.
+       "razen" je nasprotnik, ki je ze na zaslonu: brez njega bi gumb vcasih
+       vrnil isti par in bi bil videti pokvarjen. Kadar je edini, ostane. */
+    @Transactional(readOnly = true)
+    public NakljucniParDto nakljucniNasprotnik(Long idIgralec, Long razen) {
+        najdiJavnega(idIgralec);
+        List<Long> izbira = javniNasprotniki(idIgralec,
+                new HashSet<>(igralecRepozitorij.idjiAnonimiziranih()));
+        if (izbira.isEmpty()) {
+            throw new NiNajdenoIzjema("Igralec se nima odigrane tekme.");
+        }
+        if (izbira.size() > 1) {
+            izbira.remove(razen);
+        }
+        return new NakljucniParDto(idIgralec, izbira.get(nakljucje.nextInt(izbira.size())));
+    }
+
+    /* Nasprotniki, s katerimi je igralec ze igral (turnirsko ali ligasko), brez
+       anonimiziranih. */
+    private List<Long> javniNasprotniki(Long idIgralec, Set<Long> anonimizirani) {
+        Set<Long> nasprotniki = new LinkedHashSet<>(tekmaRepozitorij.nasprotniki(idIgralec));
+        nasprotniki.addAll(tekmaSrecanjaRepozitorij.nasprotniki(idIgralec));
+        nasprotniki.removeAll(anonimizirani);
+        return new ArrayList<>(nasprotniki);
     }
 
     /* Kandidati zreba, iz predpomnilnika (vidno v paketu zaradi testa

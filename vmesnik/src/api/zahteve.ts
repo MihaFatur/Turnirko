@@ -893,6 +893,12 @@ export const statistikaApi = {
   /* Naključni par, ki ima za sabo vsaj eno medsebojno tekmo — izbor je na
      strežniku, ker samo ta ve, kdo je s kom že igral. */
   nakljucniPar: () => api.vrni<NakljucniParDto>('/dvoboj/nakljucni'),
+  /* Naključen nasprotnik danega igralca (ta ostane prvi); `razen` izpusti
+     trenutnega. 404, kadar igralec še nima odigrane tekme. */
+  nakljucniNasprotnik: (igralec: number, razen: number | null) =>
+    api.vrni<NakljucniParDto>(
+      `/dvoboj/nakljucni?igralec=${igralec}${razen === null ? '' : `&razen=${razen}`}`,
+    ),
   zadnjeTekme: (koliko = 8) =>
     api.vrni<ZadnjaTekmaDto[]>(`/zadnje-tekme?koliko=${koliko}`),
 }

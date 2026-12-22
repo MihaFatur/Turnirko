@@ -1,116 +1,78 @@
-/* Globalna lestvica igralcev po Turnirko ratingu, z razmerjem
-   zmag in porazov prek vseh dogodkov. Vidna vsem (tudi gostom).
+/* Lestvica igralcev po Turnirko ratingu. Vidna vsem (tudi gostom).
 
-   Na telefonu je vrstica DRUGO drevo in ne ožja tabela: sedem stolpcev se je
-   pri 390 px ali odrezalo ali prelomilo. Tu je vrstica mreža treh stolpcev -
-   mesto, ime z mono vrstico »klub · Z–P · gibanje« in rating kot največja
-   številka ob desnem robu. Stolpec »Δ 30 dni« odpade, ker isto pove gibanje.
+   KATEGORIJE SO VES ČAS VIDNE in vsaka je en klik stran (prenova dec 2026):
+   prej sta bila spol in kategorija skrita v oknu »Filtriraj« in mladi igralci
+   svoje lestvice niso našli. Spol in kategorija sta IZBIRA ENE lestvice in ne
+   filtra - pravila o tem, kaj se odpre, kdo je v kategoriji in kakšen je premik
+   v njej, so v pomozno/lestvica.ts.
 
-   Nad seznamom je ena sama vrstica krmil (gumb »Filtriraj« in izbor
-   razvrstitve), iskanje pa je na telefonu preklopnik ob naslovu strani. Pasova
-   segmentiranih gumbov (spol, tekmovalci/rekreativci) sta odšla v okno z
-   merili: nad tabelo sta bila dve vrsti krmil, preden je gledalec prišel do
-   prvega imena.
+   Izbrana lestvica živi v NASLOVU (?spol=zenske&kategorija=u15), da se jo da
+   deliti in da »← Lestvica« s profila vrne na isto. Naslov se zapiše šele ob
+   izbiri in vedno z replace: gumb Nazaj ne sme hoditi skozi vsako kliknjeno
+   kategorijo. Ista izbira ostane tudi na napravi, za gosta ob vrnitvi.
 
-   SPOL NI FILTER, AMPAK IZBIRA LESTVICE: med moškimi in ženskami ni niti ene
-   obračunane tekme (0 od 91.741), zato sta skali neprimerljivi in skupno mesto
-   ne pomeni ničesar. V oknu je zato izbira natanko ene možnosti (IzbiraEne) —
-   odznačiti se je ne da in »Počisti« je ne odnese —, izbrana lestvica pa
-   stoji ob naslovu, ker med žetoni filtrov ni. Privzeto se odpre lestvica
-   gledalčevega spola, če je gledalec na njej; sicer moška (večja).
+   Na telefonu je vrstica DRUGO drevo in ne ožja tabela: mesto, ime s klubom pod
+   njim in rating s premikom in spremembo ob desnem robu.
 
-   KATEGORIJA JE PRAV TAKO IZBIRA ENE in ne filter z več kljukicami, ker so
-   starostne kategorije VGNEZDENE, ne izključujoče: med člani so vsi
-   tekmovalci ne glede na starost, med U21 vsi razen članov, med U19 vsi
-   razen članov in U21 … Postavka bi imela v skupini več
-   vrednosti hkrati, tega pa SkupinaFiltra namenoma ne pozna. Privzeti so
-   člani, torej vsi razen rekreativcev. Rekreativci so svoja kategorija ne
-   glede na starost in izbrani so SAMO oni — dober rekreativec ne sme med
-   mladinci prehiteti nekoliko slabšega igralca, ki hodi na turnirje NTZS.
-   Izbrana kategorija stoji ob naslovu, tako kot spol. Filter je klub.
-
-   Iskanje po imenu ni skupina filtra, ampak zoži seznam PRED njim — števci ob
-   merilih so tako vedno števci tega, kar gledalec vidi. Iskanje mest NE
-   oštevilči znova (igralec, ki se poišče, mora videti svoje mesto) in teče
-   samo po izbrani lestvici, zato pod seznamom stoji, kje so zadetki z drugih
-   lestvic in zakaj koga sploh ni na nobeni. */
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+   Iskanje vrstice samo poišče in jih NE oštevilči znova (igralec, ki se poišče,
+   mora videti svoje mesto). Teče po izbrani lestvici, zato pod seznamom stoji,
+   kje so zadetki z drugih lestvic in zakaj koga sploh ni na nobeni. */
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
 import { igralciApi, statistikaApi } from '../api/zahteve'
-import type { LestvicaIgralcaDto, Spol, StarostniPas } from '../api/tipi'
-import {
-  IzbiraEne,
-  KrmilaSeznama,
-  useFiltri,
-  type Razvrstitev,
-  type SkupinaFiltra,
-} from '../komponente/Filtri'
-import { IskalnikSeznama, IskanjeTelefona } from '../komponente/IskanjeSeznama'
+import type { LestvicaIgralcaDto, Spol } from '../api/tipi'
+import { IskalnikZLupo, IskanjeTelefona } from '../komponente/IskanjeSeznama'
 import { NapakaPoizvedbe } from '../komponente/NapakaPoizvedbe'
 import { useAvtentikacija } from '../avtentikacija/AvtentikacijaKontekst'
 import { besedeIskanja, ustrezaBesedam } from '../pomozno/iskanje'
-import { kratekKlub } from '../pomozno/oblikovanje'
+import {
+  imeKategorije,
+  izNaslova,
+  izShrambe,
+  KATEGORIJE,
+  odprtaLestvica,
+  vKategoriji,
+  vNaslov,
+  vrsticeLestvice,
+  vShrambo,
+  type IzbranaLestvica,
+  type Kategorija,
+  type VrsticaLestvice,
+} from '../pomozno/lestvica'
+import { kratekKlub, sklonIgralcev } from '../pomozno/oblikovanje'
 import { useNaslovStrani } from '../pomozno/naslovStrani'
 import { useTelefon } from '../pomozno/telefon'
-
-/* Vrstica lestvice z mestom. Mesto se pripne PRED filtriranjem — a samo zato,
-   ker je vrstni red strežnika (v njem odločajo tudi izenačenja po zmagah in
-   abecedi) in ga potrebujeta merilo »Rating« ter izenačenje pri drugih
-   merilih. Gledalcu se ne izpiše: prikazani seznam se oštevilči znova (glej
-   prikazani). */
-interface Vrstica {
-  igralec: LestvicaIgralcaDto
-  mesto: number
-}
 
 const ISKANJE_PO = 'po imenu ali klubu'
 
 /* Koliko zadetkov z drugih lestvic (in brez lestvice) se izpiše pod seznamom. */
 const NAJVEC_DRUGJE = 6
 
+/* Od tod naprej je mesto štirimestno in v ozki stolpec telefona ne gre več. */
+const STIRIMESTNA_LESTVICA = 1000
+
+const SPOLA: Spol[] = ['MOSKI', 'ZENSKI']
 const OZNAKE_SPOLA: Record<Spol, string> = { MOSKI: 'Moški', ZENSKI: 'Ženske' }
 
-type Kategorija = 'CLANI' | 'U21' | 'U19' | 'U17' | 'U15' | 'U13' | 'U11' | 'REKREATIVCI'
+const KLJUC_SHRAMBE = 'turnirko-lestvica'
 
-/* Vrstni red v oknu: od najširše (privzete) kategorije navzdol, rekreativci
-   na koncu, ker niso starost, ampak svoja lestvica. */
-const KATEGORIJE: Kategorija[] = ['CLANI', 'U21', 'U19', 'U17', 'U15', 'U13', 'U11', 'REKREATIVCI']
-
-const OZNAKE_KATEGORIJ: Record<Kategorija, string> = {
-  CLANI: 'Člani',
-  U21: 'U21',
-  U19: 'U19',
-  U17: 'U17',
-  U15: 'U15',
-  U13: 'U13',
-  U11: 'U11',
-  REKREATIVCI: 'Rekreativci',
+function shranjenaLestvica(): Partial<IzbranaLestvica> {
+  try {
+    return izShrambe(localStorage.getItem(KLJUC_SHRAMBE))
+  } catch {
+    /* Zasebni način brskanja: spomina pač ni. */
+    return {}
+  }
 }
 
-/* Mladinski pasovi od najmlajšega navzgor: pas zajame vse do svojega mesta. */
-const MLADINSKI_PASOVI: StarostniPas[] = ['U11', 'U13', 'U15', 'U17', 'U19', 'U21']
-
-const SKUPINE: SkupinaFiltra<Vrstica>[] = [
-  { kljuc: 'klub', oznaka: 'Klub', vrednost: ({ igralec }) => igralec.klub },
-]
-
-/* Ali igralec sodi v kategorijo. Starost je starostni pas, ki ga izpelje
-   strežnik (isti kot pri prijavah na dogodek) — datuma rojstva vmesnik nima in
-   ga tudi ne sme imeti, ker je osebni podatek. Pas je NAJOŽJI, ki mu igralec
-   ustreza, zato U19 zajame U11 … U19 (isto kot filter prijav). Med člani so
-   vsi tekmovalci, tudi veterani in igralci brez letnice; v mladinsko
-   kategorijo pa igralca brez letnice ne uvrstimo, ker ne vemo, da sodi vanjo.
-   Rekreativec je samo med rekreativci (glej uvod). */
-function vKategoriji(igralec: LestvicaIgralcaDto, kategorija: Kategorija): boolean {
-  if (kategorija === 'REKREATIVCI') return igralec.rekreativec
-  if (igralec.rekreativec) return false
-  if (kategorija === 'CLANI') return true
-  const pas = igralec.starostniPas
-  if (pas === null) return false
-  const mesto = MLADINSKI_PASOVI.indexOf(pas)
-  return mesto !== -1 && mesto <= MLADINSKI_PASOVI.indexOf(kategorija)
+function shraniLestvico(izbira: IzbranaLestvica) {
+  try {
+    localStorage.setItem(KLJUC_SHRAMBE, vShrambo(izbira))
+  } catch {
+    /* Brez shrambe se gostu naslednjič odprejo člani - to ni napaka. */
+  }
 }
 
 /* Brez šumnikov in po besedah, kot vsi iskalniki (pomozno/iskanje): »belavic«
@@ -119,148 +81,60 @@ function ustrezaIskanju(igralec: LestvicaIgralcaDto, iskanje: string): boolean {
   return ustrezaBesedam(`${igralec.polnoIme} ${igralec.klub ?? ''}`, besedeIskanja(iskanje))
 }
 
-/* Ista presoja kot skupina »klub« v useFiltri - potrebna je zunaj nje, ker
-   števci kategorije tečejo pred filtrom (glej moznostiKategorije). */
-function ustrezaKlubom(igralec: LestvicaIgralcaDto, klubi: string[] | undefined): boolean {
-  return !klubi || klubi.length === 0 || (igralec.klub !== null && klubi.includes(igralec.klub))
-}
-
-const RAZVRSTITVE: Razvrstitev<Vrstica>[] = [
-  /* Rating je vrstni red strežnika (mesto), ne ponovljena primerjava: tam
-     odloča tudi izenačenje po zmagah in abecedi. */
-  { kljuc: 'rating', oznaka: 'Rating', primerjaj: (a, b) => a.mesto - b.mesto },
-  {
-    kljuc: 'uspesnost',
-    oznaka: 'Uspešnost',
-    primerjaj: (a, b) => uspesnost(b.igralec) - uspesnost(a.igralec) || a.mesto - b.mesto,
-  },
-  {
-    kljuc: 'odigrane',
-    oznaka: 'Odigrane',
-    primerjaj: (a, b) => b.igralec.odigrane - a.igralec.odigrane || a.mesto - b.mesto,
-  },
-]
-
 export function LestvicaStran() {
   useNaslovStrani('Lestvica igralcev')
   const lestvica = useQuery({ queryKey: ['lestvica'], queryFn: statistikaApi.lestvica })
-  const { mojIdIgralec } = useAvtentikacija()
+  const { mojIdIgralec, nalaganje: prijavaSeNalaga } = useAvtentikacija()
   const jeTelefon = useTelefon()
   const [iskanje, nastaviIskanje] = useState('')
-  const [spol, nastaviSpol] = useState<Spol | null>(null)
-  const [kategorija, nastaviKategorijo] = useState<Kategorija>('CLANI')
+  const [parametri, nastaviParametre] = useSearchParams()
 
-  /* Koliko igralcev je na kateri lestvici - za privzetek in za to, ali je
-     izbira spola sploh smiselna. Igralec brez spola (v bazi je obvezen, a tip
-     dopušča null) ne pripada nobeni od obeh lestvic in se ne šteje nikjer. */
-  const steviloNaLestvici = useMemo(() => {
-    const stevci: Record<Spol, number> = { MOSKI: 0, ZENSKI: 0 }
-    for (const v of lestvica.data ?? []) {
-      if (v.spol !== null) stevci[v.spol]++
-    }
-    return stevci
-  }, [lestvica.data])
+  /* Dokler ni znano, ali je gledalec sam na lestvici (nalaga se lestvica ali
+     prijava), izbire ni - privzeta bi po nalaganju preskočila na njegovo. */
+  const izbira = useMemo<IzbranaLestvica | null>(() => {
+    if (!lestvica.data || prijavaSeNalaga) return null
+    const jaz = lestvica.data.find((v) => v.idIgralca === mojIdIgralec)
+    return odprtaLestvica(izNaslova(parametri), jaz, shranjenaLestvica())
+  }, [lestvica.data, prijavaSeNalaga, mojIdIgralec, parametri])
 
-  /* Privzeti spol: gledalčev, če je na lestvici; sicer moška (večja), razen
-     kadar moških na lestvici ni. Izbira ene od dveh lestvic kot "prve" je
-     neizogibna, zato naj bo gledalčeva. */
-  const izbraniSpol: Spol = spol
-    ?? (lestvica.data ?? []).find((v) => v.idIgralca === mojIdIgralec)?.spol
-    ?? (steviloNaLestvici.MOSKI > 0 || steviloNaLestvici.ZENSKI === 0 ? 'MOSKI' : 'ZENSKI')
+  /* Nova lestvica se pokaže od začetka: kdor s 700. mesta članov izbere U15, bi
+     sicer pristal na njenem dnu. Samo ob izbiri - ob vrnitvi s profila drsenje
+     vrne brskalnik. Navzdol se ne premakne: kdor je še pri naslovu, tam ostane.
+     Odmik pod glavo in trakom nosi scroll-margin v slog.css. */
+  const vsebina = useRef<HTMLDivElement>(null)
+  const skociNaZacetek = useRef(false)
+  useLayoutEffect(() => {
+    if (!skociNaZacetek.current) return
+    skociNaZacetek.current = false
+    const prej = window.scrollY
+    vsebina.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    if (window.scrollY > prej) window.scrollTo({ top: prej, behavior: 'instant' })
+  }, [izbira])
 
-  /* Igralci ene lestvice. Mesto se pripne TU, ker je mesto na svoji lestvici
-     in ne v skupnem seznamu obeh spolov. */
-  const izbranaLestvica = useMemo(
-    () =>
-      (lestvica.data ?? [])
-        .filter((v) => v.spol === izbraniSpol)
-        .map((igralec, indeks) => ({ igralec, mesto: indeks + 1 })),
-    [lestvica.data, izbraniSpol],
+  const izberi = (nova: IzbranaLestvica) => {
+    skociNaZacetek.current = true
+    shraniLestvico(nova)
+    nastaviParametre(vNaslov(nova), { replace: true })
+  }
+
+  /* Mesta se določijo PRED iskanjem (glej uvod). */
+  const vrstice = useMemo(
+    () => (izbira ? vrsticeLestvice(lestvica.data ?? [], izbira) : []),
+    [lestvica.data, izbira],
   )
-
-  /* Izbrana kategorija. Mesto ostane mesto na lestvici spola - po njem teče
-     samo razvrščanje, izpiše se oštevilčenje prikazanega (glej prikazani). */
-  const lestvicaKategorije = useMemo(
-    () => izbranaLestvica.filter(({ igralec }) => vKategoriji(igralec, kategorija)),
-    [izbranaLestvica, kategorija],
-  )
-
-  const najdeni = useMemo(
-    () => lestvicaKategorije.filter(({ igralec }) => ustrezaIskanju(igralec, iskanje)),
-    [lestvicaKategorije, iskanje],
-  )
-
-  const filtri = useFiltri(najdeni, SKUPINE, RAZVRSTITVE)
-
-  /* Števci v oknu so navzkrižni kot pri skupinah filtra: kategorija šteje ob
-     izbranem spolu, iskanju in klubih, spol pa ob izbrani kategoriji. Brez
-     tega bi okno ob »Člani 1180« pod spolom kazalo »Moški 1250« (z
-     rekreativci) in številki bi si nasprotovali. Kategorija brez zadetkov
-     odpade, razen izbrane - ta mora ostati vidna, da se jo da zamenjati. */
-  const izbraniKlubi = filtri.izbor.klub
-  const moznostiKategorije = useMemo(() => {
-    const vSeznamu = izbranaLestvica.filter(
-      ({ igralec }) => ustrezaIskanju(igralec, iskanje) && ustrezaKlubom(igralec, izbraniKlubi),
-    )
-    return KATEGORIJE.map((k) => ({
-      vrednost: k,
-      napis: OZNAKE_KATEGORIJ[k],
-      stevec: vSeznamu.filter(({ igralec }) => vKategoriji(igralec, k)).length,
-    })).filter((m) => m.stevec > 0 || m.vrednost === kategorija)
-  }, [izbranaLestvica, iskanje, izbraniKlubi, kategorija])
-
-  /* Izbira kategorije je smiselna, kadar lestvica spola pozna kaj drugega kot
-     člane - merilo je cela lestvica, ne zožena (isto kot pri skupinah). */
-  const imaKategorije = useMemo(
-    () =>
-      KATEGORIJE.some(
-        (k) => k !== 'CLANI' && izbranaLestvica.some(({ igralec }) => vKategoriji(igralec, k)),
-      ),
-    [izbranaLestvica],
-  )
-
-  const steviloVKategoriji = useMemo(() => {
-    const stevci: Record<Spol, number> = { MOSKI: 0, ZENSKI: 0 }
-    for (const v of lestvica.data ?? []) {
-      if (v.spol !== null && vKategoriji(v, kategorija)) stevci[v.spol]++
-    }
-    return stevci
-  }, [lestvica.data, kategorija])
-
-  /* Številka je mesto v tem, kar gledalec gleda: na izbrani lestvici (spol in
-     kategorija), ob izbranem filtru (klub) in po izbrani razvrstitvi. Filter
-     »U19«, ki se je začel pri 35., je bral kot izsek sredine lestvice — koliko
-     mladincev je pred tem igralcem, je bilo treba šteti na roke; »4. po
-     uspešnosti« pa ni »4. po ratingu«.
-
-     ISKANJE pa ne oštevilči znova: vrstico le poišče. Prej je bil vsak najdeni
-     igralec »1.« in svojega mesta ni izvedel, čeprav je prav po to prišel.
-     Zato se mesta štejejo na seznamu brez iskanja. Globalno mesto ostane v
-     vrstici (Vrstica), ker po njem teče razvrščanje. */
-  const ustrezaFiltrom = filtri.ustreza
-  const mestaBrezIskanja = useMemo(() => {
-    const merilo = RAZVRSTITVE.find((r) => r.kljuc === filtri.razvrstitev)
-    const vrsta = lestvicaKategorije.filter((v) => ustrezaFiltrom(v))
-    if (merilo) vrsta.sort(merilo.primerjaj)
-    return new Map(vrsta.map(({ igralec }, indeks) => [igralec.idIgralca, indeks + 1]))
-  }, [lestvicaKategorije, ustrezaFiltrom, filtri.razvrstitev])
-  const prikazani = useMemo(
-    () =>
-      filtri.prikazani.map(({ igralec }) => ({
-        igralec,
-        mesto: mestaBrezIskanja.get(igralec.idIgralca) ?? 0,
-      })),
-    [filtri.prikazani, mestaBrezIskanja],
+  const prikazane = useMemo(
+    () => vrstice.filter(({ igralec }) => ustrezaIskanju(igralec, iskanje)),
+    [vrstice, iskanje],
   )
 
   /* Iskanje teče po izbrani lestvici. Igralka na moški, rekreativec med člani
      ali kdo izven izbrane kategorije bi dobil »ni zadetkov« in sklepal, da ga
      ni — zato pod seznamom stoji, na kateri lestvici je, z mestom na njej in
-     gumbom, ki jo odpre. Mesto je po ratingu (vrstni red strežnika). */
+     gumbom, ki jo odpre. */
   const drugje = useMemo(() => {
     const vse = lestvica.data ?? []
     if (besedeIskanja(iskanje).length === 0) return []
-    const vIzbrani = new Set(lestvicaKategorije.map(({ igralec }) => igralec.idIgralca))
+    const vIzbrani = new Set(vrstice.map(({ igralec }) => igralec.idIgralca))
     return vse
       .filter((v) => v.spol !== null && !vIzbrani.has(v.idIgralca) && ustrezaIskanju(v, iskanje))
       .slice(0, NAJVEC_DRUGJE)
@@ -272,12 +146,12 @@ export function LestvicaStran() {
             .findIndex((v) => v.idIgralca === igralec.idIgralca) + 1
         return { igralec, spol: igralec.spol as Spol, kategorija: kat, mesto }
       })
-  }, [lestvica.data, lestvicaKategorije, iskanje])
+  }, [lestvica.data, vrstice, iskanje])
 
   /* Koga ni na NOBENI lestvici: še nima ratinga ali pa 18 mesecev ni igral.
      Šifrant igralcev (javni zapis) se naloži šele, ko iskanje nikjer nič ne
      najde — sicer ga ta stran ne potrebuje. */
-  const nikjer = najdeni.length === 0 && drugje.length === 0 && besedeIskanja(iskanje).length > 0
+  const nikjer = prikazane.length === 0 && drugje.length === 0 && besedeIskanja(iskanje).length > 0
   const sifrant = useQuery({
     queryKey: ['igralci'],
     queryFn: igralciApi.seznam,
@@ -297,142 +171,54 @@ export function LestvicaStran() {
       .slice(0, NAJVEC_DRUGJE)
   }, [nikjer, sifrant.data, iskanje, lestvica.data])
 
-  /* Obseg izbrane lestvice: spol IN kategorija. Kategorija je izbira kot
-     spol (glej uvod), zato "vseh" ni cela lestvica spola - ob U19 bi se
-     "prikazanih 230 od 1180" bralo kot filter, ki ga med žetoni ni. */
-  const naLestviciSpola = izbranaLestvica.length
-  const vseh = lestvicaKategorije.length
-  const klubov = useMemo(
-    () =>
-      new Set(lestvicaKategorije.map(({ igralec }) => igralec.klub).filter((v) => v !== null))
-        .size,
-    [lestvicaKategorije],
-  )
+  const sklon = izbira?.spol === 'ZENSKI' ? sklonIgralk : sklonIgralcev
+  const stevec = vrstice.length > 0 ? `${vrstice.length} ${sklon(vrstice.length)}` : null
 
-  /* Ali gledalec gleda izsek ali celo lestvico. Od tega je odvisen števec ob
-     naslovu: dokler ni zoženo, je "Prikazanih 1703 od 1703" prazna poved in
-     namesto nje pove obseg lestvice (igralci, klubi). Merilo je isto na obeh
-     širinah. Spol in kategorija se ne štejeta: sta izbira lestvice in ne izsek
-     iz nje. */
-  const zozeno = filtri.steviloIzbranih > 0 || iskanje.trim() !== ''
-
-  const sklon = izbraniSpol === 'ZENSKI' ? sklonIgralk : sklonIgralcev
-
-  /* Izbrana lestvica stoji ob naslovu in ne med žetoni: žeton se da
-     odstraniti, lestvica pa je vedno natanko ena. Kategorija se izpiše tudi,
-     kadar je privzeta - »Člani« pove, da rekreativcev v seznamu ni.
-     Na telefonu število klubov odpade — ob spolu se je števec pri 375 px
-     odrezal sredi besede. Iz istega razloga tam kategorija ni v števcu, ampak
-     je naslov seznama (glej izris za telefon), izsek pa je »110 od 121« brez
-     »prikazanih« (kot na seznamih turnirjev in lig): »Moški · Rekreativci ·
-     prikazanih 110 od 121« je 320 px, ob naslovu pa jih je 230. */
-  const stevecLestvice = jeTelefon
-    ? `${OZNAKE_SPOLA[izbraniSpol]} · ` +
-      (zozeno ? `${prikazani.length} od ${vseh}` : `${vseh} ${sklon(vseh)}`)
-    : `${OZNAKE_SPOLA[izbraniSpol]} · ${OZNAKE_KATEGORIJ[kategorija]} · ` +
-      (zozeno
-        ? `prikazanih ${prikazani.length} od ${vseh}`
-        : `${vseh} ${sklon(vseh)} · ${klubov} ${sklonKlubov(klubov)}`)
-
-  /* Obe lestvici morata obstajati, sicer ni česa izbirati (isto pravilo kot
-     skupina filtra z eno samo vrednostjo). */
-  const izbiraSpola =
-    steviloNaLestvici.MOSKI > 0 && steviloNaLestvici.ZENSKI > 0 ? (
-      <IzbiraEne
-        oznaka="Spol"
-        moznosti={(['MOSKI', 'ZENSKI'] as Spol[]).map((v) => ({
-          vrednost: v,
-          napis: OZNAKE_SPOLA[v],
-          stevec: steviloVKategoriji[v],
-        }))}
-        izbrana={izbraniSpol}
-        naIzbiro={(v) => nastaviSpol(v as Spol)}
-      />
-    ) : null
-
-  /* Izbrana kategorija, ki ni privzeta, ohrani izbiro vidno tudi takrat, ko
-     je lestvica drugega spola nima - sicer se iz prazne kategorije ne bi dalo
-     vrniti. */
-  const izbiraKategorije =
-    imaKategorije || kategorija !== 'CLANI' ? (
-      <IzbiraEne
-        oznaka="Kategorija"
-        moznosti={moznostiKategorije}
-        izbrana={kategorija}
-        naIzbiro={(v) => nastaviKategorijo(v as Kategorija)}
-      />
-    ) : null
-
-  const krmila = (
-    <KrmilaSeznama
-      stanje={filtri}
-      razvrstitve={RAZVRSTITVE}
-      naslovOkna="Lestvica"
-      imeZadetkov={sklon}
-      vOknu={
-        izbiraSpola || izbiraKategorije ? (
-          <>
-            {izbiraSpola}
-            {izbiraKategorije}
-          </>
-        ) : undefined
-      }
+  const izbirnikSpola = (
+    <IzbirnikSpola
+      spol={izbira?.spol ?? null}
+      naIzbiro={(spol) => izbira && izberi({ ...izbira, spol })}
     />
   )
-
-  const opisTabele =
-    `Lestvica igralcev po Turnirko ratingu — ${OZNAKE_SPOLA[izbraniSpol]}, ` +
-    OZNAKE_KATEGORIJ[kategorija] +
-    (filtri.zetoni.length > 0
-      ? `; izbrano: ${filtri.zetoni.map((z) => `${z.oznaka} ${z.napis}`).join(', ')}`
-      : '')
+  const trakKategorij = (
+    <TrakKategorij
+      izbira={izbira}
+      telefon={jeTelefon}
+      naIzbiro={(kategorija) => izbira && izberi({ ...izbira, kategorija })}
+    />
+  )
 
   /* Stanja, ki jih rišemo enako na obeh širinah. */
   const stanje = (
     <>
       <NapakaPoizvedbe poizvedba={lestvica} kaj="lestvice" />
-      {lestvica.isPending && <p className="obvestilo">Nalaganje …</p>}
+      {(lestvica.isPending || (lestvica.data && !izbira)) && (
+        <p className="obvestilo">Nalaganje …</p>
+      )}
 
       {lestvica.data && lestvica.data.length === 0 && (
         <p className="obvestilo">Še ni igralcev.</p>
       )}
 
-      {naLestviciSpola > 0 && prikazani.length === 0 && (
+      {izbira && lestvica.data && lestvica.data.length > 0 && vrstice.length === 0 && (
         <p className="obvestilo">
-          {vseh === 0 ? (
-            <>
-              V kategoriji {OZNAKE_KATEGORIJ[kategorija]} ni {sklon(0)}.{' '}
-              {kategorija !== 'CLANI' && (
-                <button
-                  type="button"
-                  className="povezava-gumb"
-                  onClick={() => nastaviKategorijo('CLANI')}
-                >
-                  Pokaži člane
-                </button>
-              )}
-            </>
-          ) : najdeni.length === 0 ? (
-            drugje.length > 0 ? (
-              'Na tej lestvici ni zadetkov.'
-            ) : brezLestvice.length > 0 ? (
-              'Na lestvici ni zadetkov.'
-            ) : sifrant.isFetching ? (
-              'Iščem …'
-            ) : (
-              'Iskanju ne ustreza noben igralec.'
-            )
-          ) : (
-            <>
-              Izbranim merilom ne ustreza noben igralec.{' '}
-              <button type="button" className="povezava-gumb" onClick={filtri.pocisti}>
-                Počisti filtre
-              </button>
-            </>
+          V kategoriji {imeKategorije(izbira.kategorija, izbira.spol)} ni {sklon(0)}.{' '}
+          {izbira.kategorija !== 'CLANI' && (
+            <button
+              type="button"
+              className="povezava-gumb"
+              onClick={() => izberi({ ...izbira, kategorija: 'CLANI' })}
+            >
+              Pokaži {izbira.spol === 'ZENSKI' ? 'članice' : 'člane'}
+            </button>
           )}
         </p>
       )}
     </>
+  )
+
+  const brezZadetkov = vrstice.length > 0 && prikazane.length === 0 && (
+    <p className="lestvica__brez-zadetkov">V tej kategoriji ni zadetkov.</p>
   )
 
   /* Pod seznamom: zadetki iskanja z drugih lestvic (z mestom na njej in
@@ -443,7 +229,7 @@ export function LestvicaStran() {
       {drugje.length > 0 && (
         <>
           <h3 className="podnaslov-sekcije">
-            {prikazani.length > 0 ? 'Tudi na drugih lestvicah' : 'Najdeno na drugih lestvicah'}
+            {prikazane.length > 0 ? 'Tudi na drugih lestvicah' : 'Najdeno na drugih lestvicah'}
           </h3>
           <ul className="lestvica-namig__seznam">
             {drugje.map(({ igralec, spol: s, kategorija: k, mesto }) => (
@@ -453,16 +239,13 @@ export function LestvicaStran() {
                     {igralec.polnoIme}
                   </Link>
                   <span className="lestvica-namig__meta">
-                    {OZNAKE_SPOLA[s]} · {OZNAKE_KATEGORIJ[k]} · {mesto}.{' '}mesto
+                    {OZNAKE_SPOLA[s]} · {imeKategorije(k, s)} · {mesto}.{' '}mesto
                   </span>
                 </span>
                 <button
                   type="button"
                   className="gumb gumb--majhen"
-                  onClick={() => {
-                    nastaviSpol(s)
-                    nastaviKategorijo(k)
-                  }}
+                  onClick={() => izberi({ spol: s, kategorija: k })}
                 >
                   Pokaži lestvico
                 </button>
@@ -498,167 +281,157 @@ export function LestvicaStran() {
     </div>
   )
 
+  const razlaga = (
+    <Link to="/o-ratingu" className="lestvica__razlaga">
+      Kako se računa rating in kdo je na lestvici →
+    </Link>
+  )
+
   if (jeTelefon) {
     return (
+      /* Trak kategorij in seznam sta otroka ISTEGA elementa: lepljiv trak se
+         drži le, dokler je na zaslonu njegov neposredni ovoj. */
       <section className="stran-mobi--lestvica">
-        <div>
-          <div className="naslov-mobi__vrsta naslov-mobi__vrsta--iskanje">
-            <h1 className="naslov-mobi naslov-mobi--seznam">Lestvica</h1>
-            <IskanjeTelefona iskanje={iskanje} naIskanje={nastaviIskanje} poCem={ISKANJE_PO} />
+        <div className="lestvica-glava-mobi">
+          <h1 className="naslov-mobi naslov-mobi--seznam">Lestvica</h1>
+          <div className="lestvica-glava-mobi__desno">
+            {izbirnikSpola}
+            <IskanjeTelefona
+              iskanje={iskanje}
+              naIskanje={nastaviIskanje}
+              poCem={ISKANJE_PO}
+              oznakaLupe="Išči igralca ali klub"
+            />
           </div>
-
-          {naLestviciSpola > 0 && krmila}
         </div>
 
-        <div>
-          {/* Brez črte: krmila tik nad naslovom sodijo k istemu seznamu.
-              Naslov je izbrana kategorija: »Lestvica« stoji že v h1 tik nad
-              njim, kategorija pa v števcu ob spolu ni imela prostora. */}
-          <div className="naslovna-mobi naslovna-mobi--brez-crte">
-            <h2>{OZNAKE_KATEGORIJ[kategorija]}</h2>
-            {lestvica.data && (
-              <span className="naslovna-mobi__stevec naslovna-mobi__stevec--drobno">
-                {stevecLestvice}
-              </span>
-            )}
-          </div>
+        {trakKategorij}
 
-          {stanje}
+        <div className="lestvica-vsebina-mobi" ref={vsebina}>
+          {stevec && (
+            <div className="lestvica-vsebina-mobi__glava">
+              <span>{stevec}</span>
+              <span>rating, 30 dni</span>
+            </div>
+          )}
 
-          {prikazani.length > 0 && (
-            <div className="lestvica-mobi lestvica-mobi--globalna">
-              {prikazani.map(({ igralec, mesto }) => (
+          <div className="lestvica-vsebina-mobi__odmik">{stanje}</div>
+
+          {prikazane.length > 0 && (
+            <div
+              className={
+                'lestvica-mobi lestvica-mobi--globalna' +
+                (vrstice.length >= STIRIMESTNA_LESTVICA ? ' lestvica-mobi--stirimestna' : '')
+              }
+            >
+              {prikazane.map((vrstica) => (
                 <VrsticaLestviceMobi
-                  key={igralec.idIgralca}
-                  igralec={igralec}
-                  mesto={mesto}
-                  jaz={igralec.idIgralca === mojIdIgralec}
+                  key={vrstica.igralec.idIgralca}
+                  vrstica={vrstica}
+                  jaz={vrstica.igralec.idIgralca === mojIdIgralec}
                 />
               ))}
             </div>
           )}
 
-          {namigIskanja}
-        {prikazani.length > 0 && (
-          <p className="lestvica__razlaga">
-            <Link to="/o-ratingu">Kako se računa rating in kdo je na lestvici →</Link>
-          </p>
-        )}
+          <div className="lestvica-vsebina-mobi__odmik">
+            {brezZadetkov}
+            {namigIskanja}
+            {izbira && <p className="lestvica__dno">{razlaga}</p>}
+          </div>
         </div>
       </section>
     )
   }
 
   return (
-    <section>
-      {/* Glave strani (nadnaslov, naslov, uvod) ni: kje smo, pove navigacija.
-          Iskanje in števci tudi ne stojijo več v svojem pasu nad seznamom:
-          zavzeli so 380 px stolpca in prvo vrstico razvrstitve potisnili
-          nizko, čeprav sta oba krmilo TE tabele. Zdaj sta v njeni naslovni
-          vrstici — iskalnik skrajno desno in pod njim števec, isti par kot v
-          seznamu prijav (DogodekStran). */}
-      <div>
-        <div className="naslovna-vrstica naslovna-vrstica--brez-crte">
-          <h2>Lestvica</h2>
-          <div className="naslovna-vrstica__desno naslovna-vrstica__desno--iskanje">
-            <IskalnikSeznama
-              iskanje={iskanje}
-              naIskanje={nastaviIskanje}
-              poCem={ISKANJE_PO}
-              stevec={lestvica.data ? stevecLestvice : null}
-            />
-          </div>
-        </div>
+    <section className="stran-lestvica">
+      <div className="lestvica-naslovna">
+        <h1>Lestvica</h1>
+        <IskalnikZLupo
+          iskanje={iskanje}
+          naIskanje={nastaviIskanje}
+          poCem={ISKANJE_PO}
+          namestnik="Ime ali klub"
+        />
+      </div>
 
-        {naLestviciSpola > 0 && krmila}
+      <div className="lestvica-izbira">
+        {izbirnikSpola}
+        {trakKategorij}
+      </div>
 
+      <div className="lestvica-vsebina" ref={vsebina}>
         {stanje}
 
-        {prikazani.length > 0 && (
-          <div className="tabela-ovoj lestvica-ovoj">
-            <table className="tabela lestvica--globalna">
-              <caption className="samo-za-bralnik">{opisTabele}</caption>
-              {/* Fiksne širine stolpcev: dolgo ime in dolg klub se odrežeta,
-                  namesto da bi prelomila vrstico ali potisnila številke. */}
-              <colgroup>
-                <col className="lestvica__stolpec--mesto" />
-                <col className="lestvica__stolpec--gibanje" />
-                <col className="lestvica__stolpec--igralec" />
-                <col className="lestvica__stolpec--klub" />
-                <col className="lestvica__stolpec--izid" />
-                <col className="lestvica__stolpec--rating" />
-                <col className="lestvica__stolpec--delta" />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th scope="col" className="lestvica__mesto">#</th>
-                  <th scope="col" className="lestvica__gibanje">Gib.</th>
-                  <th scope="col">Igralec</th>
-                  <th scope="col">Klub</th>
-                  <th scope="col" className="lestvica__stevilka lestvica__izid-glava">
-                    Z – P
-                  </th>
-                  <th scope="col" className="lestvica__rating">Rating</th>
-                  <th scope="col" className="lestvica__delta">Δ 30 dni</th>
-                </tr>
-              </thead>
-              <tbody>
-                {prikazani.map(({ igralec, mesto }) => {
-                  const gib = gibanje(igralec.premik)
-                  const delta = spremembaRatinga(igralec.spremembaRatinga)
-                  return (
-                    <tr
-                      key={igralec.idIgralca}
-                      className={
-                        igralec.idIgralca === mojIdIgralec ? 'lestvica__vrstica--jaz' : undefined
-                      }
-                    >
-                      {/* Prva tri mesta so modra - edini poudarek v stolpcu mest. */}
-                      <td
-                        className={
-                          'lestvica__mesto' + (mesto <= 3 ? ' lestvica__mesto--vrh' : '')
-                        }
-                      >
-                        {mesto}
-                      </td>
-                      {/* Puščica ni edini nosilec pomena: barvo podvoji opis. */}
-                      <td className={`lestvica__gibanje lestvica__gibanje--${gib.smer}`}>
-                        <span aria-label={gib.opis}>{gib.zapis}</span>
-                      </td>
-                      <td className="lestvica__igralec">
-                        <Link to={`/igralci/${igralec.idIgralca}/profil`} className="lestvica__ime">
-                          {igralec.polnoIme}
-                        </Link>
-                      </td>
-                      <td className="lestvica__klub">{igralec.klub ?? '—'}</td>
-                      {/* Zmage in porazi nista dve številki eno za drugo,
-                          ampak stolpca ob ločilu: pomišljaj stoji na isti
-                          navpičnici v vseh vrsticah, sicer se "12 – 3" in
-                          "9 – 11" zamakneta in stolpca ni več mogoče brati
-                          navzdol. */}
-                      <td className="lestvica__stevilka">
-                        <span className="lestvica__izid">
-                          <span className="lestvica__zmage">{igralec.zmage}</span>
-                          <span className="lestvica__locilo">–</span>
-                          <span className="lestvica__porazi">{igralec.porazi}</span>
-                        </span>
-                      </td>
-                      <td className="lestvica__rating">{igralec.rating ?? '—'}</td>
-                      <td className={`lestvica__delta lestvica__delta--${delta.smer}`}>
-                        {delta.zapis}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+        {izbira && vrstice.length > 0 && (
+          <table className="tabela lestvica--globalna">
+            <caption className="samo-za-bralnik">
+              Lestvica igralcev po Turnirko ratingu — {OZNAKE_SPOLA[izbira.spol]},{' '}
+              {imeKategorije(izbira.kategorija, izbira.spol)}
+            </caption>
+            {/* Fiksne širine stolpcev: dolgo ime in dolg klub se odrežeta,
+                namesto da bi prelomila vrstico ali potisnila številke. */}
+            <colgroup>
+              <col className="lestvica__stolpec--mesto" />
+              <col className="lestvica__stolpec--gibanje" />
+              <col />
+              <col className="lestvica__stolpec--klub" />
+              <col className="lestvica__stolpec--rating" />
+              <col className="lestvica__stolpec--delta" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col" className="lestvica__mesto">Mesto</th>
+                <th scope="col" className="lestvica__gibanje">Premik</th>
+                <th scope="col">Igralec</th>
+                <th scope="col">Klub</th>
+                <th scope="col" className="lestvica__rating">Rating</th>
+                <th scope="col" className="lestvica__delta">30 dni</th>
+              </tr>
+            </thead>
+            <tbody>
+              {prikazane.map(({ igralec, mesto, premik }) => {
+                const gib = gibanje(premik)
+                const delta = spremembaRatinga(igralec.spremembaRatinga)
+                return (
+                  <tr
+                    key={igralec.idIgralca}
+                    className={
+                      igralec.idIgralca === mojIdIgralec ? 'lestvica__vrstica--jaz' : undefined
+                    }
+                  >
+                    {/* Prva tri mesta so modra - edini poudarek v stolpcu mest. */}
+                    <td className={'lestvica__mesto' + (mesto <= 3 ? ' lestvica__mesto--vrh' : '')}>
+                      {mesto}
+                    </td>
+                    {/* Puščica ni edini nosilec pomena: barvo podvoji opis. */}
+                    <td className={`lestvica__gibanje lestvica__gibanje--${gib.smer}`}>
+                      <span aria-label={gib.opis}>{gib.zapis}</span>
+                    </td>
+                    <td className="lestvica__igralec">
+                      <Link to={`/igralci/${igralec.idIgralca}/profil`} className="lestvica__ime">
+                        {igralec.polnoIme}
+                      </Link>
+                    </td>
+                    <td className="lestvica__klub">{igralec.klub ?? '—'}</td>
+                    <td className="lestvica__rating">{igralec.rating ?? '—'}</td>
+                    <td className={`lestvica__delta lestvica__delta--${delta.smer}`}>
+                      {delta.zapis}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
         )}
 
+        {brezZadetkov}
         {namigIskanja}
-        {prikazani.length > 0 && (
-          <p className="lestvica__razlaga">
-            <Link to="/o-ratingu">Kako se računa rating in kdo je na lestvici →</Link>
+        {izbira && (
+          <p className="lestvica__dno">
+            <span>{stevec}</span>
+            {razlaga}
           </p>
         )}
       </div>
@@ -666,53 +439,117 @@ export function LestvicaStran() {
   )
 }
 
-/* Vrstica lestvice na telefonu: mesto, ime s klubom v isti vrsti in rating
-   kot največja številka ob desnem robu. Izkupička in premika ni (odločitev
-   lastnika, okt 2026): druga mono vrstica je vsako vrstico podvojila po
-   višini, gledalec pa na lestvici išče ime in rating — oboje je na namizju
-   in v profilu. */
-function VrsticaLestviceMobi({
-  igralec,
-  mesto,
-  jaz,
+/* Spol je pravi <select>: dve možnosti, od katerih je vedno izbrana ena, na
+   telefonu pa odpre izbirnik naprave. Dokler izbire ni, je prazen in ne
+   »Moški« - napis bi igralki po nalaganju preskočil. */
+function IzbirnikSpola({
+  spol,
+  naIzbiro,
 }: {
-  igralec: LestvicaIgralcaDto
-  mesto: number
-  jaz: boolean
+  spol: Spol | null
+  naIzbiro: (spol: Spol) => void
 }) {
   return (
-    <div
-      className={
-        'lestvica-mobi__vrstica' + (jaz ? ' lestvica-mobi__vrstica--jaz' : '')
-      }
-    >
-      <span
-        className={
-          'lestvica-mobi__mesto' + (mesto <= 3 ? ' lestvica-mobi__mesto--vrh' : '')
-        }
+    <div className="lestvica-spol">
+      <select
+        aria-label="Spol"
+        value={spol ?? ''}
+        disabled={spol === null}
+        onChange={(dogodek) => naIzbiro(dogodek.target.value as Spol)}
       >
-        {mesto}
-      </span>
-      {/* Ime se nikoli ne odreže, klub pa: kadar ne gre ves, ga odreže
-          tropičje, kadar imenu ostane premalo prostora, gre pod ime (pravilo
-          je v slog.css). Igralec brez kluba ima samo ime - samotna »—« ob
-          imenu bi se brala kot del imena. */}
-      <span className="lestvica-mobi__igralec">
-        <Link to={`/igralci/${igralec.idIgralca}/profil`} className="lestvica-mobi__ime">
-          {igralec.polnoIme}
-        </Link>
-        {igralec.klub && (
-          <span className="lestvica-mobi__klub">{kratekKlub(igralec.klub)}</span>
-        )}
-      </span>
-      <span className="lestvica-mobi__rating">{igralec.rating ?? '—'}</span>
+        {spol === null && <option value="" />}
+        {SPOLA.map((s) => (
+          <option key={s} value={s}>
+            {OZNAKE_SPOLA[s]}
+          </option>
+        ))}
+      </select>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M5 9l7 7 7-7" />
+      </svg>
     </div>
   )
 }
 
-/* Delež zmag; kdor še ni igral, gre na konec seznama in ne na vrh. */
-function uspesnost(igralec: LestvicaIgralcaDto): number {
-  return igralec.odigrane > 0 ? igralec.zmage / igralec.odigrane : -1
+/* Vedno vseh osem kategorij, tudi praznih: trak, ki se ob zamenjavi spola
+   preuredi, bi gledalcu gumb umaknil izpod prsta. */
+function TrakKategorij({
+  izbira,
+  telefon,
+  naIzbiro,
+}: {
+  izbira: IzbranaLestvica | null
+  telefon: boolean
+  naIzbiro: (kategorija: Kategorija) => void
+}) {
+  const spol = izbira?.spol ?? 'MOSKI'
+  return (
+    <div
+      role="group"
+      aria-label="Kategorija"
+      className={'lestvica-trak' + (telefon ? ' lestvica-trak--telefon' : '')}
+    >
+      {KATEGORIJE.map((k) => {
+        const polno = imeKategorije(k, spol)
+        const kratko = imeKategorije(k, spol, true)
+        return (
+          <button
+            key={k}
+            type="button"
+            className="lestvica-trak__gumb"
+            aria-pressed={izbira?.kategorija === k}
+            aria-label={polno}
+            disabled={izbira === null}
+            onClick={() => naIzbiro(k)}
+          >
+            {telefon || polno === kratko ? (
+              kratko
+            ) : (
+              /* Katero ime se vidi, pove širina (slog.css), ne naprava. */
+              <>
+                <span className="lestvica-trak__dolgo">{polno}</span>
+                <span className="lestvica-trak__kratko">{kratko}</span>
+              </>
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/* Vrstica na telefonu. Ime se nikoli ne odreže (raje se prelomi), klub pod njim
+   pa; igralec brez kluba ima samo ime. Kadar premika ni, se ne izpiše nič:
+   »– +21« se bere kot minus. */
+function VrsticaLestviceMobi({ vrstica, jaz }: { vrstica: VrsticaLestvice; jaz: boolean }) {
+  const { igralec, mesto, premik } = vrstica
+  const gib = gibanje(premik)
+  const delta = spremembaRatinga(igralec.spremembaRatinga)
+  return (
+    <div className={'lestvica-mobi__vrstica' + (jaz ? ' lestvica-mobi__vrstica--jaz' : '')}>
+      <span className={'lestvica-mobi__mesto' + (mesto <= 3 ? ' lestvica-mobi__mesto--vrh' : '')}>
+        {mesto}
+      </span>
+      <span className="lestvica-mobi__igralec">
+        <Link to={`/igralci/${igralec.idIgralca}/profil`} className="lestvica-mobi__ime">
+          {igralec.polnoIme}
+        </Link>
+        {igralec.klub && <span className="lestvica-mobi__klub">{kratekKlub(igralec.klub)}</span>}
+      </span>
+      <span className="lestvica-mobi__stevilke">
+        <span className="lestvica-mobi__rating">{igralec.rating ?? '—'}</span>
+        <span className="lestvica-mobi__sprememba">
+          {gib.smer !== 'brez' && (
+            <span aria-label={gib.opis} className={`lestvica__gibanje--${gib.smer}`}>
+              {gib.zapis}
+            </span>
+          )}
+          {'\u00a0 '}
+          <span className={`lestvica__delta--${delta.smer}`}>{delta.zapis}</span>
+        </span>
+      </span>
+    </div>
+  )
 }
 
 /* Premik mesta proti stanju pred 30 dnevi. Brez podatka in brez premika sta
@@ -745,25 +582,7 @@ function sklonMest(n: number): string {
   return 'mest'
 }
 
-/* Slovnično pravilna oblika besede "igralec" glede na število. */
-function sklonIgralcev(n: number): string {
-  const ostanek = n % 100
-  if (ostanek === 1) return 'igralec'
-  if (ostanek === 2) return 'igralca'
-  if (ostanek === 3 || ostanek === 4) return 'igralci'
-  return 'igralcev'
-}
-
-/* Slovnično pravilna oblika besede "klub" glede na število. */
-function sklonKlubov(n: number): string {
-  const ostanek = n % 100
-  if (ostanek === 1) return 'klub'
-  if (ostanek === 2) return 'kluba'
-  if (ostanek === 3 || ostanek === 4) return 'klubi'
-  return 'klubov'
-}
-
-/* Isto za žensko lestvico: "400 igralcev" pod naslovom Ženske se bere kot
+/* Ženska lestvica: "400 igralcev" pod naslovom Ženske se bere kot
    napaka v števcu. */
 function sklonIgralk(n: number): string {
   const ostanek = n % 100

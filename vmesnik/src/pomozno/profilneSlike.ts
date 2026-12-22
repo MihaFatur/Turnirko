@@ -7,13 +7,13 @@
    slik. Kjer stoji več igralcev hkrati (1 na 1, stopničke), okvir za sliko
    dobijo VSI, kakor hitro ga ima eden - sicer bi se imena zamaknila. */
 import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { profilneSlikeApi } from '../api/zahteve'
 
 export type VelikostProfilneSlike = 'VELIKA' | 'MALA'
 
-/* VELIKA 480 px (glava profila), MALA 160 px (1 na 1, stopničke). */
+/* VELIKA 480 px (glava profila, 1 na 1), MALA 160 px (stopničke). */
 export function urlProfilneSlike(zgostitev: string, velikost: VelikostProfilneSlike): string {
   return `/api/v1/slike/profil/${zgostitev}?velikost=${velikost}`
 }
@@ -27,6 +27,9 @@ export function useSlikeIgralcev(idji: (number | null | undefined)[]): Map<numbe
     queryFn: () => profilneSlikeApi.vidne(urejeni),
     enabled: urejeni.length > 0,
     staleTime: 5 * 60 * 1000,
+    /* Ob menjavi nasprotnika v 1 na 1 okvir ostane, dokler ne pride odgovor za
+       nov par - sicer bi stran za hip poskočila. */
+    placeholderData: keepPreviousData,
   })
   return useMemo(
     () => new Map((slike.data ?? []).map((s) => [s.idIgralec, s.zgostitev])),

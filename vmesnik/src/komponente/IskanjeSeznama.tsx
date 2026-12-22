@@ -1,4 +1,5 @@
-/* Iskanje po imenu nad seznamom: lestvica, turnirji, lige (in prijave dogodka).
+/* Iskanje po imenu nad seznamom: turnirji, lige, lestvica (in prijave dogodka).
+   Lestvica ima svoj videz z lupo (IskalnikZLupo, oznakaLupe), vedenje je isto.
 
    Na namizju je iskalnik polje skrajno desno v naslovni vrstici seznama, števec
    seznama pa pod njim - krmilo TE tabele in ne svoj pas nad njo. Na telefonu je preklopnik »Išči« v vrsti
@@ -25,7 +26,7 @@ interface LastnostiIskanja {
 
 /* Polje in pod njim števec seznama (»329 turnirjev«), oba na desnem robu.
    Stran ga postavi kot ZADNJEGA otroka .naslovna-vrstica__desno--iskanje, da
-   stoji skrajno desno tudi ob gumbu urejevalca. Brez števca (lestvica, ki se
+   stoji skrajno desno tudi ob gumbu urejevalca. Brez števca (seznam, ki se
    še nalaga) ostane samo polje. */
 export function IskalnikSeznama({
   iskanje,
@@ -48,11 +49,62 @@ export function IskalnikSeznama({
   )
 }
 
+/* Ikona iskanja: samo na strani Lestvica (izjema v DESIGN.md, razdelek 5m). */
+function IkonaLupa() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5 21 21" />
+    </svg>
+  )
+}
+
+/* Namizno polje strani Lestvica: lupa in polje v skupnem okvirju. Okvir je
+   <label>, zato klik na lupo postavi kazalec v polje. */
+export function IskalnikZLupo({
+  iskanje,
+  naIskanje,
+  poCem,
+  namestnik,
+}: LastnostiIskanja & { namestnik: string }) {
+  return (
+    <label className="iskalnik-lupa">
+      <IkonaLupa />
+      <input
+        type="text"
+        enterKeyHint="search"
+        autoComplete="off"
+        value={iskanje}
+        onChange={(dogodek) => naIskanje(dogodek.target.value)}
+        placeholder={namestnik}
+        aria-label={`Išči ${poCem}`}
+      />
+    </label>
+  )
+}
+
 /* Preklopnik in pas s poljem. Preklopnik se izriše tam, kamor ga postavi
    stran (v .naslov-mobi__vrsta ob h1), pas pa gre skozi portal v glavo.
    Dejanja urejevalca (»+ Turnir«) ostanejo v glavi in jih stran vloži sama
    skozi GlavaDejanja. */
-export function IskanjeTelefona({ iskanje, naIskanje, poCem }: LastnostiIskanja) {
+export function IskanjeTelefona({
+  iskanje,
+  naIskanje,
+  poCem,
+  oznakaLupe,
+}: LastnostiIskanja & {
+  /* Podana: preklopnik je lupa s to oznako za bralnik zaslona (Lestvica);
+     sicer gumb »Išči«. */
+  oznakaLupe?: string
+}) {
   const [odprto, nastaviOdprto] = useState(false)
   const polje = useRef<HTMLInputElement>(null)
 
@@ -77,14 +129,26 @@ export function IskanjeTelefona({ iskanje, naIskanje, poCem }: LastnostiIskanja)
     <>
       {/* Mere (36 px vidno, 44 px zadetek) so iste kot pri gumbih glave,
           zato si razred deli z njimi, čeprav stoji ob naslovu. */}
-      <button
-        type="button"
-        className="glava-telefon__gumb glava-telefon__gumb--preklop"
-        aria-pressed={odprto}
-        onClick={() => (odprto ? zapri() : odpri())}
-      >
-        Išči
-      </button>
+      {oznakaLupe ? (
+        <button
+          type="button"
+          className="lupa-gumb"
+          aria-label={oznakaLupe}
+          aria-expanded={odprto}
+          onClick={() => (odprto ? zapri() : odpri())}
+        >
+          <IkonaLupa />
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="glava-telefon__gumb glava-telefon__gumb--preklop"
+          aria-pressed={odprto}
+          onClick={() => (odprto ? zapri() : odpri())}
+        >
+          Išči
+        </button>
+      )}
 
       {odprto && (
         <GlavaNaslov>

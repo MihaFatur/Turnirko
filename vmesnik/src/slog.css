@@ -153,6 +153,11 @@
   --barva-tloris-mreza: #e4ddd3;
   --barva-glavna-svetla: #9ecae6;
 
+  /* --- Vrv 1 na 1 na telefonu (22. 12. 2026): po ploskvi teče besedilo, zato
+     svetlejša od namizne (--barva-glavna-svetla, --barva-poudarek-srednje). --- */
+  --barva-prvi-mehko: #d6e8f4;
+  --barva-drugi-mehko: #ddefbc;
+
   /* --- Paleta koledarja: dva pomenska tona ---
      Edino mesto v vmesniku, kjer barva ne pomeni STANJA, ampak VRSTO
      tekmovanja: moder pas je turnir, zelen ligasko kolo. Koledar je pogled po
@@ -1731,10 +1736,9 @@ input[type='radio'] {
 /* --- Iskalni izbirnik (combobox) --- */
 
 /* Izbira iz dolgega seznama (igralec, klub, kraj, liga) z vpisom imena - glej
-   komponente/IskalniIzbirnik.tsx. V semaforju »Ena na ena« polje stoji POD
-   imenom izbranega igralca: ime je vsebina, polje pa orodje, s katerim jo
-   zamenjas; obratni vrstni red je bralcu ponujal kontrolnik, preden je vedel,
-   koga gleda. */
+   komponente/IskalniIzbirnik.tsx. Na strani 1 na 1 se polje odpre na mestu
+   povezave »Zamenjaj« pod imenom: ime je vsebina, polje pa orodje, s katerim
+   jo zamenjas. */
 .iskalni-izbirnik {
   display: block;
   width: 100%;
@@ -1812,9 +1816,9 @@ input[type='radio'] {
   bottom: calc(100% - 1px);
 }
 
-/* Desna stran semaforja je zrcalna, zato se predlogi sirijo v levo - sicer
+/* Desna stran 1 na 1 je zrcalna, zato se predlogi sirijo v levo - sicer
    bi pri ozkem stolpcu zlezli cez desni rob zaslona. */
-.enanaena__stran--2 .iskalni-izbirnik__predlogi {
+.enanaena__stran--desna .iskalni-izbirnik__predlogi {
   left: auto;
   right: 0;
 }
@@ -3456,18 +3460,7 @@ td.nizi-okno__niz--dobljen {
   border-left: 3px solid var(--barva-glavna);
 }
 
-/* Izbira ENE moznosti (spol, kategorija lestvice) nima kvadratka - ta je
-   kljukica za vec izbir in je izbiro ene risal, kot da gre za kljukice.
-   Vse vrstice imajo isti levi odmik, izbrana pa crto in modro ime. */
-.filtri__vrstica--ena {
-  padding-left: 12px;
-}
-
-.filtri__vrstica--ena.filtri__vrstica--izbrana {
-  padding-left: 9px;
-}
-
-.filtri__vrstica--ena.filtri__vrstica--izbrana .filtri__ime {
+.filtri__ime {
   color: var(--barva-glavna-tekst);
 }
 
@@ -6007,37 +6000,6 @@ td.nizi-okno__niz--dobljen {
   color: var(--barva-negativna);
 }
 
-/* Locilo je nevtralno in mora biti svetlejse od stevilk okoli sebe, sicer se
-   bere kot podatek in ne kot presledek med zmagami in porazi. */
-.lestvica__locilo {
-  color: var(--barva-crnilo-4);
-}
-
-/* Izid "Z - P" je poravnan na locilo in ne na desni rob celice: dve enako
-   siroki polovici pustita pomisljaj na isti navpicnici v vsaki vrstici,
-   zmage se koncajo tik pred njim, porazi zacnejo tik za njim. */
-.lestvica__izid {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.lestvica__izid > .lestvica__zmage {
-  text-align: right;
-}
-
-.lestvica__izid > .lestvica__porazi {
-  text-align: left;
-}
-
-/* Glava stoji nad locilom in ne ob desnem robu - sicer visi nad porazi.
-   "thead" je v izbirniku zato, da premaga ".lestvica--globalna
-   th.lestvica__stevilka { text-align: right }" nize v datoteki. */
-.lestvica--globalna thead th.lestvica__izid-glava {
-  text-align: center;
-}
-
 /* Uspesnost: palica + odstotek v isti celici. */
 .lestvica__uspesnost {
   display: flex;
@@ -6060,56 +6022,216 @@ td.nizi-okno__niz--dobljen {
 }
 
 /* --- Globalna lestvica igralcev (stran /lestvica) ---
-   Edina tabela s fiksno postavitvijo. Razlog je prostor: sedem stolpcev se je
-   pri samodejni sirini prekrivalo, dolgo ime pa je potiskalo stevilke. S
-   <colgroup> ima vsak stolpec svojo sirino, ime in klub pa se odrezeta. */
-.lestvica--globalna {
+   Prenova dec 2026 (design_handoff_lestvica_2026_12): naslov z iskalnikom,
+   trak s spolom in vsemi kategorijami, pod njim tabela. Predloga vrsticne
+   visine nima, zato je na celi strani "normal" in ne 1,5 iz telesa. */
+.vsebina:has(> .stran-lestvica) {
+  padding-top: var(--r5);
+}
+
+.vsebina > .stran-lestvica {
+  gap: 0;
+  line-height: normal;
+}
+
+.lestvica-naslovna {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--r2) var(--r3);
+}
+
+.lestvica-naslovna h1 {
+  font-size: 64px;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+
+/* Lupa in polje v enem okvirju; fokus dobi okvir in ne polje v njem. */
+.iskalnik-lupa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 320px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--barva-crnilo);
+  background: var(--barva-bela);
+  cursor: text;
+}
+
+.iskalnik-lupa:focus-within {
+  outline: 3px solid var(--barva-glavna);
+  outline-offset: -1px;
+}
+
+.iskalnik-lupa svg {
+  flex: none;
+}
+
+.iskalnik-lupa input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.iskalnik-lupa input:focus,
+.iskalnik-lupa input:focus-visible {
+  outline: none;
+}
+
+.iskalnik-lupa input::placeholder {
+  color: var(--barva-crnilo-4);
+  font-weight: 400;
+}
+
+.lestvica-izbira {
+  display: flex;
+  align-items: stretch;
+  margin-top: var(--r4);
+  border-top: 3px solid var(--barva-crnilo);
+  border-bottom: 1px solid var(--barva-crnilo);
+}
+
+/* Spol: pravi <select> brez okvirja, puscica je narisana posebej. */
+.lestvica-spol {
+  position: relative;
+  flex: 0 0 152px;
+  height: 56px;
+}
+
+.lestvica-spol select {
+  appearance: none;
   width: 100%;
-  min-width: 1200px;
-  table-layout: fixed;
-  margin-top: 0;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0 40px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--barva-crnilo);
+  font: 800 24px var(--pisava-display);
+  letter-spacing: -0.02em;
+  opacity: 1;
+  cursor: pointer;
 }
 
-.lestvica-ovoj {
+.lestvica-spol option {
+  background: var(--barva-bela);
+  color: var(--barva-crnilo);
+}
+
+.lestvica-spol svg {
+  position: absolute;
+  top: 18px;
+  right: 16px;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+}
+
+.lestvica-spol select:focus {
+  outline: none;
+}
+
+.lestvica-spol select:focus-visible,
+.lestvica-trak__gumb:focus-visible,
+.lupa-gumb:focus-visible {
+  outline: 3px solid var(--barva-glavna);
+  outline-offset: -3px;
+}
+
+.lestvica-trak {
+  display: grid;
+  flex: 1 1 320px;
+  grid-template-columns: minmax(0, 1.25fr) repeat(6, minmax(0, 1fr)) minmax(0, 1.25fr);
+  min-width: 0;
+}
+
+.lestvica-trak__gumb {
+  height: 56px;
+  /* Brez odmika: »Članice« pri 641 in »Rekreativke« pri 901 px gredo ravno se v gumb. */
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--barva-crta);
+  border-radius: 0;
+  background: transparent;
+  color: var(--barva-crnilo-2);
+  font: 400 18px var(--pisava-telo);
+  cursor: pointer;
+}
+
+.lestvica-trak__gumb[aria-pressed='true'] {
+  background: var(--barva-crnilo);
+  color: var(--barva-papir);
+  font-weight: 700;
+}
+
+.lestvica-trak__kratko {
+  display: none;
+}
+
+.lestvica-vsebina {
   margin-top: var(--r3);
+  /* Skok na zacetek ob izbiri: nad tabelo ostane viden trak (60 px in odmik);
+     visino glave ze odsteje scroll-padding-top. */
+  scroll-margin-top: calc(60px + var(--r3));
 }
 
-/* Lepljiva glava se veze na najblizji drsni vsebnik. ".tabela-ovoj" je zaradi
-   "overflow-x: auto" tak vsebnik, ceprav se navpicno nikoli ne premakne -
-   glava bi zato obstala v njem in odsla z oknom. Pri 1280 px gre tabela
-   (1200 px) v okvir natanko, zato drsnika tam ne rabimo in glava se prime
-   okna. Pod 1280 px je vodoravni drsnik nujen in glava tam ni lepljiva -
-   tega z eno tabelo ni mogoce imeti oboje. */
-@media (min-width: 1280px) {
-  .lestvica-ovoj {
-    overflow: visible;
-  }
+.lestvica__brez-zadetkov {
+  margin: 0;
+  padding: var(--r4) 0;
+  color: var(--barva-crnilo-3);
+}
+
+.lestvica__dno {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--r1) var(--r3);
+  margin: 20px 0 0;
+  font-size: 16px;
+  color: var(--barva-crnilo-3);
+}
+
+/* Locene obrobe: pri "collapse" lepljive celice svoje crte ne vzamejo s sabo. */
+.lestvica--globalna {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-top: 0;
 }
 
 .lestvica--globalna thead th {
   position: sticky;
   /* Pod lepljivo namizno glavo (Postavitev izmeri njeno višino). */
   top: var(--visina-glave, 0px);
-  z-index: 1;
+  z-index: 2;
+  height: 38px;
+  padding: 10px 16px 10px 0;
   /* Neprosojna podlaga: skozi lepljivo glavo se vrstice ne smejo videti. */
   background: var(--barva-papir);
+  font: 400 14px var(--pisava-telo);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .lestvica__stolpec--mesto {
-  width: 56px;
+  width: 60px;
 }
 
 .lestvica__stolpec--gibanje {
-  width: 64px;
+  width: 84px;
 }
 
 /* Stolpec igralca sirine namenoma nima - pobere ves preostanek. */
 .lestvica__stolpec--klub {
-  width: 280px;
-}
-
-.lestvica__stolpec--izid {
-  width: 112px;
+  width: 25%;
 }
 
 .lestvica__stolpec--rating {
@@ -6117,13 +6239,38 @@ td.nizi-okno__niz--dobljen {
 }
 
 .lestvica__stolpec--delta {
-  width: 88px;
+  width: 96px;
+}
+
+@media (max-width: 900px) {
+  .lestvica-trak__dolgo {
+    display: none;
+  }
+
+  .lestvica-trak__kratko {
+    display: inline;
+  }
+
+  .lestvica__stolpec--gibanje {
+    width: 64px;
+  }
+
+  .lestvica__stolpec--klub {
+    width: 22%;
+  }
+
+  .lestvica__stolpec--rating {
+    width: 76px;
+  }
+
+  .lestvica__stolpec--delta {
+    width: 68px;
+  }
 }
 
 /* Glave stolpcev stojijo tako kot vsebina celic; razred na <th> mora premagati
    privzeti "text-align: left" iz ".tabela th". */
 .lestvica--globalna th.lestvica__mesto,
-.lestvica--globalna th.lestvica__stevilka,
 .lestvica--globalna th.lestvica__rating,
 .lestvica--globalna th.lestvica__delta {
   text-align: right;
@@ -6133,6 +6280,19 @@ td.nizi-okno__niz--dobljen {
   text-align: center;
 }
 
+/* Velikosti so zapisane na ravni celice, ker je ".tabela td" (16 px) mocnejsi
+   od razredov stolpcev. */
+.lestvica--globalna td {
+  padding: 13px 16px 13px 0;
+  line-height: normal;
+}
+
+/* Tudi zadnji stolpec: podlaga moje vrstice sega do roba, stevilka pa ne. */
+.lestvica--globalna th:last-child,
+.lestvica--globalna td:last-child {
+  padding-right: 16px;
+}
+
 .lestvica--globalna .lestvica__igralec,
 .lestvica--globalna .lestvica__klub {
   overflow: hidden;
@@ -6140,28 +6300,48 @@ td.nizi-okno__niz--dobljen {
   white-space: nowrap;
 }
 
-/* Velikosti so zapisane na ravni celice, ker je ".tabela td" (16 px) mocnejsi
-   od razredov stolpcev - brez tega bi cela tabela ostala 16 px in bi se
-   tipografska lestvica (mesto 17, rating 20, delta 15, gibanje 14) izgubila. */
 .lestvica--globalna td.lestvica__mesto {
+  font-size: 18px;
+}
+
+.lestvica--globalna td.lestvica__gibanje,
+.lestvica--globalna td.lestvica__delta {
+  font-size: 15px;
+  letter-spacing: normal;
+}
+
+.lestvica--globalna td.lestvica__igralec {
+  font-size: 19px;
+}
+
+.lestvica--globalna td.lestvica__klub {
   font-size: 17px;
-}
-
-.lestvica--globalna td.lestvica__gibanje {
-  font-size: 14px;
-}
-
-.lestvica--globalna td.lestvica__stevilka {
-  font-size: 16px;
-  white-space: nowrap;
+  font-weight: 400;
 }
 
 .lestvica--globalna td.lestvica__rating {
   font-size: 20px;
 }
 
-.lestvica--globalna td.lestvica__delta {
-  font-size: 15px;
+.lestvica--globalna .lestvica__ime {
+  font-size: inherit;
+}
+
+.lestvica--globalna .lestvica__ime:hover {
+  color: var(--barva-glavna-tekst);
+  text-decoration: none;
+}
+
+/* Moja vrstica je lepljiva, da je moje mesto vidno tudi na 700. mestu: dokler je
+   nizje, stoji na dnu okna, ko je mimo, pa pod glavo tabele (38 px; piksel manj,
+   da med njima pri delnih pikslih ne ostane spranja). Lepljive so celice, ker je
+   podlaga na <tr> pod njimi in bi skoznje presevale druge vrstice. */
+.lestvica--globalna .lestvica__vrstica--jaz td {
+  position: sticky;
+  top: calc(var(--visina-glave, 0px) + 37px);
+  bottom: 0;
+  z-index: 1;
+  background: var(--barva-glavna-mehko);
 }
 
 /* Gibanje mesta: "↑3" / "↓2" / "–". */
@@ -6772,340 +6952,694 @@ td.nizi-okno__niz--dobljen {
    11. Dvoboj (1 na 1) in domaca stran
    ============================================================ */
 
-.enanaena {
-  display: flex;
-  flex-direction: column;
-  gap: var(--r6);
+/* Mere so iz predaje design_handoff_ena_na_ena (december 2026) in se ne
+   zaokrožujejo na 8 px ritem; izjema je v DESIGN.md, razdelek 5m. Barva pomeni
+   IGRALCA: levi modra, desni zelena. */
+
+/* Stran seže od črte glave: mere predaje se štejejo od nje. */
+.vsebina:has(> .dvoboj) {
+  padding-top: 0;
 }
 
-/* Semafor: levo in desno stran igralca, na sredini med navpicnima crtama
-   medsebojni izid. Sredinski stolpec ima trdo sirino, ker nosi rezultat v
-   96 px - ce bi se ozil, bi se stevilka lomila prej kot imeni ob njej. */
-.enanaena__plosca {
+.vsebina > .dvoboj {
+  gap: 0;
+}
+
+.dvoboj__glava {
+  font-size: 15px;
+  color: var(--barva-crnilo-3);
+}
+
+.enanaena > .napaka,
+.enanaena > .obvestilo {
+  margin: var(--r3) 0 0;
+}
+
+/* Imeni levo in desno, med njima izid. Srednji stolpec je širok po številkah
+   in sam simetričen, stranska sta enaka - dvopičje zato leži na osi strani. */
+.enanaena__glava {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px minmax(0, 1fr);
-  /* Med vrstama ni vrzeli: izid in blok pod njim sta en sam sredinski stolpec
-     in njuni navpicni crti se morata stikati. */
-  gap: 0 var(--r4);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: 'prvi izid drugi';
+  column-gap: var(--r3);
   align-items: start;
-  margin-top: var(--r3);
+  min-height: 280px;
+  padding-top: 56px;
 }
 
+/* Vsebnik za mero pisave (cqw): priimek, širši od stolpca, pisavo zmanjša. */
 .enanaena__stran {
-  grid-row: 1;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: var(--r1);
   min-width: 0;
+  font: 800 56px / 0.92 var(--pisava-display);
+  letter-spacing: -0.035em;
+  color: var(--barva-crnilo);
 }
 
-.enanaena__stran--1 {
-  grid-column: 1;
+.enanaena__glava > .enanaena__stran {
+  grid-area: prvi;
 }
 
-.enanaena__stran--2 {
-  grid-column: 3;
+.enanaena__glava > .enanaena__stran--desna {
+  grid-area: drugi;
 }
 
-/* Desna stran je zrcalna: znak, ime in vrstica pod njim se poravnajo ob
-   sredinsko crto, ne ob rob strani. */
-.enanaena__stran--2 {
+.enanaena__stran--desna {
   align-items: flex-end;
   text-align: right;
 }
 
-/* Znak igralca (glava in rame) je oznaka strani semaforja in ne ikona namesto
-   besede - ime stoji tik pod njim. Barve nosi CSS in ne atributi SVG. */
-.enanaena__znak {
-  display: block;
-  fill: none;
-  stroke: var(--barva-crnilo);
-  stroke-width: 2;
+/* Predlogi izbirnika segajo čez izid in vrv, ki stojita v kodi za njim. */
+.enanaena__stran:focus-within {
+  position: relative;
+  z-index: 2;
 }
 
-/* Ime se skrci, kadar je stolpec ozek ali priimek dolg: pri fiksnih 48 px je
-   "Vrhovnik-Kramar" segel cez rob stolpca. */
+.enanaena__stran > h2 {
+  font: inherit;
+  letter-spacing: inherit;
+  text-wrap: wrap;
+}
+
 .enanaena__ime {
   display: block;
-  margin: var(--r2) 0 0;
-  font-family: var(--pisava-display);
-  font-size: clamp(28px, 3.7vw, 48px);
-  font-weight: 800;
-  line-height: 0.9;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
+  /* Izmerjeno: beseda te pisave pri 800 je široka do 0,5 em na črko. */
+  font-size: min(1em, calc(100cqw / (var(--znakov) * 0.53)));
+  overflow-wrap: break-word;
   color: var(--barva-crnilo);
 }
 
-.enanaena__ime a {
-  color: var(--barva-crnilo);
-}
-
-.enanaena__ime a:hover {
+.enanaena__ime:hover {
   color: var(--barva-glavna-tekst);
   text-decoration: none;
 }
 
+.enanaena__osebno {
+  font-weight: 200;
+}
+
 .enanaena__meta {
-  display: block;
-  margin-top: 12px;
-  font-size: 16px;
-  font-weight: 400;
+  font: 400 17px / normal var(--pisava-telo);
+  letter-spacing: normal;
   color: var(--barva-crnilo-3);
 }
 
-/* Sredina je razdeljena na dvoje: izid stoji v prvi vrsti med imenoma, seznam
-   tekem in gumb pa v drugi pod njim. Na telefonu se druga vrsta razlije cez
-   vso sirino, izid pa ostane, kjer je - z enim samim elementom to ne bi slo,
-   ker otrok ne more iz svojega stolpca. */
-.enanaena__izid {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: stretch;
-  min-width: 0;
-  text-align: center;
-  border-left: 1px solid var(--barva-crta);
-  border-right: 1px solid var(--barva-crta);
-  padding: 0 var(--r3);
-}
-
-/* Na domaci strani (strnjena razlicica) se sredinski stolpec nadaljuje v
-   seznam zadnjih medsebojnih tekem, zato izid sede na DNO svoje vrste in ne
-   na vrh: stevilka in vrstica pod njo tako pripadata istemu bloku kot tekme.
-   Prazen prostor, ki ga pusti visja stran igralca, se zbere nad izidom -
-   prej je stolpec presekal na pol in izid je visel sam zase. */
-.enanaena--strnjen .enanaena__izid {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding-bottom: var(--r3);
-}
-
-.enanaena__spodaj {
-  grid-column: 2;
-  grid-row: 2;
-  min-width: 0;
-  text-align: center;
-  border-left: 1px solid var(--barva-crta);
-  border-right: 1px solid var(--barva-crta);
-  padding: 0 var(--r3);
-}
-
-.enanaena__oznaka {
-  display: block;
-  font: 500 var(--tip-mono) / 1.4 var(--pisava-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--barva-crnilo-3);
-}
-
-.enanaena__stevilo {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-  margin: 12px 0;
-  font-family: var(--pisava-display);
-  font-size: var(--tip-rezultat);
-  font-weight: 800;
-  line-height: 0.85;
-  letter-spacing: -0.05em;
-  font-variant-numeric: tabular-nums;
-  color: var(--barva-crnilo);
-}
-
-.enanaena__vodi {
-  color: var(--barva-poudarek-tekst);
-}
-
-.enanaena__izgublja {
-  color: var(--barva-negativna);
-}
-
-.enanaena__crtica {
-  color: var(--barva-crta);
-}
-
-.enanaena__skupaj {
-  display: block;
-  font: 500 var(--tip-mono) / 1.4 var(--pisava-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--barva-crnilo-3);
-}
-
-/* Zadnje medsebojne tekme pod izidom: datum in tekmovanje levo, izid desno.
-   Levo poravnano znotraj sredinjenega stolpca - stolpec izidov se mora brati
-   navpicno. */
-.enanaena__zadnje {
-  display: flex;
-  flex-direction: column;
-  gap: var(--r1);
-  margin-top: 20px;
-  text-align: left;
-}
-
-.enanaena__zadnja {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--barva-crta);
-  font: 500 var(--tip-mono) / 1.4 var(--pisava-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--barva-crnilo-3);
-}
-
-/* Izid z zacetnico zmagovalca ("3:0 F") je en podatek in se ne prelomi;
-   prelomi se ime tekmovanja levo. */
-.enanaena__zadnja > :last-child {
-  flex: none;
-  white-space: nowrap;
-}
-
-/* Edina pot do strani /dvoboj (v navigaciji je ni), zato mora biti vidna
-   kot dejanje - mono velike crke v modri, z zadetkovno povrsino 44 px. */
-.enanaena__podrobno {
-  display: inline-flex;
-  align-items: center;
+.enanaena__zamenjaj {
   min-height: 44px;
-  margin-top: var(--r2);
-  font: 500 var(--tip-mono) / 1.4 var(--pisava-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 400 16px / normal var(--pisava-telo);
+  letter-spacing: normal;
   color: var(--barva-glavna-tekst);
-  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
 }
 
-.enanaena__podrobno:hover {
+.enanaena__zamenjaj:hover,
+.enanaena__povezava:hover {
   color: var(--barva-glavna-polna-mocna);
 }
 
-/* Naklucni par je pripomocek za raziskovanje in ne glavno dejanje pogleda,
-   zato stoji pod hairline na dnu sredinskega stolpca - ne nad izidom. */
-.enanaena__noga {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--r1);
-  margin-top: var(--r2);
-  padding-top: var(--r2);
-  border-top: 1px solid var(--barva-crta);
-}
-
-.enanaena__zreb {
+.enanaena__izbira {
   width: 100%;
+  max-width: 320px;
+  font: 400 17px / 1.5 var(--pisava-telo);
+  letter-spacing: normal;
 }
 
-/* Vrstice odigranih tekem (stran dvoboja). Sirini stolpcev sta fiksni, da
-   se izidi poravnajo v navpicnico in jih je mogoce brati kot stolpec. */
-.dvoboj-tekme {
-  list-style: none;
-  margin: var(--r3) 0 0;
-  padding: 0;
-  border-top: 1px solid var(--barva-crta);
+.enanaena__izbira > .iskalni-izbirnik:not(.iskalni-izbirnik--obrazec) {
+  margin-top: 0;
 }
 
-.dvoboj-tekma {
+.enanaena__izid {
+  grid-area: izid;
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) 200px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--r3);
-  padding: 16px 0;
-  border-bottom: 1px solid var(--barva-crta);
-}
-
-.dvoboj-tekma__kaj {
-  min-width: 0;
-  font-size: 17px;
-}
-
-/* Izid nosi tezo vrstice: bralec v stolpcu isce, kdo je zmagal in kako
-   gladko. Zato display 32 px in ne 15 px v celici tabele. */
-.dvoboj-tekma__izid {
-  font-family: var(--pisava-display);
-  font-size: 32px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  column-gap: 10px;
+  margin-top: 16px;
+  font: 800 208px / 0.8 var(--pisava-display);
   font-variant-numeric: tabular-nums;
-  text-align: center;
-  white-space: nowrap;
 }
 
-.dvoboj-tekma__zmagovalec {
-  min-width: 0;
-  font-weight: 600;
-  font-size: 17px;
+.enanaena__stevilka--prvi {
+  text-align: right;
+  color: var(--barva-glavna-tekst);
+}
+
+.enanaena__stevilka--drugi {
+  text-align: left;
+  color: var(--barva-poudarek-tekst);
+}
+
+.enanaena__dvopicje {
+  font-size: 146px;
+  font-weight: 200;
+  color: var(--barva-crnilo);
+}
+
+.enanaena__izid--prazen > span {
+  color: var(--barva-crnilo-4);
+}
+
+.enanaena__nista {
+  margin: 0;
+  padding: var(--r3) 0;
+  text-align: center;
+  font-size: var(--tip-vrstica);
+  color: var(--barva-crnilo-3);
+}
+
+/* --- Profilni sliki: portreta ob izidu kot na semaforju ---
+   Pas pod sliko je v barvi igralca in debel kot vrv, zato fotografija, številka
+   in ploščice vrvi povedo isto. Brez slike je v okvirju obris v isti barvi. */
+
+.enanaena__stran {
+  --barva-igralca: var(--barva-glavna-polna);
+  --barva-igralca-mehko: var(--barva-prvi-mehko);
+}
+
+.enanaena__stran--desna {
+  --barva-igralca: var(--barva-poudarek);
+  --barva-igralca-mehko: var(--barva-drugi-mehko);
+}
+
+.enanaena__slika.slika-igralca {
+  box-sizing: border-box;
+  width: min(240px, 100%);
+  height: auto;
+  aspect-ratio: 240 / 250;
+  margin-bottom: var(--r1);
+  border: 0;
+  border-bottom: 10px solid var(--barva-igralca);
+}
+
+.enanaena__slika.slika-igralca--prazna {
+  background: var(--barva-igralca-mehko);
+}
+
+.enanaena__slika.slika-igralca--prazna svg {
+  stroke: var(--barva-igralca);
+}
+
+/* Izid stoji na sredini višine slik (250 px) in ne ob imenih pod njima. */
+.enanaena__glava--slike > .enanaena__izid {
+  margin-top: 42px;
+}
+
+.enanaena__glava--slike {
+  padding-bottom: var(--r3);
+}
+
+/* --- Vrv: --x je odmik od osi (sredine), --y sredina ploščice --- */
+
+.vrv {
+  position: relative;
+  line-height: normal;
+}
+
+.vrv__slika {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  overflow: visible;
+}
+
+.vrv__ploskev--prvi {
+  fill: var(--barva-prvi-mehko);
+}
+
+.vrv__ploskev--drugi {
+  fill: var(--barva-drugi-mehko);
+}
+
+.vrv--siroka .vrv__ploskev--prvi {
+  fill: var(--barva-glavna-svetla);
+}
+
+.vrv--siroka .vrv__ploskev--drugi {
+  fill: var(--barva-poudarek-srednje);
+}
+
+.vrv__os {
+  stroke: var(--barva-crnilo);
+  stroke-width: 1;
+  stroke-dasharray: 4 6;
+}
+
+.vrv__crta {
+  fill: none;
+  stroke: var(--barva-crnilo);
+  stroke-linejoin: round;
+}
+
+.vrv__tekme {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Fokus dobi samo programsko, ko »Pokaži vse« izgine. */
+.vrv__tekme:focus {
+  outline: none;
+}
+
+.vrv__ploscica {
+  position: absolute;
+  left: calc(50% + var(--x));
+  top: var(--y);
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 40px;
+  font: 800 20px / normal var(--pisava-display);
+  text-align: center;
+}
+
+.vrv--siroka .vrv__ploscica {
+  width: 80px;
+  height: 48px;
+  font-size: 26px;
+}
+
+.vrv .vrv__ploscica--beseda {
+  font: 600 14px / 16px var(--pisava-telo);
+}
+
+.vrv__ploscica--prvi {
+  background: var(--barva-glavna-polna);
+  color: var(--barva-na-glavni);
+}
+
+.vrv__ploscica--drugi {
+  background: var(--barva-poudarek);
+  color: var(--barva-na-poudarku);
+}
+
+/* Besedilo je navpično na sredini ploščice in sega do roba zaslona (stran ima
+   na telefonu 16 px odmika, besedilo 8 oziroma 12). */
+.vrv__besedilo {
+  position: absolute;
+  top: var(--y);
+  left: calc(50% + var(--x) + 40px);
+  width: min(340px, calc(50% - var(--x) - 32px));
+  transform: translateY(-50%);
+}
+
+.vrv__besedilo--levo {
+  left: auto;
+  right: calc(50% - var(--x) + 42px);
+  width: min(340px, calc(50% + var(--x) - 38px));
   text-align: right;
 }
 
-/* rating stoji ob izidu v isti vrstici in ne pod njim: pod izidom je bil
-   najvisji stolpec vrstice in je vsako tekmo raztegnil za 15 px, pri
-   dvajsetih tekmah pa je to cel zaslon praznine. */
-.dvoboj-tekma__rating {
-  display: inline-block;
-  margin-left: var(--r1);
-  vertical-align: middle;
-  white-space: nowrap;
+.vrv--siroka .vrv__besedilo {
+  left: calc(50% + var(--x) + 64px);
+  width: min(340px, calc(50% - var(--x) - 64px));
 }
 
-/* V vrstici je oznaka vira samostojen stolpec, zato brez levega odmika,
-   ki ga potrebuje le takrat, ko stoji za imenom tekmovanja. */
-.dvoboj-tekma > .enanaena__vir {
-  margin-left: 0;
+.vrv--siroka .vrv__besedilo--levo {
+  left: auto;
+  right: calc(50% - var(--x) + 64px);
+  width: min(340px, calc(50% + var(--x) - 64px));
 }
 
-.enanaena__vir {
-  display: inline-block;
-  margin-left: var(--r1);
-  font: 500 11px / 1.2 var(--pisava-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.vrv__tekmovanje {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.vrv__del {
+  font-weight: 400;
+}
+
+.vrv__datum {
+  font-size: 14px;
+  line-height: 20px;
   color: var(--barva-crnilo-3);
 }
 
-.enanaena__posebni {
-  font: 500 11px / 1.2 var(--pisava-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--barva-negativna);
+.vrv--siroka .vrv__tekmovanje {
+  font-size: 18px;
+  line-height: 24px;
 }
 
-.enanaena__rating-celica {
+.vrv--siroka .vrv__datum {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.vrv__konec {
+  position: absolute;
+  left: calc(50% + var(--x) + 20px);
+  margin-top: -16px;
+  font-size: 14px;
   white-space: nowrap;
-}
-
-.enanaena__rating-locilo {
   color: var(--barva-crnilo-3);
-  margin: 0 4px;
 }
 
-/* Vodoravna palica razmerja: dve polni barvi, brez prehoda. */
-.razmerje-palica {
-  display: flex;
-  height: 12px;
-  margin-top: var(--r4);
+.vrv__konec--levo {
+  left: auto;
+  right: calc(50% - var(--x) + 20px);
 }
 
-.razmerje-palica__z {
+/* Leži na barvni ploskvi, zato temnejše črnilo. */
+.vrv__konec--prej {
+  color: var(--barva-crnilo);
+}
+
+.vrv--siroka .vrv__konec {
+  left: calc(50% + var(--x) + 24px);
+  margin-top: -20px;
+  font-size: 16px;
+}
+
+.vrv--siroka .vrv__konec--levo {
+  left: auto;
+  right: calc(50% - var(--x) + 24px);
+}
+
+/* --- Pod vrvjo --- */
+
+.enanaena__gumb {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--barva-crnilo);
+  border-radius: 0;
+  background: none;
+  font: 600 16px / normal var(--pisava-telo);
+  color: var(--barva-crnilo);
+  cursor: pointer;
+}
+
+.enanaena__gumb:hover:not(:disabled) {
+  background: var(--barva-polnilo);
+}
+
+.enanaena__gumb:disabled {
+  color: var(--barva-crnilo-4);
+  cursor: default;
+}
+
+.vrv__vse {
   display: block;
-  background: var(--barva-poudarek);
+  margin: var(--r3) auto 0;
 }
 
-.razmerje-palica__p {
-  display: block;
-  background: var(--barva-negativna);
-}
-
-.razmerje-legenda {
+.enanaena__noga {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  margin-top: var(--r1);
-  font: 500 var(--tip-mono) / 1.4 var(--pisava-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  gap: var(--r3);
+  padding-top: 48px;
+}
+
+.enanaena__zreb {
+  flex: none;
+  margin-left: auto;
+}
+
+.enanaena__napoved {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
   color: var(--barva-crnilo-3);
+}
+
+.enanaena__povezava {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--barva-glavna-tekst);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+/* Pod 1101 px besedili ob vrvi nimata prostora na obeh straneh: imeni v vrsti,
+   izid pod njima in telefonska oblika vrvi (ista točka v EnaNaEna.tsx). */
+@media (max-width: 1100px) {
+  .enanaena__glava {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'prvi drugi'
+      'izid izid';
+    column-gap: 16px;
+    min-height: 0;
+    padding-top: 28px;
+  }
+
+  .enanaena__stran {
+    gap: 6px;
+  }
+
+  .enanaena__glava--slike {
+    padding-bottom: 0;
+  }
+
+  .enanaena__glava > .enanaena__izid {
+    column-gap: 7px;
+    height: 144px;
+    margin-top: 0;
+    padding-top: 24px;
+    align-content: start;
+    font-size: 132px;
+  }
+
+  .enanaena__dvopicje {
+    font-size: 92px;
+  }
+
+  .enanaena__izid--dvomesten {
+    font-size: 104px;
+  }
+
+  .enanaena__izid--dvomesten > .enanaena__dvopicje {
+    font-size: 73px;
+  }
+}
+
+@media (max-width: 640px) {
+  .vsebina:has(> .dvoboj) {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .enanaena__stran {
+    font-size: 38px;
+  }
+
+  /* Pol zaslona: portret zapolni svoj stolpec. */
+  .enanaena__slika.slika-igralca {
+    border-bottom-width: 8px;
+  }
+
+  .enanaena__meta {
+    font-size: 15px;
+  }
+
+  .enanaena__beseda-rating {
+    display: none;
+  }
+
+  .enanaena__noga {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+    padding-top: 28px;
+  }
+
+  .enanaena__zreb {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
+/* --- Sklop na domači strani: vodoravna vrv --- */
+
+.enanaena__naslov {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.enanaena__naslov-desno {
+  display: flex;
+  align-items: center;
+  gap: var(--r3);
+  font-size: 16px;
+}
+
+.enanaena__imeni {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 48px;
+}
+
+/* Portret ob imenu, zunaj; ime sede na dno slike, tik nad vrv. */
+.enanaena__imeni > .enanaena__stran:has(> .enanaena__slika) {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: var(--r3);
+}
+
+.enanaena__imeni > .enanaena__stran--desna:has(> .enanaena__slika) {
+  flex-direction: row-reverse;
+}
+
+.enanaena__imeni .enanaena__slika.slika-igralca {
+  flex: none;
+  width: 184px;
+  margin-bottom: 0;
+}
+
+.enanaena__imeni > .enanaena__stran > div {
+  min-width: 0;
+}
+
+.enanaena__imeni > .enanaena__stran:has(> .enanaena__slika) .enanaena__ime {
+  font-size: min(1em, calc((100cqw - 208px) / (var(--znakov) * 0.53)));
+}
+
+.enanaena__vrv {
+  --barva-vodi: var(--barva-crnilo);
+  --barva-na-vodi: var(--barva-papir);
+  position: relative;
+  height: 100px;
+  margin-top: 24px;
+}
+
+.enanaena__vodi--prvi {
+  --barva-vodi: var(--barva-glavna-polna);
+  --barva-na-vodi: var(--barva-na-glavni);
+}
+
+.enanaena__vodi--drugi {
+  --barva-vodi: var(--barva-poudarek);
+  --barva-na-vodi: var(--barva-na-poudarku);
+}
+
+.enanaena__vrv > span {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.enanaena__crtica {
+  width: 2px;
+  height: 32px;
+  margin-left: -1px;
+  background: var(--barva-crnilo);
+}
+
+.enanaena__crtica--os {
+  height: 72px;
+}
+
+.enanaena__vrv-crta,
+.enanaena__vrv-odsek {
+  height: 10px;
+}
+
+.enanaena__vrv-crta {
+  left: 0;
+  right: 0;
+  background: var(--barva-crnilo);
+}
+
+.enanaena__vrv-odsek {
+  background: var(--barva-vodi);
+}
+
+/* Ploščica ostane v celoti na vrvi tudi na ozkem zaslonu (polovica širine). */
+.enanaena__vrv > .enanaena__vrv-izid {
+  --polovica: 80px;
+  left: clamp(var(--polovica), var(--lega), calc(100% - var(--polovica)));
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(2 * var(--polovica));
+  height: 100%;
+  padding: 0 12px;
+  background: var(--barva-vodi);
+  color: var(--barva-na-vodi);
+  font: 800 72px / 1 var(--pisava-display);
+  letter-spacing: -0.03em;
+}
+
+.enanaena__stanje {
+  margin: 16px 0 0;
+  font-size: 17px;
+  line-height: normal;
+  color: var(--barva-crnilo-3);
+}
+
+@media (max-width: 640px) {
+  .enanaena__imeni {
+    margin-top: 28px;
+  }
+
+  /* Ob sliki za ime na pol zaslona ni prostora: slika gre nad ime. */
+  .enanaena__imeni > .enanaena__stran:has(> .enanaena__slika) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .enanaena__imeni > .enanaena__stran--desna:has(> .enanaena__slika) {
+    align-items: flex-end;
+  }
+
+  .enanaena__imeni .enanaena__slika.slika-igralca {
+    width: 100%;
+  }
+
+  .enanaena__imeni > .enanaena__stran:has(> .enanaena__slika) .enanaena__ime {
+    font-size: min(1em, calc(100cqw / (var(--znakov) * 0.53)));
+  }
+
+  .enanaena__vrv {
+    height: 56px;
+  }
+
+  .enanaena__crtica {
+    height: 18px;
+  }
+
+  .enanaena__crtica--os {
+    height: 40px;
+  }
+
+  .enanaena__vrv-crta,
+  .enanaena__vrv-odsek {
+    height: 8px;
+  }
+
+  .enanaena__vrv > .enanaena__vrv-izid {
+    --polovica: 44px;
+    padding: 0 8px;
+    font-size: 40px;
+  }
+
+  .enanaena--strnjen > .enanaena__zreb {
+    margin-top: 16px;
+  }
 }
 
 /* Domaca stran: styri sklopi enega zapisnika. Presledek med njimi je 48 px in
@@ -13968,42 +14502,6 @@ a.ekipa-okno__srecanje:hover {
     text-align: left;
   }
 
-  /* Semafor ostane simetricen tudi v ozkem oknu - v en stolpec zlozena
-     "A proti B" ni vec semafor, ampak dva seznama. Ozi se sredina, ker je
-     edina, ki ima trdo sirino. */
-  .enanaena__plosca {
-    grid-template-columns: minmax(0, 1fr) 200px minmax(0, 1fr);
-    gap: 0 20px;
-  }
-
-  .enanaena__izid,
-  .enanaena__spodaj {
-    padding-left: var(--r2);
-    padding-right: var(--r2);
-  }
-
-  .dvoboj-tekma__zmagovalec {
-    text-align: left;
-  }
-
-  /* Vrstica tekme se zlozi navzdol: zgoraj vir in tekmovanje, pod njima
-     izid s spremembo ratinga, spodaj zmagovalec. Stirje stolpci bi dali vsakemu
-     ~70 px, izid s spremembo ratinga pa potrebuje 120 px in bi sicer zlezel cez
-     ime zmagovalca. */
-  .dvoboj-tekma {
-    grid-template-columns: 84px minmax(0, 1fr);
-    gap: var(--r1) var(--r2);
-  }
-
-  .dvoboj-tekma__izid,
-  .dvoboj-tekma__zmagovalec {
-    grid-column: 1 / -1;
-    text-align: left;
-  }
-
-  .dvoboj-tekma__izid {
-    font-size: 28px;
-  }
 }
 
 /* Liga na telefonu. Prelomna tocka je vsebinska: pod 720 px lestvica z desetimi
@@ -14520,45 +15018,7 @@ a.ekipa-okno__srecanje:hover {
     display: none;
   }
 
-  /* Isto merilo na globalni lestvici: "Gib." in "Δ 30 dni" sta kontekst in ne
-     podatek, ki ga gledalec isce - na telefonu odpadeta, da tabela ne rabi
-     vodoravnega drsenja. S tem odpade tudi fiksna postavitev: ostali stolpci
-     si sirino razdelijo po vsebini. */
-  .lestvica__gibanje,
-  .lestvica__delta {
-    display: none;
-  }
-
-  .lestvica--globalna {
-    min-width: 0;
-    table-layout: auto;
-  }
-
-  .lestvica--globalna col {
-    width: auto;
-  }
-
-  /* Brez fiksne postavitve odrez nima smisla: naj se dolgo ime in klub raje
-     prelomita v dve vrsti, kot da bi tabelo potisnila cez rob zaslona in
-     rating (edini razlog te strani) odrinila v vodoravni drsnik. */
-  .lestvica--globalna .lestvica__igralec,
-  .lestvica--globalna .lestvica__klub {
-    overflow: visible;
-    text-overflow: clip;
-    white-space: normal;
-  }
-
-  /* Na telefonu je stolpcev pet in vsak piksel steje: rating pade z 20 na 17,
-     razmerje pa s 16 na 15 - oba ostaneta najvecji stevilki v vrstici. */
-  .lestvica--globalna td.lestvica__rating {
-    font-size: 17px;
-  }
-
-  .lestvica--globalna td.lestvica__stevilka {
-    font-size: 15px;
-  }
-
-  /* Okolica na lestvici: pri 320 px so fiksni stolpci in 16 px vrzeli pojedli
+    /* Okolica na lestvici: pri 320 px so fiksni stolpci in 16 px vrzeli pojedli
      vse do 48 px za ime. Stevilke naj zasedejo toliko, kot jih je, ostalo
      pripada imenu. */
   .okolica__vrstica {
@@ -14657,47 +15117,6 @@ a.ekipa-okno__srecanje:hover {
     font-size: 12px;
   }
 
-  /* --- Ena na ena na telefonu --- */
-
-  .enanaena__plosca {
-    grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
-    gap: 20px 12px;
-  }
-
-  /* Navpicni crti sta pri 96 px sredini le se dva navpicna robova okrog
-     stevilke; izid drzi sredino sam. */
-  .enanaena__izid {
-    border: none;
-    padding: 28px 0 0;
-  }
-
-  .enanaena__spodaj {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    border: none;
-    padding: 0;
-    text-align: left;
-  }
-
-  .enanaena__oznaka--siroko,
-  .enanaena__nizi,
-  .enanaena__meta--siroko {
-    display: none;
-  }
-
-  .enanaena__znak {
-    width: 28px;
-    height: 28px;
-    stroke-width: 2.4;
-  }
-
-  .enanaena__ime {
-    margin-top: var(--r1);
-    font-size: 22px;
-    line-height: 0.95;
-    letter-spacing: -0.03em;
-  }
-
   .iskalni-izbirnik:not(.iskalni-izbirnik--obrazec) {
     margin-top: 10px;
   }
@@ -14707,30 +15126,6 @@ a.ekipa-okno__srecanje:hover {
     font-size: 15px;
   }
 
-  .enanaena__meta {
-    margin-top: var(--r1);
-    font: 500 11px / 1.4 var(--pisava-mono);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .enanaena__stevilo {
-    font-size: 48px;
-    margin: 0;
-  }
-
-  .enanaena__skupaj {
-    margin-top: var(--r1);
-    font-size: 11px;
-  }
-
-  .enanaena__zadnje {
-    margin-top: 20px;
-  }
-
-  .enanaena__noga {
-    align-items: stretch;
-    text-align: left;
-  }
 }
 
 /* Najozji telefoni (320 px). Prelomna tocka je vsebinska, ne naprava: pri tej
@@ -17987,9 +18382,8 @@ a.ekipa-okno__srecanje:hover {
   contain-intrinsic-size: auto 62px;
 }
 
-/* Lestvica igralcev ima ime in klub v eni vrsti (glej .lestvica-mobi__igralec). */
 .lestvica-mobi--globalna > * {
-  contain-intrinsic-size: auto 49px;
+  contain-intrinsic-size: auto 64px;
 }
 
 /* Seznam, ki mu naslovna vrstica stoji tik nad njim (kategorije turnirja). */
@@ -18332,47 +18726,162 @@ a.ekipa-okno__srecanje:hover {
   }
 }
 
-/* Lestvica igralcev (/lestvica): ime in klub v ISTI vrsti, brez druge mono
-   vrstice - izkupicek in premik na telefonu odpadeta (odlocitev lastnika,
-   okt 2026), vrstica je visoka 49 px namesto 62.
+/* Lestvica igralcev (/lestvica): ime, pod njim klub; desno rating in pod njim
+   premik s spremembo v 30 dneh (prenova dec 2026). Mere samo pod
+   .lestvica-mobi--globalna - vrstico si delijo tudi lestvice lig. */
+.lestvica-mobi--globalna {
+  margin-top: 0;
+}
 
-   Kadar ne gre vse v eno vrsto, popusti klub in nikoli ime (polno ime je
-   tisto, kar gledalec isce):
-   - klub, ki ne gre ves, odreze tropicje - a ostane v vrsti samo, ce mu ime
-     pusti vsaj 10 znakov; krajsi odrez kluba ni prepoznaven ("NTD K…"),
-   - kadar imenu ostane manj, gre klub v drugo vrsto pod ime, cel,
-   - ime, ki ne gre v vrsto niti samo, se prelomi (kot imena ekip v
-     razporedu) in se ne odreze.
-   Prag je osnova kluba (flex-basis): ostane v vrsti, ce mu ime pusti vsaj
-   toliko, in nato zasede ostanek vrste. Vrstni red prelomov odloci flex-wrap
-   sam, brez merjenja v JS. */
+.lestvica-mobi--globalna .lestvica-mobi__vrstica {
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  min-height: 64px;
+  padding: 8px 20px;
+}
+
+/* Od 1000 igralcev naprej: stirimestno mesto v 34 px ne gre. Na celem seznamu,
+   sicer bi se imena pri 1000. mestu zamaknila. */
+.lestvica-mobi--stirimestna .lestvica-mobi__vrstica {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+}
+
+.lestvica-mobi--globalna .lestvica-mobi__mesto {
+  grid-row: auto;
+  line-height: normal;
+  text-align: left;
+}
+
 .lestvica-mobi__igralec {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 8px;
-  row-gap: 2px;
   min-width: 0;
 }
 
 .lestvica-mobi__igralec > .lestvica-mobi__ime {
-  flex: 0 1 auto;
+  display: block;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.3;
   overflow: visible;
   overflow-wrap: anywhere;
   white-space: normal;
 }
 
 .lestvica-mobi__klub {
-  flex: 1 1 10ch;
-  min-width: 0;
-  font: 500 var(--tip-mono) / 1.4 var(--pisava-mono);
-  letter-spacing: 0.02em;
+  display: block;
+  font-size: 14px;
+  line-height: 1.3;
   color: var(--barva-crnilo-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.lestvica-mobi__stevilke {
+  text-align: right;
+}
+
+.lestvica-mobi__stevilke > .lestvica-mobi__rating {
+  display: block;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.lestvica-mobi__sprememba {
+  display: block;
+  font: 500 13px / 1.4 var(--pisava-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* --- Glava strani in trak kategorij na telefonu --- */
+
+.lestvica-glava-mobi {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 20px 12px;
+}
+
+.lestvica-glava-mobi__desno {
+  display: flex;
+  align-items: center;
+  gap: var(--r2);
+}
+
+.lestvica-glava-mobi .lestvica-spol {
+  flex: none;
+  height: 44px;
+}
+
+.lestvica-glava-mobi .lestvica-spol select {
+  width: auto;
+  padding-right: 28px;
+  font-size: 20px;
+}
+
+.lestvica-glava-mobi .lestvica-spol svg {
+  top: 14px;
+  right: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.lupa-gumb {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--barva-crnilo);
+  border-radius: 0;
+  background: none;
+  color: var(--barva-crnilo);
+  cursor: pointer;
+}
+
+/* Lepljiv tik pod glavo telefona, katere visina se ob iskanju spremeni (meri jo
+   Postavitev). Plasti: vrstice, moja vrstica (1), trak (3), glava (10). */
+.lestvica-trak--telefon {
+  position: sticky;
+  top: var(--visina-glave-telefon, 0px);
+  z-index: 3;
+  flex: none;
+  grid-template-columns: minmax(0, 1.4fr) repeat(6, minmax(0, 1fr)) minmax(0, 1.2fr);
+  background: var(--barva-papir);
+  border-bottom: 1px solid var(--barva-crnilo);
+}
+
+/* Pri 360 px je gumb sirok okoli 42 px: zavestna izjema od 44 px, da je vseh
+   osem kategorij v eni vrsti brez drsenja. Visina ostane 52 px. */
+.lestvica-trak--telefon .lestvica-trak__gumb {
+  height: 52px;
+  padding: 4px 0 0;
+  border-left: 0;
+  border-bottom: 4px solid transparent;
+  font-size: 15px;
+}
+
+.lestvica-trak--telefon .lestvica-trak__gumb[aria-pressed='true'] {
+  background: none;
+  border-bottom-color: var(--barva-glavna);
+  color: var(--barva-glavna-tekst);
+}
+
+/* Skok na zacetek ob izbiri: seznam se zacne tik pod prilepljenim trakom. */
+.lestvica-vsebina-mobi {
+  scroll-margin-top: calc(var(--visina-glave-telefon, 0px) + 53px);
+}
+
+.lestvica-vsebina-mobi__glava {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 20px 6px;
+  font-size: 14px;
+  color: var(--barva-crnilo-3);
+}
+
+.lestvica-vsebina-mobi__odmik {
+  padding: 0 20px;
 }
 
 /* Lestvici lige (posamezniki, dvojice): "Ekipa · 6 tekem · 67 %" v mono
@@ -18411,6 +18920,28 @@ a.ekipa-okno__srecanje:hover {
 
 .lestvica-mobi__vrstica--jaz .lestvica-mobi__rating {
   color: var(--barva-glavna-tekst);
+}
+
+/* Na lestvici igralcev moja vrstica nima crte ob robu, je pa lepljiva: nad
+   spodnjo navigacijo (3 + 56 px in safe-area) oziroma pod trakom kategorij
+   (52 + 1 px). content-visibility bi ji ob robu zaslona odvzel izris. */
+.lestvica-mobi--globalna > .lestvica-mobi__vrstica--jaz {
+  position: sticky;
+  top: calc(var(--visina-glave-telefon, 0px) + 53px);
+  bottom: calc(59px + env(safe-area-inset-bottom, 0px));
+  z-index: 1;
+  margin-left: 0;
+  border-bottom: 1px solid var(--barva-crta);
+  border-left: 0;
+  content-visibility: visible;
+}
+
+.lestvica-mobi--globalna > .lestvica-mobi__vrstica--jaz .lestvica-mobi__ime {
+  font-weight: 700;
+}
+
+.lestvica-mobi--globalna > .lestvica-mobi__vrstica--jaz .lestvica-mobi__rating {
+  color: var(--barva-crnilo);
 }
 
 /* Pas iskanja pod debelo crto. Odpre se sele na klik "Isci" - stalno polje
@@ -18760,10 +19291,15 @@ a.ekipa-okno__srecanje:hover {
   padding-top: 0;
 }
 
-/* Lestvica ima en sam sklop pod naslovom, zato je razmik 24 in ne 32 px -
-   prva vrstica razvrstitve pride s tem se na zaslon. */
+/* Trak kategorij in vrstice lestvice segajo cez vso sirino zaslona, zato
+   stranski odmik nosijo deli strani in ne vsebina. */
+.vsebina--telefon:has(> .stran-mobi--lestvica) {
+  padding: 0 0 calc(92px + env(safe-area-inset-bottom, 0px));
+}
+
 .vsebina--telefon > .stran-mobi--lestvica {
-  gap: var(--r3);
+  gap: 0;
+  line-height: normal;
 }
 
 /* Ime v vrstici lestvice je edini klikljiv del (vrstica sama ni povezava -
@@ -22636,7 +23172,8 @@ a.ekipa-okno__srecanje:hover {
    kje so zadetki z drugih lestvic (z mestom in gumbom, ki lestvico odpre) in
    koga ni na nobeni (z razlogom). Vrstice s črto, kot vsak seznam. */
 .lestvica-namig {
-  margin-top: var(--r2);
+  margin-top: var(--r3);
+  line-height: 1.5;
 }
 
 .lestvica-namig__seznam {
@@ -24604,14 +25141,14 @@ html:has(.razlaga) {
 }
 
 .lestvica__razlaga {
-  margin: var(--r3) 0 0;
-  font: 500 var(--tip-mono) / 1.4 var(--pisava-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin-left: auto;
 }
 
-.lestvica__razlaga a {
-  color: var(--barva-glavna-tekst);
+.lestvica-vsebina-mobi .lestvica__razlaga {
+  margin-left: 0;
+}
+
+.lestvica__razlaga:hover {
   text-decoration: none;
 }
 
@@ -26551,12 +27088,6 @@ html.uvod-tece {
   fill: none;
   stroke: var(--barva-crnilo-3);
   stroke-width: 2;
-}
-
-@media (max-width: 640px) {  .enanaena__slika {
-    width: 48px;
-    height: 48px;
-  }
 }
 
 .profilna-okno {
@@ -34204,6 +34735,138 @@ html.uvod-tece {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
+}
+
+/* Okence »Prosti za sojenje« (22. 12. 2026) na vrhu stolpca; višina je stalna. */
+.mize__prosti {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 170px;
+  margin-bottom: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--barva-crnilo);
+}
+
+.mize__prosti-naslov {
+  margin: 0;
+  font: 600 12px / 1.4 var(--pisava-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mize__prosti-seznam {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mize__prost {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  background: var(--barva-papir);
+  border: 1px solid var(--barva-crta);
+}
+
+.mize__prost:hover {
+  border-color: var(--barva-crnilo);
+}
+
+.mize__prost--izbran,
+.mize__prost--izbran:hover {
+  border-color: var(--barva-glavna);
+  background: var(--barva-glavna-mehko);
+}
+
+.mize__prost-ime {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0 0 12px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: 600 15px / 1.2 var(--pisava-telo);
+  text-align: left;
+  cursor: grab;
+}
+
+.mize__prost-besedilo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mize__prost-cas {
+  flex: none;
+  font: 600 14px var(--pisava-mono);
+}
+
+.mize__prost-preskok {
+  border: none;
+  background: none;
+  color: var(--barva-crnilo-3);
+  font: 400 20px / 1 var(--pisava-telo);
+  cursor: pointer;
+}
+
+.mize__prost-preskok:hover {
+  color: var(--barva-crnilo);
+}
+
+.mize__prosti-namig,
+.mize__prosti-prazno {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 300;
+  line-height: 1.45;
+  color: var(--barva-crnilo-3);
+}
+
+/* Izbira mize za sodnika: možne mize modre, ostale zatemnjene. */
+.mize__pravokotnik--sodnik {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--barva-crta-stranska);
+  text-align: center;
+}
+
+.mize__miza--nemozna {
+  opacity: 0.45;
+}
+
+.mize__miza--mozna .mize__miza-stanje {
+  color: var(--barva-glavna-tekst);
+}
+
+.mize__miza--mozna .mize__pravokotnik--sodnik {
+  border: 2px solid var(--barva-glavna);
+  background: var(--barva-papir);
+}
+
+.mize__miza--mozna .mize__pravokotnik--sodnik:hover {
+  background: var(--barva-glavna-mehko);
+}
+
+.mize__miza--nad .mize__pravokotnik--sodnik,
+.mize__miza--nad .mize__pravokotnik--sodnik:hover {
+  background: var(--barva-glavna-polna);
+  color: var(--barva-bela);
+}
+
+.mize__sodnik-zdaj {
+  font-size: 12px;
+  line-height: 1.25;
 }
 
 /* Ročni vrstni red vrste (24. 11. 2026): kartico povlečeš na drugo mesto; mesto vstavitve

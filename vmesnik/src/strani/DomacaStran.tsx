@@ -314,9 +314,6 @@ export function DomacaStran() {
       <KoledarSklop />
 
       <div className="domov__sklop">
-        <div className="naslovna-vrstica">
-          <h2>Ena na ena</h2>
-        </div>
         <EnaNaEna />
       </div>
 

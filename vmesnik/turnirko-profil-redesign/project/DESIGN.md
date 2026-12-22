@@ -360,7 +360,7 @@ namesto besede (točka 9): ime tekmovanja stoji vedno tik ob njem, zato je slika
 **Profilna slika** (`SlikaIgralca`, okno `ProfilnaSlikaOkno`, razdelek »Profilna
 slika igralca« v `slog.css`) je kvadrat z 1 px črto črnila in radijem 0, kot
 fotografija na licenci. Stoji na treh mestih in nikjer drugje: glava profila
-(portret 300 px, razdelek 4e), 1 na 1 (72 px), stopničke dogodka (240–320 px na
+(portret 300 px, razdelek 4e), 1 na 1 (portret 240 px, telefon pol zaslona; razdelek 5m), stopničke dogodka (240–320 px na
 namizju, 116–148 px na telefonu; razdelek 5h) in sklop »Moji igralci« na domači
 strani (portret 240 px, v zavihku 36 px; razdelek 5g).
 Lestvica, seznami, mreža in tisk je ne nosijo — pri nekaj odstotkih igralcev bi
@@ -449,7 +449,8 @@ Trdo prepovedano; nič od tega ne sme priti v vmesnik.
    (tudi lik ob palici paketa v organizatorskem pregledu);
    tretja: risbe v oglasu »Igralec Premium«, razdelek 5c; četrta: isti lik s
    tablo na strani »Kako deluje« (`/o-ratingu`), razdelek 5d.*
-   *Peta izjema (ikona): okrogel gumb »?« pomoči za organizatorje, razdelek 5j.*
+   *Peta izjema (ikona): okrogel gumb »?« pomoči za organizatorje, razdelek 5j.
+   Šesta: lupa in puščica na strani Lestvica, razdelek 5m.*
 10. **`color: inherit` na obarvani podlagi** — barvo besedila zapiši izrecno.
 11. **Novi razredi za obstoječ vzorec.** Najprej poglej razdelek 4.
 12. **Animacije stanja »zaradi lepšega«.** Dovoljen je samo `transition` barve
@@ -929,6 +930,42 @@ podatki iz `skupine-podatki.js` predaje, okno se odpre s pravim klikom na oklepa
 prototip `Posnetki 1b.dc.html` v istem brezglavem Chromu; z izvzeto glavo strani in stolpcem
 ratinga se vseh 12 stanj ujema na 0,00–0,05 % pikslov (največ Po kolih zaradi barv po
 zmagovalcu). Ostanek so oblike črk iz različnih virov pisav (Google Fonts proti fontsource).
+
+### 5m. Izjema: stran Lestvica (december 2026)
+
+Odločitev lastnika (predaja `design_handoff_lestvica_2026_12`): kategorije so ves čas vidne v
+enem traku, spol je spustni meni, okna »Filtriraj« ni. Izjeme veljajo **samo za `/lestvica`**:
+
+1. **`h1` na namizju je 64 px / 800** in brez nadnaslova (na telefonu 36 px, kot drugi seznami).
+2. **Glava tabele je Karla 14 px / 400**, navadna pisava namesto mono verzalk.
+3. **Lupa in puščica sta ikoni**: lupa v iskalniku (namizje) in na gumbu 44 × 44 px (telefon, z
+   `aria-label`), puščica ob spolu.
+4. **Izbrana kategorija** je na namizju polna črna ploskev, na telefonu modro besedilo s 4 px modro
+   črto. Pri 360 px je gumb širok okoli 42 px (pod 44), visok pa 52 px, da je vseh osem v eni vrsti.
+5. **Moja vrstica** ima samo mehko modro podlago in krepko ime, brez črte ob robu, in je lepljiva.
+
+Novih barv ni. Merilo je prototip iz predaje v istem brezglavem Chromu: lege, velikosti in barve
+besedil se od naslova navzdol ujemajo na 0,00 px (1280, 800 in 390 px; pri 800 px ob enakem
+stranskem robu, ker ima aplikacija do 900 px rob 24 px in ne 40, da je vsebina poravnana z glavo).
+
+### 5m. Izjema: vrv »1 na 1« (december 2026)
+
+Predaja `design_handoff_ena_na_ena` (22. 12. 2026): stran `/dvoboj` in sklop »Ena na ena« na
+domači strani. Komponente `EnaNaEna`, `VrvDvoboja`, izračun v `pomozno/vrvDvoboja.ts` (s testom),
+razredi `.enanaena*` in `.vrv*`. Izjema velja samo tu:
+
+1. **Barva je oznaka IGRALCA** (levi modra, desni zelena) in ne zmage ali poraza; rjaste,
+   `profil__zmaga` in `profil__poraz` v tem sklopu ni.
+2. **Barvni številki izida v 208 px** (telefon 132 px, dvomestni izid 104 px), dvopičje točno na osi.
+3. **Barvni ploskvi ob vrvi**: računalnik `--barva-glavna-svetla` in `--barva-poudarek-srednje`,
+   telefon svetlejši `--barva-prvi-mehko` in `--barva-drugi-mehko`, ker po njiju teče besedilo.
+
+4. **Portreta ob izidu** (odločitev lastnika, 22. 12. 2026; v predaji ju ni): slika 240 px nad
+   imenom, izid na sredini njene višine; na telefonu čez cel stolpec, v sklopu domače strani 184 px
+   ob imenu. Namesto črnega okvirja ima pas v barvi igralca, debel kot vrv. Kadar ima sliko le eden,
+   dobi drugi obris glave v svoji barvi; brez obeh slik okvirjev ni in veljajo mere predaje.
+
+Drugih izjem ni: brez zaobljenih robov, senc in animacij. Pod 1101 px velja telefonska oblika vrvi.
 
 ---
 

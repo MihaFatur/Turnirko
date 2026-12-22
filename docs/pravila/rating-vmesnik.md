@@ -194,12 +194,17 @@
   mladinskem pasu** (»12. od 80 · Lestvica Moški · U19«, `mestoVPasu`, isto
   merilo kot kategorija na strani Lestvica); značka mesta ni več zelena
   (zelena je uspeh, mesto je podatek).
-- **Lestvica na telefonu: ime in klub v isti vrsti, izkupička in premika ni**
-  (`VrsticaLestviceMobi`, `.lestvica-mobi__igralec`; odločitev lastnika, okt
-  2026 — prej sta stala »449–43 · ↑2« v drugi mono vrstici pred klubom). Ko
-  vse ne gre v vrsto, popusti klub, **ime se nikoli ne odreže**: klub odreže
-  tropičje, dokler mu ostane vsaj 10 znakov (`flex-basis: 10ch`), sicer gre cel
-  pod ime; ime, daljše od vrste, se prelomi. Igralec brez kluba ima samo ime.
-  Vrstica je visoka 49 px (`contain-intrinsic-size` na
-  `.lestvica-mobi--globalna`). Lestvici lige posameznikov in dvojic ostaneta z
+- **Lestvica na telefonu: klub pod imenom, premik in sprememba spet vidna**
+  (`VrsticaLestviceMobi`; odločitev lastnika, dec 2026, razveljavi oktobrsko
+  »ime in klub v isti vrsti, premika ni«). Vrstica je visoka vsaj 64 px
+  (`contain-intrinsic-size` na `.lestvica-mobi--globalna`): levo mesto (34 px,
+  od 1000 vrstic naprej 44 px na celem seznamu), na sredini ime in pod njim klub,
+  desno rating in pod njim premik s spremembo v 30 dneh. **Ime se nikoli ne
+  odreže** (prelomi se), klub se. Kadar premika ni, se ne izpiše nič: »– +21« se
+  bere kot minus; na namizju v svojem stolpcu »–« ostane. Zmag in porazov na
+  lestvici ni na nobeni širini. Lestvici lige posameznikov in dvojic ostaneta z
   mono vrstico pod imenom.
+- **Premika s strežnika v mladinskih kategorijah ne izpisuj**: `premik` šteje
+  mesta med vsemi člani. V kategoriji ga izpelje `vrsticeLestvice`
+  (`pomozno/lestvica.ts`) iz ratinga izpred 30 dni; člani in rekreativci
+  obdržijo strežnikovega.

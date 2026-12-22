@@ -37,6 +37,14 @@ export function oblikujDanPolno(iso: string): string {
   return `${POLNI_DNEVI[danVTednu(iso)]}, ${dan}. ${MESECI_RODILNIK[mesec - 1]} ${leto}`
 }
 
+/* »12. julij 2026« — datum tekme ob vrvi 1 na 1; imenovalnik, ker datum stoji
+   sam in ne v povedi. */
+export function oblikujDanSPolnimMesecem(iso: string): string {
+  const [leto, mesec, dan] = iso.split('-').map(Number)
+  if (!leto || !mesec || !dan) return iso
+  return `${dan}. ${IMENA_MESECEV[mesec - 1].toLowerCase()} ${leto}`
+}
+
 /* Današnji dan po URI NAPRAVE in ne po UTC: ob 23.30 v Sloveniji je v UTC že
    jutri in koledar bi označil napačen dan. */
 export function danesIso(): string {

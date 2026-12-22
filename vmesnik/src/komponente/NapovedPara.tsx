@@ -6,7 +6,8 @@
 
    Številke izračuna strežnik skozi isti izračun kot pravi obračun tekme
    (NapovedTekmeStoritev); vmesnik ne računa nič. Strežnik odgovor odda samo računu
-   s paketom, zato se račun brez njega napovedi niti ne vpraša. Za razliko od
+   s paketom; sklop se odpre s »Podrobnosti« pod vrvjo (EnaNaEna), ki jih račun brez
+   paketa nima. Za razliko od
    NapovedTekme na profilu (prvo lice, »Ti«) je tu tretja oseba: gledalec ni nujno
    noben od obeh igralcev. */
 import { useState } from 'react'
@@ -15,7 +16,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import type { NapovedIzid, RavenTekmovanja } from '../api/tipi'
 import { profiliApi } from '../api/zahteve'
-import { useAvtentikacija } from '../avtentikacija/AvtentikacijaKontekst'
+import { zVerjetnostjo } from '../pomozno/vrvDvoboja'
 import { NapakaPoizvedbe } from './NapakaPoizvedbe'
 
 /* Isti vrstni red in imena kot v NapovedTekme: NE_STEJE ni napoved. */
@@ -28,32 +29,12 @@ const RAVNI: { raven: RavenTekmovanja; ime: string }[] = [
 const predznak = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0')
 
 export function NapovedPara({ prvi, drugi }: { prvi: number; drugi: number }) {
-  const { uporabnik, imaSirokoSpremljanje } = useAvtentikacija()
   const [raven, nastaviRaven] = useState<RavenTekmovanja>('URADNO')
 
   const napoved = useQuery({
     queryKey: ['napoved-para', prvi, drugi],
     queryFn: () => profiliApi.napoved(prvi, drugi),
-    enabled: imaSirokoSpremljanje,
   })
-
-  /* Gostu sklopa ne kažemo (nič se mu ne zaklene, česar je imel); prijavljen račun brez
-     paketa vidi, kje se napoved odpre. */
-  if (!imaSirokoSpremljanje) {
-    if (!uporabnik || uporabnik.vloga === 'ADMIN') return null
-    return (
-      <div className="napoved-para">
-        <div className="naslovna-vrstica">
-          <h2>Napoved dvoboja</h2>
-        </div>
-        <p className="obvestilo">
-          Koliko ratinga bi zmaga prinesla vsakemu od obeh: za kateri koli par. Del paketa{' '}
-          {uporabnik.vloga === 'NAVIJAC' ? 'Navijač' : 'Navijač in Igralec Premium'}.{' '}
-          <Link to="/narocnina">Naročnina →</Link>
-        </p>
-      </div>
-    )
-  }
 
   const n = napoved.data
   const izbrana = n?.ravni.find((r) => r.raven === raven)
@@ -68,8 +49,8 @@ export function NapovedPara({ prvi, drugi }: { prvi: number; drugi: number }) {
       {n && izbrana && (
         <>
           <p className="napoved-para__verjetnost">
-            <strong>{n.jaz.polnoIme}</strong> zmaga s{' '}
-            <strong>{n.pricakovanOdstotek} %</strong> (rating {n.jaz.rating} proti {n.nasprotnik.rating}).
+            <strong>{n.jaz.polnoIme}</strong> zmaga{' '}
+            <strong>{zVerjetnostjo(n.pricakovanOdstotek)}</strong> (rating {n.jaz.rating} proti {n.nasprotnik.rating}).
           </p>
           <div className="izbirnik napoved__ravni">
             {RAVNI.map((r) => (

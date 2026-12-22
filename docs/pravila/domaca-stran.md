@@ -138,6 +138,14 @@
   `nasprotniki` (obe tabeli) mora ostati **isto kot v `najdiDvoboje`** — sicer
   žreb ponudi par, ki mu pregled »1 na 1« izpiše 0 : 0. Kadar odigranih tekem
   ni (nova namestitev), žreb vrne kar dva aktivna igralca.
+  - **Prijavljeni igralec vidi sebe** (22. 12. 2026): `GET /dvoboj/nakljucni?igralec=&razen=`
+    pusti njega prvega in izžreba nasprotnika izmed njegovih; `razen` izpusti trenutnega, razen
+    če je edini. Brez nasprotnikov ali za anonimiziranega je 404 in vmesnik pade na navadni par
+    (gumb »Drug par« namesto »Drug nasprotnik«). Žreb počaka na stanje prijave.
+  - **Naslov `?prvi=&drugi=` ima prednost** in na strani `/dvoboj` sledi paru (`replace`); na
+    domači strani se naslov ne spreminja.
+  - **Vrv** (DESIGN.md 5m): razlika se šteje od najstarejše tekme; nad 10 tekem se vrv konča pri
+    »Prej 5:3« in ne na osi. Mesto ob imenu je mesto na lestvici svojega spola.
 - **Zavihek »Zanimivosti« je ena storitev za obe tekmovanji**
   (`StatistikaTekmovanjaStoritev`, `GET /turnirji/{id}/statistika` in
   `GET /lige/{id}/statistika`, javna kot ostali GET-i). Turnir in liga hranita

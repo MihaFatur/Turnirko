@@ -1,57 +1,82 @@
 /* Pripomoček "Ena na ena": medsebojni izid dveh igralcev prek vseh tekmovanj —
    turnirskih tekem in posamičnih tekem ligaških srečanj (dvojice ne štejejo).
+   Predaja design_handoff_ena_na_ena (»Vrv«, december 2026).
 
-   Zgradba je simetrična kot semafor: levo in desno stran igralca (ime, iskalno
-   polje in vrstica s klubom, mestom in ratingom), na sredini pa med navpičnima
-   črtama medsebojni izid, seznam zadnjih tekem in gumb za nov naključni par.
-   Ob prihodu se izžreba naključni par.
+   Dve obliki istega podatka:
+   - stran /dvoboj (`pokaziZgodovino`): imeni, velik izid in navpična vrv z
+     vsemi tekmami, pod njo napoved;
+   - sklop na domači strani: vodoravna vrv s ploščico izida, brez izbire
+     igralcev — do nje in do tekem vodi povezava na stran.
 
-   Uporablja se na domači strani (s tremi zadnjimi tekmami) in na strani
-   dvoboja (tam sta pod semaforjem še razmerje in vse tekme). Viden vsem. */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+   Barva pomeni IGRALCA (levi modra, desni zelena) in ne zmage ali poraza.
+   Viden vsem, tudi gostom. */
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 
-import { igralciApi, statistikaApi } from '../api/zahteve'
+import { NapakaStreznika } from '../api/odjemalec'
+import { igralciApi, profiliApi, statistikaApi } from '../api/zahteve'
 import type { DvobojDto, IgralecDto } from '../api/tipi'
-import { OZNAKE_IZID, izidNizov } from '../api/tipi'
-import { oblikujDanKratekMesec, sklonTekem } from '../pomozno/oblikovanje'
+import { useAvtentikacija } from '../avtentikacija/AvtentikacijaKontekst'
 import { useSlikeIgralcev } from '../pomozno/profilneSlike'
+import { useMedij, useTelefon } from '../pomozno/telefon'
+import {
+  korakVrvi,
+  vseTekme,
+  zVerjetnostjo,
+} from '../pomozno/vrvDvoboja'
 import { IzbirnikIgralca } from './IzbirnikIgralca'
+import { NapakaPoizvedbe } from './NapakaPoizvedbe'
 import { NapovedPara } from './NapovedPara'
 import { SlikaIgralca } from './SlikaIgralca'
 import { SporociloNapake } from './SporociloNapake'
-import { SpremembaRatinga } from './SpremembaRatinga'
+import { VrvDvoboja, visinaVrvi } from './VrvDvoboja'
 
-/* Koliko medsebojnih tekem pokaže strnjena različica. Več jih vrstica ne
-   prenese - do ostalih vodi povezava pod seznamom. */
-const TEKEM_V_POVZETKU = 3
+/* Od te širine imata besedili ob vrvi prostor na obeh straneh; pod njo velja
+   telefonska oblika. Ista prelomna točka je v slog.css (razdelek 11). */
+const POIZVEDBA_SIROKO = '(min-width: 1101px)'
+
+/* Koliko tekem si vrv predstavlja, dokler izida ni: brez rezerviranega
+   prostora bi gumb pod njo ob prihodu podatkov skočil. */
+const TEKEM_MED_NALAGANJEM = 6
 
 interface Lastnosti {
-  /* Ali pod semaforjem pokaži razmerje in tabelo vseh medsebojnih tekem.
-     Brez tega je pripomoček strnjen (domača stran). */
+  /* Cela stran dvoboja; brez tega je pripomoček sklop domače strani. */
   pokaziZgodovino?: boolean
 }
 
 export function EnaNaEna({ pokaziZgodovino = false }: Lastnosti) {
+  const { uporabnik, nalaganje } = useAvtentikacija()
+  const mojId = uporabnik?.idIgralec ?? null
+  const siroko = useMedij(POIZVEDBA_SIROKO)
+  const jeTelefon = useTelefon()
+
   const igralci = useQuery({ queryKey: ['igralci'], queryFn: igralciApi.seznam })
   /* Lestvico stran ob sebi večinoma že ima (domača stran, stran lestvice),
      zato je to praviloma zadetek v predpomnilniku in ne nov klic. */
-  const lestvica = useQuery({ queryKey: ['lestvica'], queryFn: statistikaApi.lestvica })
+  const lestvica = useQuery({
+    queryKey: ['lestvica'],
+    queryFn: statistikaApi.lestvica,
+    enabled: pokaziZgodovino,
+  })
 
   /* Če sta igralca podana v naslovu (klik "Vseh N tekem" z domače strani
-     odpre /dvoboj?prvi=1&drugi=5), začni z njima; sicer se izžreba naključni par. */
-  const [iskalniParametri] = useSearchParams()
+     odpre /dvoboj?prvi=1&drugi=5), začni z njima; sicer odloči žreb. */
+  const [iskalniParametri, nastaviParametre] = useSearchParams()
   const [prvi, nastaviPrvega] = useState<number | ''>(() =>
-    steviloIzParametra(iskalniParametri.get('prvi')),
+    pokaziZgodovino ? steviloIzParametra(iskalniParametri.get('prvi')) : '',
   )
   const [drugi, nastaviDrugega] = useState<number | ''>(() =>
-    steviloIzParametra(iskalniParametri.get('drugi')),
+    pokaziZgodovino ? steviloIzParametra(iskalniParametri.get('drugi')) : '',
   )
-  /* Profilni sliki (V56): okvir dobita obe strani, kakor hitro ga ima ena -
-     sicer bi se imeni zamaknili in semafor ne bi bil več simetričen. */
-  const slike = useSlikeIgralcev([prvi === '' ? null : prvi, drugi === '' ? null : drugi])
-  const zSlikama = slike.size > 0
 
   /* Naključni par izbere strežnik, ker samo ta ve, kdo je s kom že igral -
      par brez medsebojne tekme pokaže 0 : 0 in o igralcih ne pove ničesar.
@@ -66,411 +91,529 @@ export function EnaNaEna({ pokaziZgodovino = false }: Lastnosti) {
      igralcev že v predpomnilniku in žreb steče že v prvem učinku. */
   const [zrebTece, nastaviZrebTece] = useState(false)
   const [napakaZreba, nastaviNapakoZreba] = useState<unknown>(null)
+  /* Številka zadnjega žreba: odgovor starejšega (počasna mreža, vmesna
+     prijava) para ne sme več zamenjati. */
+  const zadnjiZreb = useRef(0)
+  /* Prijavljeni igralec brez odigrane tekme gleda naključne pare kot gost. */
+  const [brezNasprotnikov, nastaviBrezNasprotnikov] = useState(false)
 
-  const izzrebaj = useCallback(async () => {
+  /* `za` = igralec, ki ostane prvi; brez njega se zamenja cel par. */
+  const izzrebaj = useCallback(async (za: number | null, razen: number | null) => {
+    const zreb = ++zadnjiZreb.current
     nastaviZrebTece(true)
     nastaviNapakoZreba(null)
     try {
-      const par = await statistikaApi.nakljucniPar()
+      const par = await (za === null
+        ? statistikaApi.nakljucniPar()
+        : statistikaApi.nakljucniNasprotnik(za, razen).catch((napaka: unknown) => {
+            if (!(napaka instanceof NapakaStreznika) || napaka.stanje !== 404) throw napaka
+            if (zreb === zadnjiZreb.current) nastaviBrezNasprotnikov(true)
+            return statistikaApi.nakljucniPar()
+          }))
+      if (zreb !== zadnjiZreb.current) return
       nastaviPrvega(par.prvi)
       nastaviDrugega(par.drugi)
     } catch (napaka) {
-      nastaviNapakoZreba(napaka)
+      if (zreb === zadnjiZreb.current) nastaviNapakoZreba(napaka)
     } finally {
-      nastaviZrebTece(false)
+      if (zreb === zadnjiZreb.current) nastaviZrebTece(false)
     }
   }, [])
 
-  /* Če igralca nista prišla iz naslova, ob prvem nalaganju izžrebaj par.
-     Zastavica varuje pred drugim žrebom: seznam igralcev se lahko osveži,
-     obiskovalčeva izbira pa se ob tem ne sme povoziti. */
-  const zeIzzrebano = useRef(false)
+  /* Samodejni žreb ob prihodu. Počaka na stanje prijave, sicer bi igralec za
+     hip videl tuja igralca. Zastavica pove, za koga je par že izžreban: seznam
+     igralcev se lahko osveži, izbira obiskovalca pa se ob tem ne sme povoziti.
+     Prijava ali odjava na isti strani izžreba znova, dokler para ni izbral
+     obiskovalec sam ali naslov (`izbranPar`). */
+  const izbranPar = useRef(prvi !== '' && drugi !== '')
+  const izzrebanoZa = useRef<number | null | undefined>(undefined)
   useEffect(() => {
-    if (zeIzzrebano.current || prvi !== '' || drugi !== '') return
+    if (nalaganje || izbranPar.current || izzrebanoZa.current === mojId) return
     if ((igralci.data?.length ?? 0) < 2) return
-    zeIzzrebano.current = true
-    void izzrebaj()
-  }, [igralci.data, prvi, drugi, izzrebaj])
+    izzrebanoZa.current = mojId
+    nastaviBrezNasprotnikov(false)
+    // naslov z enim samim igralcem (/dvoboj?prvi=5): nasprotnik zanj
+    const izNaslova = prvi !== '' && drugi === '' ? prvi : null
+    void izzrebaj(izNaslova ?? mojId, null)
+  }, [nalaganje, mojId, igralci.data, prvi, drugi, izzrebaj])
 
   const veljavniPar = prvi !== '' && drugi !== '' && prvi !== drugi
+
+  /* Naslov sledi paru, da ga je mogoče deliti; replace, ker žreb ni korak v
+     zgodovini. Na domači strani naslov ni last pripomočka. */
+  useEffect(() => {
+    if (!pokaziZgodovino || !veljavniPar) return
+    if (
+      iskalniParametri.get('prvi') === String(prvi)
+      && iskalniParametri.get('drugi') === String(drugi)
+    ) {
+      return
+    }
+    nastaviParametre({ prvi: String(prvi), drugi: String(drugi) }, { replace: true })
+  }, [pokaziZgodovino, veljavniPar, prvi, drugi, iskalniParametri, nastaviParametre])
 
   const dvoboj = useQuery({
     queryKey: ['dvoboj', prvi, drugi],
     queryFn: () => statistikaApi.dvoboj(Number(prvi), Number(drugi)),
     enabled: veljavniPar,
   })
+  const d = veljavniPar ? dvoboj.data : undefined
 
-  /* Mesto na lestvici je edini podatek strani, ki ga igralec sam ne nosi. */
+  /* Profilni sliki (V56): okvir dobita obe strani, kakor hitro ga ima ena -
+     sicer bi se imeni zamaknili; brez slike je v njem obris v barvi igralca.
+     Kadar slike nima nobeden, okvirjev ni. */
+  const slike = useSlikeIgralcev([prvi === '' ? null : prvi, drugi === '' ? null : drugi])
+  const zSlikama = slike.size > 0
+  const slikaZa = (id: number | '') =>
+    zSlikama && (
+      <SlikaIgralca zgostitev={slike.get(Number(id)) ?? null} velikost="VELIKA" razred="enanaena__slika" />
+    )
+
+  /* Mesto na lestvici SVOJEGA spola, kot na strani Lestvica: skupno mesto
+     moških in žensk ne pomeni ničesar. */
   const mesta = useMemo(() => {
     const zemljevid = new Map<number, number>()
-    ;(lestvica.data ?? []).forEach((v, indeks) => zemljevid.set(v.idIgralca, indeks + 1))
+    const poSpolu = new Map<string | null, number>()
+    for (const v of lestvica.data ?? []) {
+      const mesto = (poSpolu.get(v.spol) ?? 0) + 1
+      poSpolu.set(v.spol, mesto)
+      zemljevid.set(v.idIgralca, mesto)
+    }
     return zemljevid
   }, [lestvica.data])
 
   const premalo = (igralci.data?.length ?? 0) < 2
-  const d = veljavniPar ? dvoboj.data : undefined
   // Anonimizirani (GDPR) nimajo profila ne dvoboja: v izbirniku jih ni.
   const seznam = useMemo(() => (igralci.data ?? []).filter((i) => !i.anonimiziran), [igralci.data])
+  const igralecPrvi = seznam.find((i) => i.id === prvi)
+  const igralecDrugi = seznam.find((i) => i.id === drugi)
 
-  return (
-    <div className={'enanaena' + (pokaziZgodovino ? '' : ' enanaena--strnjen')}>
+  /* Prijavljeni igralec menja samo nasprotnika, gost cel par. */
+  const samoNasprotnik = mojId !== null && !brezNasprotnikov
+  const gumbZreba = (
+    <button
+      type="button"
+      className="enanaena__gumb enanaena__zreb"
+      onClick={() => {
+        izbranPar.current = true
+        void izzrebaj(
+          samoNasprotnik ? (prvi === '' ? mojId : prvi) : null,
+          drugi === '' ? null : drugi,
+        )
+      }}
+      disabled={premalo || zrebTece || nalaganje}
+    >
+      {samoNasprotnik ? 'Drug nasprotnik' : 'Drug par'}
+    </button>
+  )
+
+  const napake = (
+    <>
       <SporociloNapake napaka={igralci.error} />
       {veljavniPar && <SporociloNapake napaka={dvoboj.error} />}
       <SporociloNapake napaka={napakaZreba} />
-
-      <div className="enanaena__plosca">
-        <StranIgralca
-          polozaj="enanaena__stran--1"
-          oznaka="Igralec A"
-          kotNaslov={pokaziZgodovino}
-          igralci={seznam}
-          vrednost={prvi}
-          izkljuci={drugi}
-          mesto={prvi === '' ? undefined : mesta.get(Number(prvi))}
-          slika={zSlikama ? (slike.get(Number(prvi)) ?? null) : undefined}
-          naSpremembo={nastaviPrvega}
-        />
-
-        {/* Sredina je razdeljena na dvoje, ker se na telefonu razide: izid
-            ostane med imenoma, seznam tekem in gumb pa se preselita pod
-            semafor, kjer imata celo širino. */}
-        <div className="enanaena__izid">
-          {/* Na domači strani oznake nad izidom ni: sklop ima naslov »Ena na
-              ena«, pod številko pa piše, koliko tekem in kakšni nizi so za
-              njo - vrstica verzalk je le še eno drobno besedilo nad velikim
-              rezultatom. Na strani dvoboja naslova sklopa ni, zato tam ostane. */}
-          {pokaziZgodovino && (
-            <div className="enanaena__oznaka enanaena__oznaka--siroko">
-              Medsebojno · vsa tekmovanja
-            </div>
-          )}
-          <div className="enanaena__stevilo">
-            <span className={barvaIzida(d?.zmagePrvega, d?.zmageDrugega)}>
-              {d ? d.zmagePrvega : '–'}
-            </span>
-            <span className="enanaena__crtica">:</span>
-            <span className={barvaIzida(d?.zmageDrugega, d?.zmagePrvega)}>
-              {d ? d.zmageDrugega : '–'}
-            </span>
-          </div>
-          <div className="enanaena__skupaj">
-            {!d ? (
-              'nalaganje …'
-            ) : d.odigrane === 0 ? (
-              'še nista igrala'
-            ) : (
-              <>
-                {d.odigrane} {sklonTekem(d.odigrane)}
-                <span className="enanaena__nizi">
-                  {' '}
-                  · {d.niziPrvega} : {d.niziDrugega} v nizih
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-
-        <div className="enanaena__spodaj">
-          {/* Strnjena različica nosi tudi zadnje tekme: brez njih je izid
-              številka brez zgodovine, cela tabela pa je na strani dvoboja. */}
-          {!pokaziZgodovino && d && d.tekme.length > 0 && (
-            <>
-              <div className="enanaena__zadnje">
-                {d.tekme.slice(0, TEKEM_V_POVZETKU).map((t) => (
-                  <div className="enanaena__zadnja" key={(t.ligaska ? 'l' : 't') + t.idTekme}>
-                    <span>
-                      {/* Z letnico: medsebojne tekme segajo več sezon nazaj in
-                          »12. okt« brez leta se je bral kot letošnji. */}
-                      {t.datum && `${oblikujDanKratekMesec(t.datum)} ${t.datum.slice(0, 4)} · `}
-                      {t.tekmovanje}
-                    </span>
-                    <span className={t.zmagalPrvi ? 'profil__zmaga' : 'profil__poraz'}>
-                      {izidNizov(t.niziPrvega, t.niziDrugega, t.izidTip)}{' '}
-                      {zacetnica(t.zmagalPrvi ? d.prvi.priimek : d.drugi.priimek)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <Link to={`/dvoboj?prvi=${prvi}&drugi=${drugi}`} className="enanaena__podrobno">
-                Vseh {d.odigrane} {sklonTekem(d.odigrane)} →
-              </Link>
-            </>
-          )}
-
-          {/* Naključni par je pripomoček za raziskovanje in ne glavno dejanje
-              pogleda, zato stoji pod črto na dnu sredinskega stolpca. Napis na
-              gumbu pove vse - oznaka nad njim je na domači strani odveč. */}
-          <div className="enanaena__noga">
-            {pokaziZgodovino && <span className="enanaena__oznaka">Naključni par</span>}
-            <button
-              className="gumb gumb--majhen enanaena__zreb"
-              onClick={() => void izzrebaj()}
-              disabled={premalo || zrebTece}
-            >
-              Zamenjaj par
-            </button>
-          </div>
-        </div>
-
-        <StranIgralca
-          polozaj="enanaena__stran--2"
-          oznaka="Igralec B"
-          kotNaslov={pokaziZgodovino}
-          igralci={seznam}
-          vrednost={drugi}
-          izkljuci={prvi}
-          mesto={drugi === '' ? undefined : mesta.get(Number(drugi))}
-          slika={zSlikama ? (slike.get(Number(drugi)) ?? null) : undefined}
-          naSpremembo={nastaviDrugega}
-        />
-      </div>
-
-      {prvi !== '' && drugi !== '' && prvi === drugi && (
-        <p className="napaka">Izberi dva različna igralca.</p>
-      )}
-
+      {prvi !== '' && prvi === drugi && <p className="napaka">Izberi dva različna igralca.</p>}
       {igralci.data && premalo && (
         <p className="obvestilo">Za primerjavo sta potrebna vsaj dva igralca.</p>
       )}
+    </>
+  )
 
-      {/* Napoved za kateri koli par je ugodnost paketa (V58); stoji tudi, kadar par se ni igral. */}
-      {pokaziZgodovino && prvi !== '' && drugi !== '' && prvi !== drugi && (
-        <NapovedPara prvi={prvi} drugi={drugi} />
+  if (!pokaziZgodovino) {
+    return (
+      <div className="enanaena enanaena--strnjen">
+        <div className="naslovna-vrstica enanaena__naslov">
+          <h2>Ena na ena</h2>
+          <div className="enanaena__naslov-desno">
+            {d && d.odigrane > 0 && (
+              <Link to={`/dvoboj?prvi=${prvi}&drugi=${drugi}`} className="enanaena__povezava">
+                {vseTekme(d.odigrane)}
+              </Link>
+            )}
+            {!jeTelefon && gumbZreba}
+          </div>
+        </div>
+        {napake}
+        <div className="enanaena__imeni">
+          <div className="enanaena__stran">
+            {slikaZa(prvi)}
+            <div>
+              <ImeIgralca igralec={igralecPrvi} />
+            </div>
+          </div>
+          <div className="enanaena__stran enanaena__stran--desna">
+            {slikaZa(drugi)}
+            <div>
+              <ImeIgralca igralec={igralecDrugi} />
+            </div>
+          </div>
+        </div>
+        <VodoravnaVrv dvoboj={d} />
+        <p className="enanaena__stanje">{d ? stanjeDvoboja(d, igralecPrvi, igralecDrugi) : '\u00a0'}</p>
+        {jeTelefon && gumbZreba}
+      </div>
+    )
+  }
+
+  return (
+    <div className="enanaena">
+      {napake}
+
+      <div className={'enanaena__glava' + (zSlikama ? ' enanaena__glava--slike' : '')}>
+        <StranIgralca
+          igralec={igralecPrvi}
+          oznaka="Prvi igralec"
+          mesto={prvi === '' ? undefined : mesta.get(prvi)}
+          slika={slikaZa(prvi)}
+          igralci={seznam}
+          izkljuci={drugi}
+          naSpremembo={(id) => {
+            izbranPar.current = true
+            zadnjiZreb.current++
+            nastaviZrebTece(false)
+            nastaviPrvega(id)
+          }}
+        />
+        <StranIgralca
+          desna
+          igralec={igralecDrugi}
+          oznaka="Drugi igralec"
+          mesto={drugi === '' ? undefined : mesta.get(drugi)}
+          slika={slikaZa(drugi)}
+          igralci={seznam}
+          izkljuci={prvi}
+          naSpremembo={(id) => {
+            izbranPar.current = true
+            zadnjiZreb.current++
+            nastaviZrebTece(false)
+            nastaviDrugega(id)
+          }}
+        />
+        <Izid dvoboj={d} />
+      </div>
+
+      {d ? (
+        d.odigrane > 0 ? (
+          // ključ: »Pokaži vse« velja za ta par in ne za naslednjega
+          <VrvDvoboja key={`${prvi}-${drugi}`} dvoboj={d} siroko={siroko} />
+        ) : (
+          <p className="enanaena__nista">{nistaIgrala(igralecPrvi, igralecDrugi)}</p>
+        )
+      ) : (
+        !dvoboj.error && !napakaZreba && !premalo && (
+          <div style={{ height: visinaVrvi(TEKEM_MED_NALAGANJEM, siroko) }} />
+        )
       )}
 
-      {pokaziZgodovino && d && d.tekme.length > 0 && (
-        <>
-          <Razmerje dvoboj={d} />
-          <Zgodovina dvoboj={d} />
-        </>
-      )}
+      <Noga prvi={igralecPrvi} drugi={igralecDrugi} gumb={gumbZreba} />
     </div>
   )
 }
 
-/* Ena stran semaforja: znak, veliko ime, iskalno polje in vrstica s klubom,
-   mestom na lestvici in ratingom. Podatki pridejo iz šifranta igralcev, da
-   stolpec stoji tudi, dokler se medsebojni izid še nalaga. */
+/* Ime v dveh vrstah: tanko ime, krepak priimek. Beseda, ki je širša od
+   stolpca, pisavo zmanjša (slog.css: --znakov), ne prelomi se sredi. */
+function ImeIgralca({ igralec }: { igralec: IgralecDto | undefined }) {
+  if (!igralec) {
+    return (
+      <>
+        <span className="enanaena__osebno">–</span>
+        <br />
+        {'\u00a0'}
+      </>
+    )
+  }
+  return (
+    <Link
+      to={`/igralci/${igralec.id}/profil`}
+      className="enanaena__ime"
+      style={{ '--znakov': najdaljsaBeseda(igralec) } as CSSProperties}
+    >
+      <span className="enanaena__osebno">{igralec.ime}</span>
+      <br />
+      {igralec.priimek}
+    </Link>
+  )
+}
+
+function najdaljsaBeseda(igralec: IgralecDto): number {
+  return Math.max(...`${igralec.ime} ${igralec.priimek}`.split(/\s|(?<=-)/).map((b) => b.length))
+}
+
 function StranIgralca({
-  polozaj,
+  igralec,
   oznaka,
-  kotNaslov,
-  igralci,
-  vrednost,
-  izkljuci,
+  desna = false,
   mesto,
   slika,
+  igralci,
+  izkljuci,
   naSpremembo,
 }: {
-  polozaj: string
+  igralec: IgralecDto | undefined
   oznaka: string
-  /* Na strani dvoboja imeni nadomeščata naslov strani (maketa naslova nima),
-     zato sta tam h2. Na domači strani je naslov sklopa "Ena na ena", ime pa
-     je le oznaka strani - drugi h2 bi bralniku zaslona lagal o zgradbi. */
-  kotNaslov: boolean
-  igralci: IgralecDto[]
-  vrednost: number | ''
-  izkljuci: number | ''
+  desna?: boolean
   mesto: number | undefined
-  /* Profilna slika (V56): undefined = okvirja ni (nobeden nima slike) in stoji
-     znak; null = okvir brez slike, ker jo ima nasprotnik. */
-  slika?: string | null
+  slika: ReactNode
+  igralci: IgralecDto[]
+  izkljuci: number | ''
   naSpremembo: (id: number) => void
 }) {
-  const igralec = vrednost === '' ? undefined : igralci.find((i) => i.id === vrednost)
-  const Ime = kotNaslov ? 'h2' : 'div'
+  /* Brez ratinga ali mesta manjkajoči del odpade; na telefonu odpade beseda
+     »rating«, ker za celo vrstico v pol zaslona ni prostora (slog.css). */
+  const rating = igralec?.rating ?? null
+  return (
+    <div className={'enanaena__stran' + (desna ? ' enanaena__stran--desna' : '')}>
+      {slika}
+      <h2>
+        <ImeIgralca igralec={igralec} />
+      </h2>
+      <div className="enanaena__meta">
+        {mesto !== undefined && `${mesto}. mesto`}
+        {mesto !== undefined && rating !== null && ', '}
+        {rating !== null && (
+          <>
+            <span className={mesto !== undefined ? 'enanaena__beseda-rating' : undefined}>rating </span>
+            {rating}
+          </>
+        )}
+        {mesto === undefined && rating === null && '\u00a0'}
+      </div>
+      <Zamenjava igralec={igralec} oznaka={oznaka} igralci={igralci} izkljuci={izkljuci} naSpremembo={naSpremembo} />
+    </div>
+  )
+}
+
+/* »Zamenjaj« na svojem mestu odpre iskalno polje. Zapre ga izbira, Escape ali
+   odhod iz polja; po prvih dveh se fokus vrne na gumb. */
+function Zamenjava({
+  igralec,
+  oznaka,
+  igralci,
+  izkljuci,
+  naSpremembo,
+}: {
+  igralec: IgralecDto | undefined
+  oznaka: string
+  igralci: IgralecDto[]
+  izkljuci: number | ''
+  naSpremembo: (id: number) => void
+}) {
+  const [odprto, nastaviOdprto] = useState(false)
+  const ovoj = useRef<HTMLDivElement>(null)
+  const gumb = useRef<HTMLButtonElement>(null)
+  const vrniFokus = useRef(false)
+
+  useEffect(() => {
+    if (odprto) ovoj.current?.querySelector('input')?.focus()
+    else if (vrniFokus.current) gumb.current?.focus()
+    vrniFokus.current = false
+  }, [odprto])
+
+  if (!odprto) {
+    return (
+      <button
+        type="button"
+        ref={gumb}
+        className="enanaena__zamenjaj"
+        aria-label={igralec ? `Zamenjaj igralca ${igralec.ime} ${igralec.priimek}` : `${oznaka}: izberi`}
+        onClick={() => nastaviOdprto(true)}
+      >
+        Zamenjaj
+      </button>
+    )
+  }
+
+  function zapri() {
+    vrniFokus.current = true
+    nastaviOdprto(false)
+  }
 
   return (
-    <div className={'enanaena__stran ' + polozaj}>
-      {slika === undefined ? (
-        <ZnakIgralca />
-      ) : (
-        <SlikaIgralca zgostitev={slika} velikost="MALA" mera={72} razred="enanaena__slika" />
-      )}
-      <Ime className="enanaena__ime">
-        {igralec ? (
-          <Link to={`/igralci/${igralec.id}/profil`}>
-            {igralec.ime} {igralec.priimek}
-          </Link>
-        ) : (
-          '—'
-        )}
-      </Ime>
+    <div
+      className="enanaena__izbira"
+      ref={ovoj}
+      /* Zajem: iskalno polje bi prvi Escape porabilo samo zase (zapre predloge),
+         tu pa en Escape zapre celo izbiro. */
+      onKeyDownCapture={(dogodek) => {
+        if (dogodek.key !== 'Escape') return
+        dogodek.stopPropagation()
+        zapri()
+      }}
+      onBlur={(dogodek) => {
+        if (!dogodek.currentTarget.contains(dogodek.relatedTarget)) nastaviOdprto(false)
+      }}
+    >
       <IzbirnikIgralca
         oznaka={oznaka}
         igralci={igralci}
         izkljuci={izkljuci}
-        naSpremembo={naSpremembo}
+        naSpremembo={(id) => {
+          naSpremembo(id)
+          zapri()
+        }}
       />
-      <div className="enanaena__meta">
-        {/* Na telefonu od te vrstice ostane samo rating: klub in mesto sta v
-            96 px širokem stolpcu tri vrstice besedila. */}
-        <span className="enanaena__meta--siroko">{predRatingom(igralec, mesto)}</span>
-        {igralec && (igralec.rating !== null ? igralec.rating : '—')}
-      </div>
     </div>
   )
 }
 
-/* Del vrstice pred ratingom: "NTK Ljubljana · 4. mesto · rating ".
-   Kar manjka, tiho odpade. */
-function predRatingom(igralec: IgralecDto | undefined, mesto: number | undefined): string {
-  if (!igralec) return ''
-  const deli: string[] = []
-  if (igralec.klub) deli.push(igralec.klub.ime)
-  if (mesto !== undefined) deli.push(`${mesto}. mesto`)
-  return deli.length > 0 ? `${deli.join(' · ')} · rating ` : 'rating '
-}
-
-/* Znak igralca nad imenom: obris glave in ramen. Ni ikona namesto besede -
-   ime stoji tik pod njim - ampak oznaka strani semaforja, ki drži simetrijo
-   levo/desno tudi takrat, ko sta imeni različno dolgi. */
-function ZnakIgralca() {
+/* Veliki številki; dvopičje stoji točno na osi strani (enaka stolpca ob njem),
+   tudi kadar ima ena številka števko več. */
+function Izid({ dvoboj: d }: { dvoboj: DvobojDto | undefined }) {
+  const dvomesten = d !== undefined && Math.max(d.zmagePrvega, d.zmageDrugega) > 9
   return (
-    <svg className="enanaena__znak" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="20" cy="13" r="7.5" />
-      <path d="M6 36c0-7.7 6.3-14 14-14s14 6.3 14 14" />
-    </svg>
+    <div
+      className={
+        'enanaena__izid'
+        + (dvomesten ? ' enanaena__izid--dvomesten' : '')
+        + (d && d.odigrane === 0 ? ' enanaena__izid--prazen' : '')
+      }
+    >
+      <p className="samo-za-bralnik">
+        {d
+          ? `${d.prvi.polnoIme} ${d.zmagePrvega}, ${d.drugi.polnoIme} ${d.zmageDrugega}`
+          : 'Izid se nalaga.'}
+      </p>
+      <span className="enanaena__stevilka enanaena__stevilka--prvi" aria-hidden="true">
+        {d ? d.zmagePrvega : '–'}
+      </span>
+      <span className="enanaena__dvopicje" aria-hidden="true">
+        :
+      </span>
+      <span className="enanaena__stevilka enanaena__stevilka--drugi" aria-hidden="true">
+        {d ? d.zmageDrugega : '–'}
+      </span>
+    </div>
   )
 }
 
-/* Razmerje moči: štiri številke in dvobarvna palica deleža zmag. */
-function Razmerje({ dvoboj }: { dvoboj: DvobojDto }) {
-  const { prvi, drugi, odigrane, zmagePrvega, zmageDrugega, niziPrvega, niziDrugega } = dvoboj
+/* Vrstica pod vrvjo: kratka napoved in gumb za naslednji par. */
+function Noga({
+  prvi,
+  drugi,
+  gumb,
+}: {
+  prvi: IgralecDto | undefined
+  drugi: IgralecDto | undefined
+  gumb: ReactNode
+}) {
+  const { uporabnik, imaSirokoSpremljanje } = useAvtentikacija()
+  const [odprte, nastaviOdprte] = useState(false)
+  const par = prvi && drugi && prvi.id !== drugi.id ? { prvi, drugi } : null
 
-  /* Tekma z razliko enega samega niza se je odločila šele v zadnjem nizu —
-     ločenega podatka o odločilnem nizu strežnik ne pošilja. */
-  const odlocilni = dvoboj.tekme.filter(
-    (t) => Math.abs(t.niziPrvega - t.niziDrugega) === 1,
-  ).length
+  const napoved = useQuery({
+    queryKey: ['napoved-para', prvi?.id, drugi?.id],
+    queryFn: () => profiliApi.napoved(prvi!.id, drugi!.id),
+    enabled: imaSirokoSpremljanje && par !== null,
+  })
 
-  const delezPrvega = odigrane > 0 ? Math.round((zmagePrvega / odigrane) * 100) : 0
-
-  return (
-    <div>
-      <div className="naslovna-vrstica">
-        <h2>Razmerje</h2>
-        <span className="sekcija__meta">Vsa tekmovanja</span>
-      </div>
-
-      <div className="profil__kazalniki">
-        <div className="kazalnik">
-          <div className={'kazalnik__vrednost ' + barvaIzida(zmagePrvega, zmageDrugega)}>
-            {zmagePrvega}
-          </div>
-          <div className="kazalnik__oznaka">Zmage · {prvi.polnoIme}</div>
-        </div>
-        <div className="kazalnik">
-          <div className={'kazalnik__vrednost ' + barvaIzida(zmageDrugega, zmagePrvega)}>
-            {zmageDrugega}
-          </div>
-          <div className="kazalnik__oznaka">Zmage · {drugi.polnoIme}</div>
-        </div>
-        <div className="kazalnik">
-          <div className="kazalnik__vrednost">
-            {niziPrvega} : {niziDrugega}
-          </div>
-          <div className="kazalnik__oznaka">Nizi</div>
-        </div>
-        <div className="kazalnik">
-          <div className="kazalnik__vrednost">{odlocilni}</div>
-          <div className="kazalnik__oznaka">V odločilnem nizu</div>
-        </div>
-      </div>
-
-      {odigrane > 0 && (
+  let vrstica: ReactNode = null
+  if (imaSirokoSpremljanje) {
+    if (par && napoved.data) {
+      vrstica = (
         <>
-          <div className="razmerje-palica">
-            <span className="razmerje-palica__z" style={{ width: `${delezPrvega}%` }} />
-            <span className="razmerje-palica__p" style={{ width: `${100 - delezPrvega}%` }} />
-          </div>
-          <div className="razmerje-legenda">
-            <span>
-              {prvi.polnoIme} {delezPrvega} %
-            </span>
-            <span>
-              {drugi.polnoIme} {100 - delezPrvega} %
-            </span>
-          </div>
+          {napovedVPovedi(par.prvi, par.drugi, napoved.data.pricakovanOdstotek)}{' '}
+          <button
+            type="button"
+            className="enanaena__povezava"
+            aria-expanded={odprte}
+            onClick={() => nastaviOdprte(!odprte)}
+          >
+            Podrobnosti
+          </button>
         </>
-      )}
-    </div>
-  )
-}
+      )
+    }
+  } else if (uporabnik && uporabnik.vloga !== 'ADMIN') {
+    /* Gostu vrstice ne kažemo (nič se mu ne zaklene, česar je imel);
+       prijavljen račun brez paketa vidi, kje se napoved odpre. */
+    vrstica = (
+      <>
+        Kdo bi bil favorit danes? Del paketa{' '}
+        {uporabnik.vloga === 'NAVIJAC' ? 'Navijač' : 'Navijač in Igralec Premium'}.{' '}
+        <Link to="/narocnina" className="enanaena__povezava">
+          Naročnina
+        </Link>
+      </>
+    )
+  }
 
-function Zgodovina({ dvoboj }: { dvoboj: DvobojDto }) {
-  const { prvi, drugi } = dvoboj
   return (
-    <div>
-      <div className="naslovna-vrstica">
-        <h2>Odigrane tekme</h2>
-        <span className="sekcija__meta">
-          {dvoboj.tekme.length} {sklonTekem(dvoboj.tekme.length)}
-        </span>
+    <>
+      <div className="enanaena__noga">
+        {vrstica && <p className="enanaena__napoved">{vrstica}</p>}
+        {gumb}
       </div>
-
-      {/* Vrstice namesto tabele - tako je v maketi in tako se bere: pri
-          dvoboju sta igralca ves cas ista, zato stolpec z imenom ni merilo
-          za primerjavo, ampak sam izid. Ta zato dobi velikost, ki jo je
-          mogoce prebrati z razdalje, glave tabele pa odpadejo.
-          Obstojeci .tekme-seznam__vrstica ne pride v postev - ta je oblike
-          "igralec | izid | igralec", tu pa sta strani ze znani. */}
-      <ol className="dvoboj-tekme">
-        {dvoboj.tekme.map((t) => (
-          <li className="dvoboj-tekma" key={(t.ligaska ? 'l' : 't') + t.idTekme}>
-            <span className="enanaena__vir">{t.ligaska ? 'liga' : 'turnir'}</span>
-
-            <span className="dvoboj-tekma__kaj">
-              {t.tekmovanje}
-              <span className="profil__del">{t.del}</span>
-            </span>
-
-            <span
-              className={
-                'dvoboj-tekma__izid ' + (t.zmagalPrvi ? 'profil__zmaga' : 'profil__poraz')
-              }
-            >
-              {izidNizov(t.niziPrvega, t.niziDrugega, t.izidTip)}
-              {t.izidTip && t.izidTip !== 'IGRANO' && (
-                <span className="enanaena__posebni"> ({OZNAKE_IZID[t.izidTip]})</span>
-              )}
-              {/* Sprememba ratinga stoji pod izidom, ker je njegova posledica -
-                  pod zmagovalcem bi vrstico po nepotrebnem podvojila. */}
-              <span className="dvoboj-tekma__rating">
-                <span className="samo-za-bralnik">Sprememba ratinga: </span>
-                <SpremembaRatinga vrednost={t.spremembaPrvega} />
-                <span className="enanaena__rating-locilo">/</span>
-                <SpremembaRatinga vrednost={t.spremembaDrugega} />
-              </span>
-            </span>
-
-            <span
-              className={
-                'dvoboj-tekma__zmagovalec '
-                + (t.zmagalPrvi ? 'profil__zmaga' : 'profil__poraz')
-              }
-            >
-              {t.zmagalPrvi ? prvi.polnoIme : drugi.polnoIme}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </div>
+      {imaSirokoSpremljanje && par && napoved.error && (
+        <NapakaPoizvedbe poizvedba={napoved} kaj="napovedi" />
+      )}
+      {odprte && par && napoved.data && <NapovedPara prvi={par.prvi.id} drugi={par.drugi.id} />}
+    </>
   )
 }
 
-/* Zelena za vodilno stran, rjasta za zaostajajočo, brez barve ob izenačenju
-   in dokler izida še ni. */
-function barvaIzida(svoje: number | undefined, tuje: number | undefined): string {
-  if (svoje === undefined || tuje === undefined) return ''
-  if (svoje > tuje) return 'enanaena__vodi'
-  if (svoje < tuje) return 'enanaena__izgublja'
-  return ''
+/* »Če bi igrala danes, je Rok favorit z 58 %.« Pri enakem imenu obeh se izpiše
+   polno ime; igralka je favoritka in dve igralki sta igrali. */
+function napovedVPovedi(prvi: IgralecDto, drugi: IgralecDto, odstotek: number): string {
+  const uvod = `Če bi ${steIgrali(prvi, drugi)} danes,`
+  if (odstotek === 50) return `${uvod} je izid odprt.`
+  const favorit = odstotek > 50 ? prvi : drugi
+  const ime = prvi.ime === drugi.ime ? `${favorit.ime} ${favorit.priimek}` : favorit.ime
+  const beseda = favorit.spol === 'ZENSKI' ? 'favoritka' : 'favorit'
+  return `${uvod} je ${ime} ${beseda} ${zVerjetnostjo(Math.max(odstotek, 100 - odstotek))}.`
 }
 
-/* Začetnica priimka zmagovalca ob izidu ("3:1 V"). */
-function zacetnica(priimek: string): string {
-  return priimek.slice(0, 1).toUpperCase()
+function steIgrali(prvi: IgralecDto | undefined, drugi: IgralecDto | undefined): string {
+  return prvi?.spol === 'ZENSKI' && drugi?.spol === 'ZENSKI' ? 'igrali' : 'igrala'
+}
+
+function nistaIgrala(prvi: IgralecDto | undefined, drugi: IgralecDto | undefined): string {
+  return `Še nista ${steIgrali(prvi, drugi)}.`
+}
+
+function stanjeDvoboja(
+  d: DvobojDto,
+  prvi: IgralecDto | undefined,
+  drugi: IgralecDto | undefined,
+): string {
+  if (d.odigrane === 0) return nistaIgrala(prvi, drugi)
+  const razlika = d.zmagePrvega - d.zmageDrugega
+  if (razlika === 0) return 'Izenačeno.'
+  return `Vodi ${(razlika > 0 ? d.prvi : d.drugi).polnoIme}, razlika ${Math.abs(razlika)}.`
+}
+
+/* Vodoravna vrv domače strani v odstotkih širine: os je na sredini, ploščica
+   izida za korak na zmago bliže vodilnemu. */
+const MERE_VODORAVNO = { najvecjiKorak: 10, doseg: 40 }
+
+function VodoravnaVrv({ dvoboj: d }: { dvoboj: DvobojDto | undefined }) {
+  const razlika = d ? d.zmagePrvega - d.zmageDrugega : 0
+  const korak = korakVrvi(razlika, MERE_VODORAVNO)
+  const lega = 50 - korak * razlika
+  const vodi = razlika > 0 ? ' enanaena__vodi--prvi' : razlika < 0 ? ' enanaena__vodi--drugi' : ''
+
+  return (
+    <div className={'enanaena__vrv' + vodi}>
+      {/* Črtice so celi koraki; pri razliki nad 4 je korak ožji in jih ni. */}
+      {Math.abs(razlika) <= 4
+        && [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((k) => (
+          <span
+            key={k}
+            className={'enanaena__crtica' + (k === 0 ? ' enanaena__crtica--os' : '')}
+            style={{ left: `${50 + k * korak}%` }}
+          />
+        ))}
+      <span className="enanaena__vrv-crta" />
+      {razlika !== 0 && (
+        <span
+          className="enanaena__vrv-odsek"
+          style={{ left: `${Math.min(lega, 50)}%`, width: `${Math.abs(50 - lega)}%` }}
+        />
+      )}
+      <span className="enanaena__vrv-izid" style={{ '--lega': `${lega}%` } as CSSProperties}>
+        {d ? `${d.zmagePrvega}:${d.zmageDrugega}` : '–:–'}
+      </span>
+    </div>
+  )
 }
 
 /* Pretvori naslovni parameter (npr. ?prvi=5) v veljaven id igralca ali v prazno. */

@@ -144,7 +144,7 @@
   podvajajo domenskih pravil, le vodijo vnos (npr. izbira samo veljavnih izidov).
 - Za nepovratna dejanja uporabi `PotrditvenoOkno`, nikoli `window.confirm`.
 - **Filtriranje in razvrščanje seznamov teče skozi `komponente/Filtri.tsx`**
-  (`useFiltri` + `KrmilaSeznama`) — turnirji, lige in lestvica. Nad seznamom
+  (`useFiltri` + `KrmilaSeznama`) — turnirji in lige (lestvica od dec 2026 ne več). Nad seznamom
   stoji ena vrstica: gumb »Filtriraj«, ki odpre okno z **vsemi** merili, in ob
   njem nativni izbor razvrstitve. Pas segmentiranih gumbov po statusu je
   odpadel: meril je pet ali šest in bi na 390 px pojedel pol zaslona, preden
@@ -175,15 +175,16 @@
     iskanje merilo iz okna umakne, vpisana meja pa še naprej reže — žeton, ki
     bi takrat izginil, bi pustil filter, ki ga ni mogoče ne videti ne
     odstraniti.
-  - Izbor živi v stanju strani in **ne v naslovu** — isto pravilo kot iskanje
-    na lestvici.
+  - Izbor živi v stanju strani in **ne v naslovu** — isto pravilo kot iskanje.
+    Izjema je izbrana lestvica (spodaj): to ni filter, ampak stran, ki se deli.
   - **Iskanje po imenu** (lestvica, turnirji, lige, udeleženci dogodka) teče
     skozi `komponente/IskanjeSeznama.tsx`: na namizju polje **skrajno desno**
     v naslovni vrstici seznama in števec seznama (»329 turnirjev«) **pod
     njim** (`IskalnikSeznama stevec`, `.naslovna-vrstica__desno--iskanje`;
     gumb urejevalca stoji levo od polja), na telefonu preklopnik »Išči«
-    skrajno desno v vrsti naslova strani (`.naslov-mobi__vrsta--iskanje`),
-    ki odpre pas pod črto
+    skrajno desno v vrsti naslova strani (`.naslov-mobi__vrsta--iskanje`;
+    na lestvici pa lupa z oznako za bralnik zaslona, na namizju tam
+    `IskalnikZLupo` brez števca), ki odpre pas pod črto
     lepljive glave (tam ostane, da polje med drsenjem ne uide). Dejanja
     urejevalca (»+ Turnir«) stran vloži v glavo sama skozi `GlavaDejanja`.
     Vstopni seznami na telefonu **nadnaslova nimajo** (»Tekmovanja«,
@@ -195,30 +196,32 @@
     ne pade nobeno tekmovanje. Kraj in dvorana sta **ločeni** skupini: uvoz je
     ime prizorišča zapisal v `dvorana` (tam so imena mest), ročni vnos pa ima
     kraj iz šifranta.
-  - **Na lestvici spol ni filter, ampak izbira lestvice** — med spoloma ni
-    obračunanih tekem in skali nista primerljivi. V oknu z merili stoji kot
-    `IzbiraEne` (podaja jo stran prek `KrmilaSeznama vOknu`): vedno je
-    izbrana natanko ena vrednost, »Počisti« je ne odnese, med žetoni je ni —
-    izbrana lestvica se zato izpiše ob naslovu (»Moški · Člani · 1234
-    igralcev«). Segmentiranih pasov nad tabelo ni več. **Kategorija je prav
-    tako `IzbiraEne`, ne filter**, ker so kategorije **vgnezdene**: Člani so
-    vsi razen rekreativcev (privzeto), U21 vsi razen članov in rekreativcev,
-    U19 še brez U21 … do U11; Rekreativci so samo rekreativci ne glede na
-    starost. Igralec bi imel v skupini več vrednosti hkrati, česar
-    `SkupinaFiltra` ne pozna. Izpelje se iz `starostniPas` (veterani in
-    igralci brez letnice so samo med člani). Števci kategorij in spola so
-    navzkrižni (iskanje, klub, druga izbira). Na telefonu je kategorija naslov
-    seznama namesto podvojenega »Lestvica«, števec pa »Moški · 110 od 121« —
-    vse v enem števcu se pri 375 px odreže. Razvrstitve po priimku na
-    lestvici ni. **Prikazani seznam se oštevilči od 1 naprej po izbrani
-    lestvici, filtrih in razvrstitvi** — številka pove mesto v tem, kar
-    gledalec gleda, ne v celi lestvici. Filter »U19«, ki se je začel pri 35.,
-    se je bral kot izsek sredine, koliko mladincev je pred tem igralcem, pa je
-    bilo treba šteti na roke. **Iskanje pa NE oštevilči znova** (oktober 2026,
-    `mestaBrezIskanja`): vrstico le poišče. Prej je bil vsak najdeni igralec
-    »1.« in svojega mesta ni izvedel, čeprav je prav po to prišel. Globalno
-    mesto po ratingu v vrstici (`Vrstica.mesto`) vseeno ostane: po njem teče
-    razvrstitev »Rating« in izenačenja pri drugih merilih — a se ne izpiše.
+  - **Lestvica filtrov nima; spol in kategorija sta izbira ENE lestvice** in sta
+    ves čas vidna (prenova dec 2026, predaja `design_handoff_lestvica_2026_12`):
+    spol je `<select>`, kategorije so v enem traku (Člani, U21 … U11,
+    Rekreativci), vedno vseh osem, tudi praznih. Okna »Filtriraj«, filtra kluba in
+    razvrščanja ni — klub najde iskanje. Mladi igralci v oknu skrite kategorije
+    niso našli. Med spoloma ni obračunanih tekem, kategorije pa so **vgnezdene**
+    (U19 zajame U11 … U19; med člani so vsi razen rekreativcev, tudi veterani in
+    igralci brez letnice; rekreativci so svoja lestvica ne glede na starost).
+    Logika je v `pomozno/lestvica.ts` (s testi), ne v strani.
+  - **Katera lestvica se odpre** (`odprtaLestvica`): naslov
+    (`/lestvica?spol=zenske&kategorija=u15`), nato lastna lestvica prijavljenega
+    igralca, nato zadnja izbira na napravi (`localStorage['turnirko-lestvica']`),
+    nato moški člani. Naslov in shramba se zapišeta **samo ob izbiri**, naslov z
+    `replace` (Nazaj ne hodi skozi kategorije). Dokler se nalaga lestvica ali
+    prijava, ni označena nobena, da izbira ne preskoči. Vsaka nova pot do izbire
+    (»Pokaži lestvico«, »Pokaži člane«) gre skozi isto funkcijo `izberi`.
+  - **Izbira skoči na začetek seznama** (odločitev lastnika, 22. 12. 2026): s
+    700. mesta članov bi gledalec sicer pristal na dnu krajše lestvice. Navzdol se
+    stran ne premakne, ob vrnitvi s profila pa drsenje ostane brskalniku.
+  - **Mesta se določijo pred iskanjem**: iskanje vrstico poišče in je NE
+    oštevilči znova. Števec pod tabelo je število vseh v kategoriji.
+  - **Moja vrstica je lepljiva** (spodaj, dokler je nižje, in zgoraj, ko je mimo),
+    zato ovoj tabele nima `overflow`. Na telefonu se trak kategorij prilepi pod
+    glavo z `--visina-glave-telefon` (meri jo `Postavitev`, ker glava ob iskanju
+    zraste). To je svoja spremenljivka: `--visina-glave` na telefonu ostane
+    nenastavljena, ker CSS drugih strani računa na to.
   - **Iskanje teče po izbrani lestvici, zadetki drugje pa se pokažejo pod
     njo** (`drugje`, `namigIskanja`): igralka na moški lestvici, rekreativec
     med člani — z lestvico, mestom na njej in gumbom »Pokaži lestvico«. Kdor

@@ -38,10 +38,14 @@ public class StatistikaKontroler {
     }
 
     /* Nakljucni par za semafor "1 na 1": igralca, ki sta ze igrala drug proti
-       drugemu (dokler je v bazi vsaj ena odigrana tekma). */
+       drugemu (dokler je v bazi vsaj ena odigrana tekma). Z "igralec" ostane
+       prvi ta igralec in se zreba samo nasprotnik; "razen" izpusti trenutnega. */
     @GetMapping("/dvoboj/nakljucni")
-    public NakljucniParDto nakljucniPar() {
-        return statistikaStoritev.nakljucniPar();
+    public NakljucniParDto nakljucniPar(@RequestParam(required = false) Long igralec,
+                                        @RequestParam(required = false) Long razen) {
+        return igralec == null
+                ? statistikaStoritev.nakljucniPar()
+                : statistikaStoritev.nakljucniNasprotnik(igralec, razen);
     }
 
     /* Zadnje odigrane tekme cez vse dogodke - za "Zadnji rezultati" na

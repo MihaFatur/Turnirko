@@ -206,6 +206,28 @@ export function Postavitev() {
     }
   }, [jeTelefon])
 
+  /* Višina glave telefona, ki ob odprtem iskanju zraste: po njej se pod glavo
+     prilepi trak kategorij lestvice. Svoja spremenljivka in ne --visina-glave,
+     ker se CSS drugih strani zanaša, da te na telefonu ni. */
+  const glavaTelefona = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const element = glavaTelefona.current
+    if (!element) return
+    const koren = document.documentElement
+    const zapisi = () =>
+      koren.style.setProperty(
+        '--visina-glave-telefon',
+        `${element.getBoundingClientRect().height}px`,
+      )
+    zapisi()
+    const opazovalec = new ResizeObserver(zapisi)
+    opazovalec.observe(element)
+    return () => {
+      opazovalec.disconnect()
+      koren.style.removeProperty('--visina-glave-telefon')
+    }
+  }, [jeTelefon])
+
   /* Kateri stolpec spodnje vrstice nosi modro potezo. Odprt predal prevlada
      (kot pri ozadju postavke): dokler je "Več" odprt, si v njem in ne na
      strani pod njim. -1 pomeni, da pot ni v nobenem sklopu (npr. moj profil,
@@ -224,7 +246,7 @@ export function Postavitev() {
     <GlavaTelefonaKontekst.Provider value={glava}>
       <div className="postavitev">
         {jeTelefon ? (
-          <header className="glava-telefon">
+          <header className="glava-telefon" ref={glavaTelefona}>
             <div className="glava-telefon__vrsta">
               {nazaj ? (
                 <NavLink to={nazaj.pot} className="glava-telefon__nazaj">
