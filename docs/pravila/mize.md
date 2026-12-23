@@ -486,7 +486,8 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   `slog.css` (`np-*`; kartona v svoji barvi sta izjema od DESIGN.md, potrdil lastnik).
 - **Zaslon čakanja** (`CakaZaslon` v `NapravaStran.tsx`, prenova 14. 12. 2026; od
   oddane tekme do klica nove). Odločitve lastnika: zaslon je za **sodnika, ki ostane pri
-  mizi**. Glava: ime turnirja, ura (po strežniku), stanje povezave. **Ležeče** velika
+  mizi**. Glava: ime turnirja, ura (po strežniku), ob njej baterija tablice (spodaj),
+  stanje povezave. **Ležeče** velika
   številka mize v stolpcu levo (pod njo »Čakam na naslednjo tekmo« s tremi pikami, ki se
   prižigajo in ugašajo, da je videti živ, in »Prosta N min«),
   desno **listek zadnje tekme**; **pokončno** miza v pasu na vrhu, listek pod njo. Listek
@@ -506,6 +507,15 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   zeleno polje z gumbom je sodnika vabilo k tapkanju, ko naj bi samo čakal). Harness:
   stanja `caka`, `caka-predaja`, `caka-brez-boja`, `caka-ekipno`, `caka-prazno`,
   `caka-brskalnik`.
+- **Odstotek baterije (V87, lastnik 23. 12. 2026)**: sodnik ga vidi na zaslonu čakanja ob
+  uri (aplikacija čez cel zaslon skrije vrstico stanja Androida), organizator v oknu
+  **Naprave** pri vsaki mizi. Podatek da brskalnik (`navigator.getBattery`,
+  `pomozno/baterijaNaprave.ts`): Chrome na Androidu prek HTTPS; Firefox in iPhone ga ne
+  poznata, tedaj se nikjer ne izpiše nič. Naprava ga pošlje z vsakim `/naprava/stanje`
+  (na 3 s, tudi med tekmo); `naprava_mize.baterija` in `polni_se`, sporočilo brez podatka
+  zadnjega ne pobriše. Naprava, ki se ne oglaša, kaže »Baterija nazadnje N %« (najbrž se je
+  izpraznila). Do 20 % brez polnilnika je izpis rdeč (`BATERIJA_NIZKA`: pri izmerjenih
+  12 % na uro slaba ura in pol). Na tlorisu je ni. Harness: `&baterija=64&polni=1`.
 - **Stran Mize**: stikalo **Naprave na mizah** v Uredi dvorano, gumb **Naprave** (okno
   `OknoNaprav` s QR naslova `/n/<koda>` in kodo za ročni vpis), na tlorisu stanje naprave
   (»Brez naprave«, »Naprava brez povezave« po 30 s brez stika, »Koda čaka«) in potek

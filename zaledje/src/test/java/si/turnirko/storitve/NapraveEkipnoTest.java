@@ -189,6 +189,32 @@ class NapraveEkipnoTest extends IntegracijskiTest {
         assertNull(n.skritaOb());
     }
 
+    /* Baterija (V87): organizator vidi zadnji javljeni odstotek; sporocilo brez podatka ga
+       ne pobrise, nova naprava na mizi pa zacne brez njega. */
+    @Test
+    void baterijaNapraveNaStraniMize() {
+        Long idTurnir = vklopi(ekipni());
+        String zeton = povezi(idTurnir, 3);
+        assertNull(mize.pregled(idTurnir).mize().get(2).naprava().baterija());
+
+        naprave.stanje(new NapravaVnosi.Zeton(zeton, "CEL_ZASLON", true, 64, true), IP);
+        NapravaDto.Mize n = mize.pregled(idTurnir).mize().get(2).naprava();
+        assertEquals(64, n.baterija());
+        assertEquals(true, n.polniSe());
+
+        naprave.stanje(new NapravaVnosi.Zeton(zeton, "CEL_ZASLON", true, 63, false), IP);
+        naprave.stanje(new NapravaVnosi.Zeton(zeton, "CEL_ZASLON", false), IP);
+        // koda za zamenjavo caka: podatki povezane naprave ostanejo
+        String koda = naprave.novaKoda(idTurnir, 3).koda();
+        n = mize.pregled(idTurnir).mize().get(2).naprava();
+        assertEquals("POVEZANA", n.stanje());
+        assertEquals(63, n.baterija());
+        assertEquals(false, n.polniSe());
+
+        naprave.povezi(new NapravaVnosi.Povezi(koda, null), IP);
+        assertNull(mize.pregled(idTurnir).mize().get(2).naprava().baterija());
+    }
+
     @Test
     void tekmeSrecanjaNiMogocePisatiZDrugeMize() {
         Dogodek dogodek = ekipni();

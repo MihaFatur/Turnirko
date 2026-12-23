@@ -4091,6 +4091,9 @@ export interface NapravaMizeDto {
   /* kako je Turnirko odprt (V82) in od kdaj ni na zaslonu (null = na zaslonu) */
   prikaz: 'CEL_ZASLON' | 'APLIKACIJA' | 'BRSKALNIK' | null
   skritaOb: string | null
+  /* zadnji javljeni odstotek baterije in ali se polni (V87; null = naprava ga ne pozna) */
+  baterija: number | null
+  polniSe: boolean | null
 }
 
 /* Tekma v igri za gledalce (javno). */

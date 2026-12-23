@@ -57,6 +57,10 @@ class NapraveDostopTest {
         mockMvc.perform(post("/api/v1/naprava/stanje").contentType("application/json")
                         .content("{\"zeton\":\"neveljaven\",\"prikaz\":\"<script>\"}"))
                 .andExpect(status().isBadRequest());
+        // baterija je odstotek
+        mockMvc.perform(post("/api/v1/naprava/stanje").contentType("application/json")
+                        .content("{\"zeton\":\"neveljaven\",\"baterija\":101,\"polniSe\":false}"))
+                .andExpect(status().isBadRequest());
         // brez zetona je vnos neveljaven, preden se sploh kaj isce
         mockMvc.perform(post("/api/v1/naprava/stanje").contentType("application/json").content("{}"))
                 .andExpect(status().isBadRequest());

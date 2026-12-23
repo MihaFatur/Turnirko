@@ -35,6 +35,9 @@
    22. 12. 2026: »organizator« = sodnik je pred 75 s poklical organizatorja (tekma v igri),
    »organizator-odmor« = isto med odmorom (natipkan vpis niza po klicu ostane).
 
+   23. 12. 2026: &baterija=64 = odstotek baterije ob uri na zaslonu čakanja, &polni=1 = se
+   polni; brez parametra brskalnik baterije ne pozna (kot Firefox).
+
    Pozor: harness prepiše localStorage naprave mize na tem izvoru (razvojni strežnik). */
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -272,6 +275,15 @@ function pripravi(stanje: string, tocke: boolean, porazenec: boolean) {
   napravaApi.konec = async () => (brez ? ni() : { ...stanjeMize(), tekma: null })
 }
 
+/* Baterija brskalnika, na katerem teče harness, ne sme v posnetek. */
+function pripraviBaterijo(odstotek: string | null, polni: boolean) {
+  const upravitelj = Object.assign(new EventTarget(), { level: Number(odstotek) / 100, charging: polni })
+  Object.defineProperty(navigator, 'getBattery', {
+    configurable: true,
+    value: odstotek === null ? undefined : async () => upravitelj,
+  })
+}
+
 const pocakaj = (ms: number) => new Promise((r) => window.setTimeout(r, ms))
 
 export default function NapravaListekPosnetki() {
@@ -279,6 +291,7 @@ export default function NapravaListekPosnetki() {
   const stanje = iskanje.get('stanje') ?? 'pred'
   const tocke = iskanje.get('nacin') === 'TOCKE'
   pripravi(stanje, tocke, iskanje.get('porazenec') === '1')
+  pripraviBaterijo(iskanje.get('baterija'), iskanje.get('polni') === '1')
 
   useEffect(() => {
     let ziv = true

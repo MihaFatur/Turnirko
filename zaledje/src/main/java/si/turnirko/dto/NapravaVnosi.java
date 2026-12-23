@@ -21,14 +21,19 @@ public final class NapravaVnosi {
 
     /* Vprasanje »kaj je na mizi«. prikaz = kako je Turnirko odprt (V82: namescena
        aplikacija cez cel zaslon, namescena z vrstico stanja, zavihek brskalnika);
-       vidna = false, ko sodnik zapusti Turnirko (naprava to poslje ob odhodu). Oboje
-       neobvezno: brez njiju se stanje naprave ne spremeni. */
+       vidna = false, ko sodnik zapusti Turnirko (naprava to poslje ob odhodu). baterija =
+       odstotek in polniSe = na polnilniku (V87; brskalnik ju ne pozna vedno). Vse
+       neobvezno: cesar ni, tega se stanje naprave ne dotakne. */
     public record Zeton(@NotBlank @Size(max = 100) String zeton,
                         @Pattern(regexp = "CEL_ZASLON|APLIKACIJA|BRSKALNIK") String prikaz,
-                        Boolean vidna) {
+                        Boolean vidna, @Min(0) @Max(100) Integer baterija, Boolean polniSe) {
 
         public Zeton(String zeton) {
             this(zeton, null, null);
+        }
+
+        public Zeton(String zeton, String prikaz, Boolean vidna) {
+            this(zeton, prikaz, vidna, null, null);
         }
     }
 

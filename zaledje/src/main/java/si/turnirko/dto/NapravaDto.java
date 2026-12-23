@@ -91,10 +91,11 @@ public final class NapravaDto {
 
     /* Stanje naprave mize na strani Mize. stanje: POVEZANA ali KODA (koda caka na
        napravo); povezanaOb/zadnjiStikOb za opozorilo »brez povezave«; prikaz in
-       skritaOb za opozorilo »Turnirko ni na zaslonu« in nepripravljeno tablico (V82). */
+       skritaOb za opozorilo »Turnirko ni na zaslonu« in nepripravljeno tablico (V82);
+       baterija in polniSe = zadnji javljeni podatek naprave (V87; null = ga ne pozna). */
     public record Mize(int miza, String stanje, String opis, LocalDateTime povezanaOb,
                        LocalDateTime zadnjiStikOb, LocalDateTime kodaVeljaDo, String prikaz,
-                       LocalDateTime skritaOb) {}
+                       LocalDateTime skritaOb, Integer baterija, Boolean polniSe) {}
 
     /* Ekipno srecanje v igri na strani Mize (V82): dobljene tekme in tekme, ki jih zdaj
        vodijo naprave miz (s potekom). */

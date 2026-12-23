@@ -258,13 +258,16 @@ public class NapraveStoritev {
             if (n.jeAktivna(zdaj)) {
                 NapravaDto.Mize prej = mize.get(n.getMiza());
                 mize.put(n.getMiza(), new NapravaDto.Mize(n.getMiza(), "POVEZANA", n.getOpis(), n.getPovezanaOb(),
-                        n.getZadnjiStikOb(), prej == null ? null : prej.kodaVeljaDo(), n.getPrikaz(), n.getSkritaOb()));
+                        n.getZadnjiStikOb(), prej == null ? null : prej.kodaVeljaDo(), n.getPrikaz(), n.getSkritaOb(),
+                        n.getBaterija(), n.getPolniSe()));
             } else if (n.cakaNaNapravo(zdaj)) {
                 NapravaDto.Mize prej = mize.get(n.getMiza());
                 mize.put(n.getMiza(), prej != null && "POVEZANA".equals(prej.stanje())
                         ? new NapravaDto.Mize(prej.miza(), prej.stanje(), prej.opis(), prej.povezanaOb(),
-                                prej.zadnjiStikOb(), n.getKodaVeljaDo(), prej.prikaz(), prej.skritaOb())
-                        : new NapravaDto.Mize(n.getMiza(), "KODA", null, null, null, n.getKodaVeljaDo(), null, null));
+                                prej.zadnjiStikOb(), n.getKodaVeljaDo(), prej.prikaz(), prej.skritaOb(),
+                                prej.baterija(), prej.polniSe())
+                        : new NapravaDto.Mize(n.getMiza(), "KODA", null, null, null, n.getKodaVeljaDo(), null, null,
+                                null, null));
             }
         }
         return mize;
@@ -362,6 +365,7 @@ public class NapraveStoritev {
         NapravaMize n = naprava(vnos.zeton(), naslovIp);
         zabeleziStik(n);
         zabeleziPrikaz(n, vnos.prikaz(), vnos.vidna(), zdaj());
+        zabeleziBaterijo(n, vnos.baterija(), vnos.polniSe());
         return stanjeNaprave(n);
     }
 
@@ -429,6 +433,15 @@ public class NapraveStoritev {
             }
         } else if (Boolean.TRUE.equals(vidna)) {
             n.setSkritaOb(null);
+        }
+    }
+
+    /* Baterija naprave (V87). Sporocilo brez podatka (brskalnik ga ne pozna, odhod z
+       zaslona) zadnjega znanega ne pobrise. */
+    private static void zabeleziBaterijo(NapravaMize n, Integer baterija, Boolean polniSe) {
+        if (baterija != null) {
+            n.setBaterija(baterija);
+            n.setPolniSe(polniSe);
         }
     }
 

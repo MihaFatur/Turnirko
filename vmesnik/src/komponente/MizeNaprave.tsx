@@ -8,6 +8,7 @@ import { useMutation } from '@tanstack/react-query'
 import { opisNapake } from '../api/odjemalec'
 import type { MizaDto, MizeTurnirjaDto, NapravaKodaDto, NapravaMizeDto, PotekDto, TekmaMizeDto } from '../api/tipi'
 import { mizeApi } from '../api/zahteve'
+import { jeNizka } from '../pomozno/baterijaNaprave'
 import { potQr } from '../pomozno/kodaListka'
 import { kliciOrganizatorja } from '../pomozno/mize'
 import { cakaOdlocitev, dobljeni, javljenNiPrisel, kdoServira, mmss } from '../pomozno/naprava'
@@ -41,6 +42,21 @@ export function stanjeNaprave(n: NapravaMizeDto | null, casStreznika: string): {
   }
   if (n.prikaz === 'BRSKALNIK') return { besedilo: 'Naprava v brskalniku (ni zaklenjena)', razred: 'brskalnik' }
   return { besedilo: n.prikaz === 'CEL_ZASLON' ? 'Naprava · aplikacija' : 'Naprava', razred: 'povezana' }
+}
+
+/* Baterija povezane naprave (V87). Naprava, ki se ne oglaša, ima zadnji znani odstotek:
+   nizek pove, da se je najbrž izpraznila. Brez podatka (Firefox, iPhone) ni ničesar. */
+function BaterijaNaprave({ n, casStreznika }: { n: NapravaMizeDto; casStreznika: string }) {
+  if (n.baterija === null) return null
+  const s = sekundOd(n.zadnjiStikOb, casStreznika)
+  const nazadnje = s !== null && s > BREZ_STIKA_S
+  const polniSe = n.polniSe === true && !nazadnje
+  return (
+    <span className={'mize-naprave__baterija'
+      + (jeNizka({ odstotek: n.baterija, polniSe }) ? ' mize-naprave__baterija--nizka' : '')}>
+      Baterija {nazadnje && 'nazadnje '}{n.baterija} %{polniSe && ' · se polni'}
+    </span>
+  )
 }
 
 export const napravaAktivna = (m: MizaDto | undefined) => m?.naprava?.stanje === 'POVEZANA'
@@ -391,6 +407,7 @@ export function OknoNaprav({
                   <span className="mize-naprave__stanje">
                     {s.besedilo}
                     {aktivna && m.naprava?.opis && <span className="mize-naprave__opis"> · {m.naprava.opis}</span>}
+                    {aktivna && m.naprava && <BaterijaNaprave n={m.naprava} casStreznika={podatki.casStreznika} />}
                   </span>
                   <span className="mize-naprave__gumbi">
                     <button type="button" className="gumb gumb--majhen" disabled={novaKoda.isPending}

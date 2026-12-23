@@ -36,6 +36,7 @@ import type {
   ZadnjaTekmaNapraveDto,
 } from '../api/tipi'
 import { napravaApi } from '../api/zahteve'
+import { baterijaNaprave, jeNizka, useBaterija, type Baterija } from '../pomozno/baterijaNaprave'
 import { useBudenZaslon } from '../pomozno/budenZaslon'
 import { odkleniZvok, piskni, useOstane, useTik } from '../pomozno/casovnikNaprave'
 import {
@@ -214,6 +215,8 @@ export function NapravaVsebina() {
   const [stanje, nastaviStanje] = useState<NapravaStanjeDto | null>(null)
   const [povezava, nastaviPovezavo] = useState(true)
   const [prikaz, nastaviPrikaz] = useState<Prikaz>(() => prikazNaprave())
+  // bere se ves čas, tudi med tekmo: odstotek gre z vsakim vprašanjem organizatorju
+  const baterija = useBaterija()
   /* Ob odprtju strani (tudi po izpadu baterije) je trenutna zadnja nedokončana tekma na
      napravi, dokler strežnik ne pove drugače. */
   const [kljucTrenutne, nastaviKljucTrenutne] = useState<string | null>(() =>
@@ -396,7 +399,8 @@ export function NapravaVsebina() {
         casovnik = null
       }
       try {
-        const s = await napravaApi.stanje(zapis.zeton, prikazNaprave(), document.visibilityState === 'visible')
+        const s = await napravaApi.stanje(zapis.zeton, prikazNaprave(), document.visibilityState === 'visible',
+          baterijaNaprave())
         if (!ziv) return
         nastaviPovezavo(true)
         uskladi(s)
@@ -582,7 +586,7 @@ export function NapravaVsebina() {
       <div className="np-okvir">
         <div className="np">
           <CakaZaslon miza={miza} stanje={stanje} povezava={povezava} neposlanih={neposlanih} prikaz={prikaz}
-            zamik={zamik.current} onPriprava={() => nastaviPripravo(true)} />
+            baterija={baterija} zamik={zamik.current} onPriprava={() => nastaviPripravo(true)} />
           {sporociloZaslonCakanja(sporocilo, () => nastaviSporocilo(null))}
           {priprava && <PripravaTablice prikaz={prikaz} zapri={() => nastaviPripravo(false)} />}
         </div>
@@ -1123,15 +1127,16 @@ function PotrditevKonca({ t, p, predal, onPotrdi, onPopravi }: {
    ob njej listek zadnje tekme kot sodniški listek (vrstica na igralca, stolpec na niz,
    zadnji stolpec nizi) s kategorijo, klubi, kartoni, uro vpisa in trajanjem; po ekipnem
    srečanju samo izid ekip. Spodaj pas za poraženca, ki po pravilu »poraženec sodi« sodi
-   naslednjo tekmo (sicer pasu ni). V glavi ura po uri strežnika in koliko je miza prosta.
+   naslednjo tekmo (sicer pasu ni). V glavi ura po uri strežnika in ob njej baterija tablice
+   (lastnik 23. 12. 2026; brez podatka brskalnika je ni), pri mizi koliko je prosta.
    Predvidene naslednje tekme ni: tablica pokaže tekmo šele, ko jo organizator pokliče.
    Pike za »Čakam na naslednjo tekmo« se prižigajo in ugašajo (lastnik 14. 12. 2026: zaslon
    je živ, ni zamrznjen). Priprava tablice je na zaslonu samo pred prvo tekmo na mizi
    (lastnik 14. 12. 2026: po tekmi je sodnika vabila h klikanju); pozneje jo organizator
    odpre z dolgim pritiskom na številko mize. */
-function CakaZaslon({ miza, stanje, povezava, neposlanih, prikaz, zamik, onPriprava }: {
+function CakaZaslon({ miza, stanje, povezava, neposlanih, prikaz, baterija, zamik, onPriprava }: {
   miza: number; stanje: NapravaStanjeDto | null; povezava: boolean; neposlanih: number; prikaz: Prikaz
-  zamik: number; onPriprava: () => void
+  baterija: Baterija | null; zamik: number; onPriprava: () => void
 }) {
   const zdaj = useZdaj(zamik)
   // vsako sekundo ena pika več, nato vse ugasnejo; brez animacije CSS (glej slog.css)
@@ -1148,7 +1153,15 @@ function CakaZaslon({ miza, stanje, povezava, neposlanih, prikaz, zamik, onPripr
           <span className="np-oznaka">Naprava mize</span>
           <span className="np-cz__ime-turnirja">{stanje?.imeTurnirja ?? 'Turnirko'}</span>
         </div>
-        <Ura zamik={zamik} razred="np-cz__ura" />
+        <div className="np-cz__ura-in-baterija">
+          <Ura zamik={zamik} razred="np-cz__ura" />
+          {baterija && (
+            <p className={'np-cz__baterija' + (jeNizka(baterija) ? ' np-cz__baterija--nizka' : '')}>
+              <span className="np-oznaka">{baterija.polniSe ? 'Se polni' : 'Baterija'}</span>
+              <span className="np-cz__baterija-odstotek">{baterija.odstotek} %</span>
+            </p>
+          )}
+        </div>
         <PovezavaZnacka povezava={povezava} neposlanih={neposlanih} />
       </header>
 

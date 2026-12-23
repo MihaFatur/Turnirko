@@ -67,6 +67,14 @@ public class NapravaMize {
     @Column(name = "skrita_ob")
     private LocalDateTime skritaOb;
 
+    /* V87: zadnji javljeni odstotek baterije in ali se naprava polni (NULL = naprava tega
+       ne pozna). Ko naprava utihne, vrednost ostane: pove, ali se je izpraznila. */
+    @Column(name = "baterija")
+    private Integer baterija;
+
+    @Column(name = "polni_se")
+    private Boolean polniSe;
+
     protected NapravaMize() {}
 
     public NapravaMize(Long idTurnir, int miza, byte[] koda, LocalDateTime kodaVeljaDo, LocalDateTime zdaj) {
@@ -112,4 +120,8 @@ public class NapravaMize {
     public void setPrikaz(String prikaz) { this.prikaz = prikaz; }
     public LocalDateTime getSkritaOb() { return skritaOb; }
     public void setSkritaOb(LocalDateTime skritaOb) { this.skritaOb = skritaOb; }
+    public Integer getBaterija() { return baterija; }
+    public void setBaterija(Integer baterija) { this.baterija = baterija; }
+    public Boolean getPolniSe() { return polniSe; }
+    public void setPolniSe(Boolean polniSe) { this.polniSe = polniSe; }
 }

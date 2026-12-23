@@ -364,9 +364,12 @@ export const mizeApi = {
 export const napravaApi = {
   povezi: (koda: string, opis: string | null) =>
     api.objavi<NapravaPovezanaDto>('/naprava/povezi', { koda, opis }),
-  /* prikaz in vidna (V82): kako je Turnirko odprt in ali je na zaslonu */
-  stanje: (zeton: string, prikaz?: 'CEL_ZASLON' | 'APLIKACIJA' | 'BRSKALNIK', vidna?: boolean) =>
-    api.objavi<NapravaStanjeDto>('/naprava/stanje', { zeton, prikaz, vidna }),
+  /* prikaz in vidna (V82): kako je Turnirko odprt in ali je na zaslonu; baterija (V87):
+     null, kadar je brskalnik ne pozna */
+  stanje: (zeton: string, prikaz?: 'CEL_ZASLON' | 'APLIKACIJA' | 'BRSKALNIK', vidna?: boolean,
+           baterija?: { odstotek: number; polniSe: boolean } | null) =>
+    api.objavi<NapravaStanjeDto>('/naprava/stanje',
+      { zeton, prikaz, vidna, baterija: baterija?.odstotek, polniSe: baterija?.polniSe }),
   /* idIgre = tekma ekipnega srečanja (V82), idTekme je tedaj ekipna tekma turnirja */
   potek: (zeton: string, idTekme: number, idIgre: number | null, razlicica: number, potek: PotekDto) =>
     api.objavi<{ razlicica: number }>('/naprava/potek',

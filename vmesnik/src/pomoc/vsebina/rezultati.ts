@@ -356,6 +356,7 @@ export const REZULTATI: Clanek[] = [
           'Kartoni gredo po pravilih ITTF: rumeni je opomin, prvi rdeči da nasprotniku 1 točko, drugi 2, tretji pokliče tebe. Karton, dan po pomoti, sodnik na napravi odvzame.',
           'Miza brez povezane naprave ima oznako **Brez naprave**; ob klicu na tako mizo je kljukica **Natisni listek** že vklopljena. Vlečenje in **Pokliči vse predloge** ne tiskata.',
           '**Naprava brez povezave** pomeni, da se tablica dlje ni oglasila. Sodnik lahko igra naprej: vse, kar vpiše, ostane na napravi in odide, ko je povezava nazaj. Če tablici zmanjka baterije, pri mizi pritisni **Zamenjaj napravo** in poveži drugo; nadaljuje tam, kjer je strežnik nazadnje dobil podatke.',
+          'V oknu **Naprave** pri vsaki mizi vidiš odstotek baterije in ali se tablica polni. Od 20 % navzdol je rdeč: prinesi polnilnik ali zunanjo baterijo. Sodnik svoj odstotek vidi ob uri, ko čaka na tekmo. Odstotek poznajo tablice in telefoni z Androidom in brskalnikom Chrome; pri iPhonu in Firefoxu ga ni.',
           'Gledalci na strani turnirja vidijo blok **Zdaj na mizah** in izid v živo pri tekmi v skupini in mreži.',
           'V dvorani potrebuješ internet za vse naprave (mobilni usmerjevalnik).',
         ],

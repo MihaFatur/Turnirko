@@ -40208,6 +40208,19 @@ a.mize-okno__gumb {
   color: var(--barva-crnilo-3);
 }
 
+.mize-naprave__baterija {
+  display: block;
+  margin-top: 4px;
+  font: 500 13px / 1.3 var(--pisava-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--barva-crnilo-3);
+}
+
+.mize-naprave__baterija--nizka {
+  color: var(--barva-negativna-tekst);
+  font-weight: 700;
+}
+
 .mize-naprave__gumbi {
   display: flex;
   gap: 8px;
@@ -45467,6 +45480,31 @@ a.matrika__ime:hover {
   letter-spacing: -0.02em;
 }
 
+/* Baterija tablice ob uri (lastnik 23. 12. 2026): vrstico stanja Androida aplikacija čez
+   cel zaslon skrije. Rjasta je samo nizka baterija brez polnilnika. */
+.np-cz__ura-in-baterija {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.np-cz__baterija {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.np-cz__baterija-odstotek {
+  font: 600 18px / 1.2 var(--pisava-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--barva-crnilo);
+}
+
+.np-cz__baterija--nizka .np-oznaka,
+.np-cz__baterija--nizka .np-cz__baterija-odstotek {
+  color: var(--barva-negativna-tekst);
+}
+
 .np-cz__telo {
   flex: 1;
   min-height: 0;
@@ -45747,6 +45785,26 @@ a.matrika__ime:hover {
 
   .np-cz__ura {
     font-size: 24px;
+  }
+
+  /* na ozkem je baterija pod uro, sicer ne ostane prostora za ime turnirja */
+  .np-cz__ura-in-baterija {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .np-cz__baterija .np-oznaka {
+    display: none;
+  }
+
+  .np-cz__baterija-odstotek {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .np-cz__baterija-odstotek::before {
+    content: 'Bat. ';
   }
 
   .np-cz__miza,
