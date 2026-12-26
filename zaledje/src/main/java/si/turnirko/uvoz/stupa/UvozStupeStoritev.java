@@ -92,6 +92,7 @@ public class UvozStupeStoritev {
     private final UvozZagonRepozitorij zagoni;
     private final AnonimizacijaIgralcevStoritev anonimizacije;
     private final StupaTurnirRepozitorij vodeni;
+    private final VodenoVTurnirku vodeno = VodenoVTurnirku.privzeto();
     private final TransactionTemplate transakcija;
     private final TransactionTemplate dnevnikTransakcija;
     private final ObjectMapper json = new ObjectMapper();
@@ -194,9 +195,13 @@ public class UvozStupeStoritev {
 
     public PredogledUvozaDto predogled(long idDogodka, UvozZahtevaDto zahteva) {
         preveriNiVoden(idDogodka);
-        String oznaka = idDogodka + "-" + LocalDateTime.now().format(OBLIKA_POSNETKA);
-        Path mapa = posnemi(idDogodka, oznaka, false);
-        PosnetekDogodka p = PosnetekDogodka.beri(mapa, null, null, datumPosnetka(oznaka));
+        return predogledPosnetka(idDogodka, posnemiNov(idDogodka, false), zahteva);
+    }
+
+    /* Predogled nad ze narejenim posnetkom: samodejni uvoz ga po odlocitvah ponovi, ne
+       da bi dogodek pri viru prenasal znova. */
+    PredogledUvozaDto predogledPosnetka(long idDogodka, String oznaka, UvozZahtevaDto zahteva) {
+        PosnetekDogodka p = posnetek(idDogodka, oznaka);
         Map<Long, IdentitetaStupe.Odlocitev> odlocitve = odlocitve(zahteva);
         Long prevzem = zahteva == null ? null : zahteva.prevzemiTurnir();
         preveriPrevzem(p, prevzem);
@@ -214,7 +219,7 @@ public class UvozStupeStoritev {
         try {
             izvedba = transakcija.execute(stanje -> {
                 stanje.setRollbackOnly();
-                return izvedi(p, IdentitetaStupe.Nacin.STROGO, odlocitve, Map.of(), prevzem);
+                return izvedi(p, IdentitetaStupe.Nacin.STROGO, odlocitve, ZnaneOsebeStupe.izSkupin(p), prevzem);
             });
         } catch (RuntimeException e) {
             dnevnik.error("Predogled uvoza dogodka {} ni uspel", idDogodka, e);
@@ -268,6 +273,11 @@ public class UvozStupeStoritev {
     }
 
     public IzidUvozaDto uvozi(long idDogodka, UvozZahtevaDto zahteva) {
+        return uvozi(idDogodka, zahteva, uporabnik());
+    }
+
+    /* izvedel: kdo je uvoz pognal, za dnevnik (samodejni uvoz prijave nima). */
+    IzidUvozaDto uvozi(long idDogodka, UvozZahtevaDto zahteva, String izvedel) {
         if (zahteva == null || zahteva.posnetek() == null) {
             throw new NeveljavenVnosIzjema("Uvoz potrebuje posnetek iz predogleda.");
         }
@@ -280,7 +290,7 @@ public class UvozStupeStoritev {
         preveriPrevzem(p, zahteva.prevzemiTurnir());
 
         UvozZagon zagon = dnevnikTransakcija.execute(s -> zagoni.save(new UvozZagon(VirTekmovanja.STUPA,
-                String.valueOf(idDogodka), UvozOblike.prirezi(p.ime(), 200), p.zgostitev(), uporabnik(),
+                String.valueOf(idDogodka), UvozOblike.prirezi(p.ime(), 200), p.zgostitev(), izvedel,
                 LocalDateTime.now())));
 
         if (!zahteva.vsili() && zadnjiUspesen(idDogodka).map(z -> z.getZgostitev().equals(p.zgostitev())).orElse(false)) {
@@ -294,7 +304,8 @@ public class UvozStupeStoritev {
         Izvedba izvedba;
         try {
             izvedba = transakcija.execute(stanje -> {
-                Izvedba x = izvedi(p, IdentitetaStupe.Nacin.STROGO, odlocitve, Map.of(), zahteva.prevzemiTurnir());
+                Izvedba x = izvedi(p, IdentitetaStupe.Nacin.STROGO, odlocitve, ZnaneOsebeStupe.izSkupin(p),
+                        zahteva.prevzemiTurnir());
                 if (!x.porocilo().dovoljuje()) {
                     stanje.setRollbackOnly();
                 }
@@ -430,6 +441,15 @@ public class UvozStupeStoritev {
     /* Dogodek, ob katerem se turnir vodi v Turnirku (prenos zreba, V85), se ne uvozi:
        v Turnirku ostane zapis, ki je nastal ob mizi, uvoz bi naredil dvojnika. */
     private void preveriNiVoden(long idDogodka) {
+        /* Lige SNTL 2026/27 zivijo v Turnirku, izide pa vanje prenasa samodejni uvoz:
+           uvoz celega dogodka bi ustvaril drugo ligo z istimi srecanji. */
+        vodeno.liga(idDogodka).ifPresent(l -> {
+            throw new DomenskaIzjema("Liga »" + l.ime() + "« se vodi v Turnirku; izide srečanj vanjo prenese"
+                    + " samodejni uvoz, zato se cela ne uvaža.");
+        });
+        if (vodeno.neUvazaj().containsKey(idDogodka)) {
+            throw new DomenskaIzjema("Dogodek se ne uvaža: " + vodeno.neUvazaj().get(idDogodka) + ".");
+        }
         vodeni.findByIdDogodkaStupe(idDogodka).ifPresent(v -> {
             throw new DomenskaIzjema("Ta dogodek se vodi v Turnirku (turnir " + v.getIdTurnir()
                     + "), zato se iz Stupe ne uvaža.");

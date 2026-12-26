@@ -35,7 +35,10 @@ read -r -p "Za nadaljevanje vpisi OBNOVI: " POTRDITEV
 [ "$POTRDITEV" = "OBNOVI" ] || { echo "Preklicano."; exit 1; }
 
 # Preden se karkoli zbrise, mora biti kopija berljiva.
-baza pg_restore -l < "$KOPIJA" | grep -q 'TABLE DATA' || { echo "NAPAKA: kopija se ne da prebrati." >&2; exit 1; }
+# Brez cevovoda `pg_restore | grep -q`: grep -q se konca ob prvem zadetku, pg_restore
+# dobi SIGPIPE in zaradi pipefail bi skripta zavrnila dobro kopijo (glej varnostna-kopija.sh).
+KAZALO="$(baza pg_restore -l < "$KOPIJA")" || { echo "NAPAKA: kopija se ne da prebrati." >&2; exit 1; }
+grep -q 'TABLE DATA' <<< "$KAZALO" || { echo "NAPAKA: v kopiji ni podatkov." >&2; exit 1; }
 
 echo "1/5 ustavljam aplikacijo"
 docker compose stop app

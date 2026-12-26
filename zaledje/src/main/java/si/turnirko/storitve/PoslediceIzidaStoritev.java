@@ -28,6 +28,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -50,6 +51,7 @@ import si.turnirko.modeli.Tekma;
 import si.turnirko.modeli.VlogaIzvora;
 import si.turnirko.modeli.Zreb;
 import si.turnirko.repozitoriji.NizRepozitorij;
+import si.turnirko.repozitoriji.PotekTekmeRepozitorij;
 import si.turnirko.repozitoriji.PrijavaRepozitorij;
 import si.turnirko.repozitoriji.RatingZgodovinaRepozitorij;
 import si.turnirko.repozitoriji.SkupinaRepozitorij;
@@ -61,6 +63,7 @@ public class PoslediceIzidaStoritev {
 
     private final TekmaRepozitorij tekmaRepozitorij;
     private final NizRepozitorij nizRepozitorij;
+    private final PotekTekmeRepozitorij potekRepozitorij;
     private final SkupinaRepozitorij skupinaRepozitorij;
     private final PrijavaRepozitorij prijavaRepozitorij;
     private final ZrebRepozitorij zrebRepozitorij;
@@ -72,6 +75,7 @@ public class PoslediceIzidaStoritev {
 
     public PoslediceIzidaStoritev(TekmaRepozitorij tekmaRepozitorij,
                                   NizRepozitorij nizRepozitorij,
+                                  PotekTekmeRepozitorij potekRepozitorij,
                                   SkupinaRepozitorij skupinaRepozitorij,
                                   PrijavaRepozitorij prijavaRepozitorij,
                                   ZrebRepozitorij zrebRepozitorij,
@@ -82,6 +86,7 @@ public class PoslediceIzidaStoritev {
                                   RazveljavitevEkipneTekmeStoritev razveljavitev) {
         this.tekmaRepozitorij = tekmaRepozitorij;
         this.nizRepozitorij = nizRepozitorij;
+        this.potekRepozitorij = potekRepozitorij;
         this.skupinaRepozitorij = skupinaRepozitorij;
         this.prijavaRepozitorij = prijavaRepozitorij;
         this.zrebRepozitorij = zrebRepozitorij;
@@ -401,6 +406,7 @@ public class PoslediceIzidaStoritev {
                 otrok.setPrijava2(udelezenec(izvor, otrok.getVlogaIzvora2()));
             }
             if (!imelIzid) {
+                izbrisiPotek(otrok);
                 continue;
             }
             if (nacin == NacinPopravka.ZAMENJAJ_IGRALCA) {
@@ -428,6 +434,8 @@ public class PoslediceIzidaStoritev {
             if (imelIzid) {
                 izbrisiIzid(otrok);
                 izprazniNaslednje(otrok, otroci);
+            } else {
+                izbrisiPotek(otrok);
             }
             otrok.setStatus(StatusTekme.CAKA);
         }
@@ -439,10 +447,34 @@ public class PoslediceIzidaStoritev {
         tekma.setDobljeniNizi1(0);
         tekma.setDobljeniNizi2(0);
         nizRepozitorij.deleteAll(nizRepozitorij.findByTekmaIdOrderByZaporednaStAsc(tekma.getId()));
+        izbrisiPotek(tekma);
+    }
+
+    /* Potek z naprave mize (nizi, kartoni, time-outi) velja za igralca, ki sta tekmo
+       igrala. Ko se igralec zamenja ali izid izbrise, bi ga naprava ob novem klicu
+       prevzela in sodniku ponudila oddajo starih nizov, gledalci pa bi jih videli v zivo. */
+    private void izbrisiPotek(Tekma tekma) {
+        potekRepozitorij.findById(tekma.getId()).ifPresent(potekRepozitorij::delete);
     }
 
     private static Prijava udelezenec(Tekma izvor, VlogaIzvora vloga) {
         return vloga == VlogaIzvora.PORAZENEC ? izvor.porazenec() : izvor.getZmagovalec();
+    }
+
+    /* Uradni vrstni red zveze (Prijava.uradnoMesto, turnir voden ob Stupi) je nastal iz
+       prejsnjega izida. Popravek ga razveljavi za celo skupino te tekme, sicer bi stari
+       red razvrscal po izidu, ki ga ni vec; vrne ga ponovni prenos iz Stupe, ko se izidi
+       spet ujemajo. Tekma finalne skupine uradnega reda predtekmovanja ne spremeni.
+       Klicati pred dodelitvijo mest. */
+    public void razveljaviUradniRed(Tekma tekma) {
+        Long idSkupine = tekma.getIdSkupina();
+        if (tekma.getFaza() != FazaTekme.SKUPINA
+                || !Objects.equals(idSkupine, tekma.getPrijava1().getIdSkupina())) {
+            return;
+        }
+        prijavaRepozitorij.najdiZaDogodek(tekma.getDogodek().getId()).stream()
+                .filter(p -> Objects.equals(idSkupine, p.getIdSkupina()))
+                .forEach(p -> p.setUradnoMesto(null));
     }
 
     /* Dvoboj, prenesen v finalno skupino, je kopija izida izvorne tekme. Ostati mora

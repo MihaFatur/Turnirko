@@ -28,6 +28,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import si.turnirko.modeli.Turnir;
+import si.turnirko.modeli.Vloga;
 
 final class PrevzemKoledarja {
 
@@ -47,6 +48,8 @@ final class PrevzemKoledarja {
             "KVAL", Pattern.compile("\\bKVAL"),
             "CLAN", Pattern.compile("ČLAN"),
             "POKAL", Pattern.compile("POKAL"));
+
+    private static final Pattern DRUG_PRIREDITELJ = Pattern.compile("REGIJ|MRNTZ|SAVINJA|MEMORIAL");
 
     private PrevzemKoledarja() {}
 
@@ -74,6 +77,47 @@ final class PrevzemKoledarja {
             }
         }
         return prvi.turnir();
+    }
+
+    /* Turnir, ki ga je v koledar vpisal administrator. Organizatorjev prazen turnir je
+       njegov osnutek - brez admina se ga uvoz ne dotakne. */
+    static boolean izKoledarja(Turnir t) {
+        return t.getKlubLastnik() == null
+                && (t.getUstvaril() == null || t.getUstvaril().getVloga() == Vloga.ADMIN);
+    }
+
+    /* Merilo za prevzem BREZ admina, strozje od predloga: enake kategorije, iste vrste
+       tekmovanja in nic nasprotnega v zaporedni stevilki ("36. DP za U-19" je v koledarju
+       "DP za U-19"). Predlogu zadosca najboljse ujemanje, ker ga admin potrdi - "3. OT SV
+       regije" bi bil sicer isti vikend predlog za "3. OT za U-17", regijski turnir pa tudi z
+       isto kategorijo ni turnir zveze. Beseda "clani" steje samo brez kategorije: pri viru
+       pise tudi "OT za clane U-21". */
+    static boolean istoTekmovanje(String vir, String koledar) {
+        String a = vir == null ? "" : vir.toUpperCase(Locale.ROOT);
+        String b = koledar == null ? "" : koledar.toUpperCase(Locale.ROOT);
+        Integer zapA = zaporedna(a);
+        Integer zapB = zaporedna(b);
+        if (!kategorije(a).equals(kategorije(b)) || zapA != null && zapB != null && !zapA.equals(zapB)
+                || DRUG_PRIREDITELJ.matcher(a).find() != DRUG_PRIREDITELJ.matcher(b).find()) {
+            return false;
+        }
+        Set<String> vrsteA = vrste(a);
+        Set<String> vrsteB = vrste(b);
+        if (!kategorije(a).isEmpty()) {
+            vrsteA.remove("CLAN");
+            vrsteB.remove("CLAN");
+        }
+        return !vrsteA.isEmpty() && vrsteA.equals(vrsteB);
+    }
+
+    private static Set<String> vrste(String ime) {
+        Set<String> r = new HashSet<>();
+        VRSTE.forEach((vrsta, vzorec) -> {
+            if (vzorec.matcher(ime).find()) {
+                r.add(vrsta);
+            }
+        });
+        return r;
     }
 
     static int ujemanje(String vir, String koledar) {

@@ -1,6 +1,6 @@
 /* Časovniki naprave mize (V81): preostanek časa, tiktakanje za prikaz in zvok ob izteku.
    Skupno zaslonu Listek (vpis nizov) in zaslonom štetja točk. */
-import { useEffect, useReducer } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 
 import type { PotekDto } from '../api/tipi'
 
@@ -66,6 +66,24 @@ export function piskni(tonov = 1) {
     }).catch(() => undefined)
   }
   navigator.vibrate?.(tonov > 1 ? [200, 120, 200, 120, 200] : [200, 100, 200])
+}
+
+/* »Podpiši in oddaj« je na istem mestu kot gumb, ki tekmo konča. Dvojni dotik bi izid oddal,
+   ne da bi ga sodnik pogledal, razveljavi pa ga lahko samo organizator. Zato se gumb odzove
+   šele po premoru od trenutka, ko se pokaže (konec tekme ali shranjen popravek niza). */
+export const PREMOR_ODDAJE_MS = 800
+
+export function useOddajaPoPremoru(konec: boolean): boolean {
+  const [minilo, nastaviMinilo] = useState(false)
+  useEffect(() => {
+    if (!konec) return
+    const id = window.setTimeout(() => nastaviMinilo(true), PREMOR_ODDAJE_MS)
+    return () => {
+      window.clearTimeout(id)
+      nastaviMinilo(false)
+    }
+  }, [konec])
+  return konec && minilo
 }
 
 /* Čez koliko ms se izpis v sekundah, ki štejejo od trenutka od, spremeni. Dodatek 5 ms:

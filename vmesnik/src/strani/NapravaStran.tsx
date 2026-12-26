@@ -38,7 +38,7 @@ import type {
 import { napravaApi } from '../api/zahteve'
 import { baterijaNaprave, jeNizka, useBaterija, type Baterija } from '../pomozno/baterijaNaprave'
 import { useBudenZaslon } from '../pomozno/budenZaslon'
-import { odkleniZvok, piskni, useOstane, useTik } from '../pomozno/casovnikNaprave'
+import { odkleniZvok, piskni, useOddajaPoPremoru, useOstane, useTik } from '../pomozno/casovnikNaprave'
 import {
   STRANI,
   cakaOdlocitev,
@@ -49,6 +49,7 @@ import {
   dodajTocko,
   druga,
   igralecPrisel,
+  izberiNadaljevanje,
   javiNiPrisel,
   javljenNiPrisel,
   kartoniSrecanja,
@@ -60,6 +61,7 @@ import {
   kdoServira,
   konecNizaVeljaven,
   mmss,
+  novaLokalna,
   nastaviNacin,
   nastaviRumeni,
   nastaviServisNiza,
@@ -70,11 +72,11 @@ import {
   organizatorPrisel,
   pokliciOrganizatorja,
   pozabiRdeci,
-  prazenPotek,
   prekliciOrganizatorja,
   preberiNapravo,
   preberiTekme,
   prenesiKartone,
+  prevzemiTekmo,
   priimek,
   rdeci,
   rumeni,
@@ -150,20 +152,6 @@ const NAVODILO_POVEZAVE = 'Organizator na strani Mize odpre Naprave in pri mizi 
 /* Okno čez zaslon štetja točk: meni »Več«, rdeči karton (dodaj ali odvzemi), odvzem
    rumenega. */
 type Posebno = null | 'meni' | { rdeci: Stran } | { rumeni: Stran }
-
-/* Nova tekma na napravi iz stanja strežnika (prevzem potek druge naprave iste mize).
-   Tekma, ki je sodnik še ni začel, dobi način, s katerim tablica začne (zacetniNacin). */
-function novaLokalna(t: TekmaNapraveDto, zamik: number, nacin: PotekDto['nacin']): TekmaNaNapravi {
-  return {
-    tekma: t,
-    potek: t.potek ? vUroNaprave(t.potek, zamik) : prazenPotek(nacin),
-    razlicica: t.razlicica,
-    poslana: t.razlicica,
-    konec: null,
-    zavrnjeno: null,
-    shranjenoOb: Date.now(),
-  }
-}
 
 /* Tekme, ki jih ta miza sme voditi zdaj: tekma na mizi ali tekme srečanja, ki čakajo in
    jih ne vodi druga miza. */
@@ -246,6 +234,12 @@ export function NapravaVsebina() {
   const posiljam = useRef(false)
   const ponovitev = useRef<number | null>(null)
   const zamikPonovitve = useRef(2000)
+  /* oddani konci: odgovor na vprašanje, poslano pred oddajo, bi končano tekmo vrnil na zaslon */
+  const oddanihKoncev = useRef(0)
+  /* Ali naprava ve, kaj je na mizi. Po odprtju strani in po izpadu povezave je klic lahko že
+     nov: strežnik bi stari potek sprejel kot potek novega klica, zato poteki počakajo na
+     stanje. Izid (konec) velja za tekmo in ne čaka. */
+  const uskljena = useRef(false)
 
   const shrani = useCallback((nove: TekmaNaNapravi[]) => {
     tekme.current = nove
@@ -263,6 +257,7 @@ export function NapravaVsebina() {
      druge naprave, tekme, ki so mizo zapustile. */
   const uskladi = useCallback(
     (s: NapravaStanjeDto) => {
+      uskljena.current = true
       zamik.current = s.casStreznika - Date.now()
       nastaviStanje(s)
       const nacin = zacetniNacin(s.porazenecSodi === true)
@@ -277,17 +272,13 @@ export function NapravaVsebina() {
       if (t) {
         const k = kljucTekme(t)
         const lokalna = nove.find((x) => kljucTekme(x.tekma) === k)
-        if (!lokalna || lokalna.zavrnjeno !== null) {
-          nove = [...nove.filter((x) => kljucTekme(x.tekma) !== k), novaLokalna(t, zamik.current, nacin)]
-          if (!lokalna) piskni(2)
+        nove = [...nove.filter((x) => kljucTekme(x.tekma) !== k), prevzemiTekmo(lokalna, t, zamik.current, nacin)]
+        // nova na mizi ali poklicana znova: pisk, okna prejšnje se zaprejo
+        const novKlic = lokalna?.tekma.poklicanaOb !== t.poklicanaOb
+        if (novKlic) piskni(2)
+        if (novKlic || lokalna?.zavrnjeno !== null) {
           nastaviPredajo(null)
           nastaviPosebno(null)
-        } else if (t.razlicica > lokalna.razlicica && t.potek) {
-          // druga naprava (zamenjava ob izpadu) je pisala novejše stanje
-          const prevzeta = vUroNaprave(t.potek, zamik.current)
-          nove = nove.map((x) => (x === lokalna ? { ...x, tekma: t, potek: prevzeta, razlicica: t.razlicica, poslana: t.razlicica } : x))
-        } else {
-          nove = nove.map((x) => (x === lokalna ? { ...x, tekma: t } : x))
         }
         nastaviKljucTrenutne(k)
       } else if (s.srecanje) {
@@ -336,7 +327,7 @@ export function NapravaVsebina() {
     posiljam.current = true
     try {
       for (;;) {
-        const t = tekme.current.find((x) => x.zavrnjeno === null && !jePoslana(x))
+        const t = tekme.current.find((x) => x.zavrnjeno === null && !jePoslana(x) && (uskljena.current || x.konec))
         if (!t) break
         const k = kljucTekme(t.tekma)
         const idIgre = t.tekma.idIgre ?? null
@@ -345,6 +336,7 @@ export function NapravaVsebina() {
           if (t.konec && !t.konec.poslan) {
             const odgovor = await napravaApi.konec(zapis.zeton, t.tekma.id, idIgre, razlicica, t.potek, t.konec.vrsta,
               t.konec.predal)
+            oddanihKoncev.current += 1
             posodobi(k, (x) => ({ ...x, poslana: razlicica, konec: x.konec && { ...x.konec, poslan: true } }))
             uskladi(odgovor)
           } else {
@@ -355,6 +347,7 @@ export function NapravaVsebina() {
           zamikPonovitve.current = 2000
         } catch (e) {
           if (e instanceof NapakaStreznika && e.stanje === 404) {
+            uskljena.current = false
             nastaviNepovezana(true)
             return
           }
@@ -369,6 +362,7 @@ export function NapravaVsebina() {
             continue
           }
           nastaviPovezavo(false)
+          uskljena.current = false
           if (ponovitev.current === null) {
             ponovitev.current = window.setTimeout(() => {
               ponovitev.current = null
@@ -399,14 +393,16 @@ export function NapravaVsebina() {
         casovnik = null
       }
       try {
+        const oddanihPrej = oddanihKoncev.current
         const s = await napravaApi.stanje(zapis.zeton, prikazNaprave(), document.visibilityState === 'visible',
           baterijaNaprave())
         if (!ziv) return
         nastaviPovezavo(true)
-        uskladi(s)
+        if (oddanihPrej === oddanihKoncev.current) uskladi(s)
         void posiljaj()
       } catch (e) {
         if (!ziv) return
+        uskljena.current = false
         if (e instanceof NapakaStreznika && e.stanje === 404) {
           nastaviNepovezana(true)
           return
@@ -418,6 +414,8 @@ export function NapravaVsebina() {
       if (ziv) casovnik = window.setTimeout(vprasaj, OSVEZEVANJE_MS)
     }
     const obVidnosti = () => {
+      // stran je lahko dolgo spala: do novega stanja klic na zaslonu ni zanesljiv
+      uskljena.current = false
       if (document.visibilityState === 'hidden') {
         sporociOdhod(zapis.zeton)
       } else {
@@ -425,11 +423,15 @@ export function NapravaVsebina() {
         void vprasaj()
       }
     }
+    // Wi-Fi je spet tu: vprašaj in pošlji takoj, ne šele po čakanju na ponovitev
+    const obPovezavi = () => void vprasaj()
     document.addEventListener('visibilitychange', obVidnosti)
+    window.addEventListener('online', obPovezavi)
     void vprasaj()
     return () => {
       ziv = false
       document.removeEventListener('visibilitychange', obVidnosti)
+      window.removeEventListener('online', obPovezavi)
       if (casovnik !== null) window.clearTimeout(casovnik)
     }
   }, [zapis, nepovezana, uskladi, posiljaj])
@@ -497,7 +499,7 @@ export function NapravaVsebina() {
     if (!srecanje) return
     const td = tekmaIgre(srecanje, igra)
     const k = kljucTekme(td)
-    if (!tekme.current.some((x) => kljucTekme(x.tekma) === k && x.zavrnjeno === null)) {
+    if (!tekme.current.some((x) => kljucTekme(x.tekma) === k && x.zavrnjeno === null && !x.konec?.poslan)) {
       const nova = novaLokalna(td, zamik.current, zacetniNacin(stanje?.porazenecSodi === true))
       if (!td.potek) nova.potek = prenesiKartone(nova.potek, td, kartoniSrecanja(srecanje, lokalniPoteki))
       shrani([...tekme.current.filter((x) => kljucTekme(x.tekma) !== k), nova])
@@ -594,9 +596,17 @@ export function NapravaVsebina() {
     )
   } else if (trenutna.konec) {
     oder = <PosiljanjeZaslon t={trenutna} povezava={povezava} />
+  } else if (trenutna.nadaljevanje) {
+    oder = (
+      <NadaljevanjeZaslon t={trenutna.tekma} p={trenutna.potek} onIzbira={(nadaljuj) => {
+        posodobi(kljucTekme(trenutna.tekma), (x) =>
+          izberiNadaljevanje(x, nadaljuj, zacetniNacin(stanje?.porazenecSodi === true), Date.now()))
+        void posiljaj()
+      }} />
+    )
   } else if (trenutna.potek.nacin === 'NIZ') {
     listek = (
-      <Listek key={kljucTekme(trenutna.tekma)} miza={miza} t={trenutna.tekma} p={trenutna.potek} srecanje={srecanje}
+      <Listek key={`${kljucTekme(trenutna.tekma)}|${trenutna.tekma.poklicanaOb}`} miza={miza} t={trenutna.tekma} p={trenutna.potek} srecanje={srecanje}
         povezava={stanjePovezave} spremeni={spremeni} koncaj={koncaj} onNacin={izberiNacin} />
     )
   } else {
@@ -608,7 +618,7 @@ export function NapravaVsebina() {
     vIgri = true
     if (p.niPrisel) {
       oder = (
-        <NiPriselZaslon t={t} p={p} stran={p.niPrisel} onPrisel={() => spremeni(igralecPrisel)}
+        <NiPriselZaslon t={t} p={p} stran={p.niPrisel} brezPovezave={!povezava} onPrisel={() => spremeni(igralecPrisel)}
           onSeVedno={() => spremeni((x) => seVednoNiPrisel(x, Date.now()))} />
       )
       vIgri = false
@@ -1061,6 +1071,7 @@ function PotrditevKonca({ t, p, predal, onPotrdi, onPopravi }: {
 }) {
   const zm = predal ? druga(predal) : zmagovalecTekme(p.nizi, t.nizovZaZmago)
   const d = dobljeni(p.nizi)
+  const lahkoOdda = useOddajaPoPremoru(zm !== null)
   if (!zm) return null
   const z = zm === 1 ? t.igralec1 : t.igralec2
   const izid = `${zm}/${predal ?? 0}/${p.nizi.map((n) => `${n.tocke1}:${n.tocke2}`).join(',')}`
@@ -1114,7 +1125,7 @@ function PotrditevKonca({ t, p, predal, onPotrdi, onPopravi }: {
         <button type="button" className="np-gumb" onClick={onPopravi}>
           {predal ? 'Ni predaje' : 'Popravi zadnji niz'}
         </button>
-        <button type="button" className="np-gumb np-gumb--glavni" onClick={onPotrdi}>
+        <button type="button" className="np-gumb np-gumb--glavni" disabled={!lahkoOdda} onClick={onPotrdi}>
           Podpiši in oddaj
         </button>
       </div>
@@ -1337,11 +1348,37 @@ function PosiljanjeZaslon({ t, povezava }: { t: TekmaNaNapravi; povezava: boolea
   )
 }
 
+/* Organizator je klic preklical in tekmo poklical znova: kar je bilo že odigrano, sodnik
+   nadaljuje ali začne na novo. Do izbire pult in gledalci starih nizov ne vidijo. */
+function NadaljevanjeZaslon({ t, p, onIzbira }: {
+  t: TekmaNapraveDto; p: PotekDto; onIzbira: (nadaljuj: boolean) => void
+}) {
+  const d = dobljeni(p.nizi)
+  const tocke = p.tocke && p.tocke.tocke1 + p.tocke.tocke2 > 0 ? ` (${p.tocke.tocke1} : ${p.tocke.tocke2})` : ''
+  return (
+    <div className="np-caka">
+      <p className="np-oznaka">Tekma je poklicana znova</p>
+      <p className="np-caka__besedilo">{priimek(t, 1)} – {priimek(t, 2)}</p>
+      <p className="np-caka__zadnja">
+        Od prej je zapisano: nizi {d[1]} : {d[2]}
+        {p.nizi.length > 0 && ` (${p.nizi.map((n) => `${n.tocke1}:${n.tocke2}`).join(', ')})`}
+        {tocke && `, v nizu ${p.tocke!.tocke1} : ${p.tocke!.tocke2}`}.
+      </p>
+      <button type="button" className="np-gumb np-gumb--glavni np-gumb--velik" onClick={() => onIzbira(true)}>
+        Nadaljuj od {d[1]} : {d[2]}{tocke}
+      </button>
+      <button type="button" className="np-gumb np-gumb--velik" onClick={() => onIzbira(false)}>
+        Začni znova
+      </button>
+    </div>
+  )
+}
+
 /* Igralec ni prišel (V84): sodnik čaka na igralca, ki ga organizator kliče znova, ali na
    odločitev organizatorja (klic še enkrat ali brez boja). Tekma srečanja ostane pri enem
    javljanju: organizator jo uredi v zapisniku srečanja. */
-function NiPriselZaslon({ t, p, stran, onPrisel, onSeVedno }: {
-  t: TekmaNapraveDto; p: PotekDto; stran: Stran; onPrisel: () => void; onSeVedno: () => void
+function NiPriselZaslon({ t, p, stran, brezPovezave, onPrisel, onSeVedno }: {
+  t: TekmaNapraveDto; p: PotekDto; stran: Stran; brezPovezave: boolean; onPrisel: () => void; onSeVedno: () => void
 }) {
   useTik(p.niPriselOb != null, p.niPriselOb ?? 0)
   const koraki = !t.idIgre
@@ -1352,7 +1389,8 @@ function NiPriselZaslon({ t, p, stran, onPrisel, onSeVedno }: {
     <div className="np-caka">
       <p className="np-oznaka">{odlocitev ? 'Organizator odloča' : `Ni prišel · ${ime}`}{caka && ` · čakaš ${caka}`}</p>
       <p className="np-caka__besedilo">
-        {!koraki ? 'Organizator je obveščen.'
+        {brezPovezave ? 'Ni povezave: organizator tega še ne vidi. Pojdi ponj.'
+          : !koraki ? 'Organizator je obveščen.'
           : odlocitev ? `${ime} ni prišel niti po klicu.`
           : javljenNiPrisel(p) > 1 ? 'Organizator ga je poklical še enkrat.'
           : 'Organizator ga pokliče še enkrat.'}

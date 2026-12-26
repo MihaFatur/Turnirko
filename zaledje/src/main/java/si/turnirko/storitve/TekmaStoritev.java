@@ -215,6 +215,7 @@ public class TekmaStoritev {
         PoslediceIzidaStoritev.Ocena ocena = poslediceIzida.oceni(tekma, nov.zaLestvico(tekma, vnos));
         NacinPopravka nacin = ocena.veljavenNacin(zahtevanNacin);
         boolean steje = stejeVRating(tekma);
+        boolean drugacenIzid = nov.drugacenOd(tekma);
 
         // izprazni sejo, zato gre prvi, tekma pa se prebere znova
         int pobrisanihObracunov = poslediceIzida.pobrisiObracune(tekma, ocena, nacin);
@@ -240,6 +241,9 @@ public class TekmaStoritev {
             poslediceIzida.preusmeriNaslednje(tekma, nacin);
         }
         poslediceIzida.uskladiPrenesene(tekma);
+        if (drugacenIzid) {
+            poslediceIzida.razveljaviUradniRed(tekma);
+        }
 
         posledice(tekma);
         if (steje || pobrisanihObracunov > 0) {
@@ -286,6 +290,12 @@ public class TekmaStoritev {
 
     /* Izid, ki bi ga vnos zapisal: zmagovalec in dobljeni nizi na vsaki strani. */
     private record PredvidenIzid(Prijava zmagovalec, int nizi1, int nizi2) {
+
+        /* Drug zmagovalec ali drugi nizi; popravek samo tock po nizih izida ne spremeni. */
+        boolean drugacenOd(Tekma tekma) {
+            return nizi1 != tekma.getDobljeniNizi1() || nizi2 != tekma.getDobljeniNizi2()
+                    || !zmagovalec.getId().equals(tekma.getZmagovalec().getId());
+        }
 
         RazvrstitevStoritev.NadomestniIzid zaLestvico(Tekma tekma, VnosRezultata vnos) {
             return new RazvrstitevStoritev.NadomestniIzid(

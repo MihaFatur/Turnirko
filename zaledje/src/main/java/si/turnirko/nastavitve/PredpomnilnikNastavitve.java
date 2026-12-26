@@ -6,6 +6,9 @@
    potrditvi transakcije. Zato novi storitvi, ki pise, ni treba vedeti, da
    predpomnilnik obstaja.
 
+   Izjema so tabele naprav na mizah (BREZ_VPLIVA): pisejo se ves turnir, agregati
+   pa jih ne berejo.
+
    Cesa NE vidi: zapisa mimo Hibernata (JdbcTemplate, popravek v bazi na roko,
    uvoz v drugem procesu). Za to je veljavnost vnosa (glej PredpomnilnikBranja). */
 package si.turnirko.nastavitve;
@@ -27,6 +30,15 @@ public class PredpomnilnikNastavitve {
        nekatere mnozicne vstavke); odloci, ali v njem stoji stavek, ki pise. */
     private static final Pattern PISE = Pattern.compile(
             "\\b(insert\\s+into|update\\s+\\S+\\s+set|delete\\s+from|merge\\s+into)\\b",
+            Pattern.CASE_INSENSITIVE);
+
+    /* Utrip naprave (vsakih 10 s na mizo) in potek tekme (vsaka tocka) agregatov ne
+       spremenita, razveljavila pa bi jih veckrat na sekundo - prav na dan turnirja,
+       ko je gledalcev najvec. Izid, ki ga naprava odda, gre v tekmo in razveljavi kot
+       vsak drug. Tabelo sem dodaj samo, ce je NOBENA vrednost iz PredpomnilnikBranja
+       ne bere. */
+    private static final Pattern BREZ_VPLIVA = Pattern.compile(
+            "(insert\\s+into|update|delete\\s+from)\\s+(naprava_mize|potek_tekme|potek_tekme_srecanja)\\b",
             Pattern.CASE_INSENSITIVE);
 
     @Bean
@@ -58,7 +70,7 @@ public class PredpomnilnikNastavitve {
         if (sql.regionMatches(true, i, "with", 0, 4)) {
             return PISE.matcher(sql).find();
         }
-        return true;
+        return !BREZ_VPLIVA.matcher(sql).region(i, sql.length()).lookingAt();
     }
 
     private static int preskociPresledke(String sql, int od) {

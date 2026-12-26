@@ -7,6 +7,7 @@
 package si.turnirko.storitve;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
@@ -84,6 +85,40 @@ class PredpomnilnikBranjaTest {
         assertEquals(2, vrni());
     }
 
+    /* Prikaz v zivo: zapis ga ne razveljavi, zastara pa hitro. */
+    @Test
+    void kratekOdgovorVeljaSvojCasNeGledeNaZapise() {
+        AtomicLong ura = new AtomicLong();
+        predpomnilnik.nastaviUro(ura::get);
+        Duration dveSekundi = Duration.ofSeconds(2);
+
+        assertEquals(1, (int) predpomnilnik.vrniKratko("v-zivo:1", dveSekundi, izracunov::incrementAndGet));
+        predpomnilnik.razveljavi();
+        ura.set(dveSekundi.toNanos() - 1);
+        assertEquals(1, (int) predpomnilnik.vrniKratko("v-zivo:1", dveSekundi, izracunov::incrementAndGet));
+        assertEquals(2, (int) predpomnilnik.vrniKratko("v-zivo:2", dveSekundi, izracunov::incrementAndGet));
+        ura.set(dveSekundi.toNanos());
+        assertEquals(3, (int) predpomnilnik.vrniKratko("v-zivo:1", dveSekundi, izracunov::incrementAndGet));
+    }
+
+    /* Zapis med izracunom ne sme prepreciti shranjevanja: na turnirju jih je vec na sekundo. */
+    @Test
+    void kratekOdgovorSeShraniTudiMedZapisi() {
+        assertEquals(1, (int) predpomnilnik.vrniKratko("v-zivo:1", Duration.ofSeconds(2), () -> {
+            predpomnilnik.razveljavi();
+            return izracunov.incrementAndGet();
+        }));
+        assertEquals(1, (int) predpomnilnik.vrniKratko("v-zivo:1", Duration.ofSeconds(2), izracunov::incrementAndGet));
+    }
+
+    /* Neobstojec turnir: izjema gre naprej in se ne zapomni. */
+    @Test
+    void izjemaKratkegaOdgovoraSeNeShrani() {
+        assertThrows(IllegalStateException.class, () -> predpomnilnik.vrniKratko("v-zivo:9", Duration.ofSeconds(2),
+                () -> { throw new IllegalStateException("ni ga"); }));
+        assertEquals(1, (int) predpomnilnik.vrniKratko("v-zivo:9", Duration.ofSeconds(2), izracunov::incrementAndGet));
+    }
+
     @Test
     void veljavnostNicGaIzklopi() {
         PredpomnilnikBranja izklopljen = new PredpomnilnikBranja(Duration.ZERO);
@@ -92,9 +127,9 @@ class PredpomnilnikBranjaTest {
     }
 
     /* Izracun, ki ga je zapis prehitel, je morda bral staro stanje: klicatelj
-       ga dobi (tako je bilo tudi brez predpomnilnika), shrani pa se ne. */
+       ga dobi (tako je bilo tudi brez predpomnilnika), drugi pa ne. */
     @Test
-    void izracunMedKaterimJeBilZapisSeNeShrani() {
+    void izracunMedKaterimJeBilZapisNeVelja() {
         int prvi = predpomnilnik.vrni("kljuc", null, () -> {
             predpomnilnik.razveljavi();
             return izracunov.incrementAndGet();

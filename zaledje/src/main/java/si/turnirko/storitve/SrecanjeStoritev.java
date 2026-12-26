@@ -252,7 +252,18 @@ public class SrecanjeStoritev {
     public TekmaSrecanjaDto vnesiRezultat(Long idTekma, VnosRezultataSrecanja v) {
         zaklepi.zakleniTekmovanjePoTekmiSrecanja(idTekma);
         lastnistvo.preveriPoTekmiSrecanja(idTekma);
-        return zapisiRezultat(idTekma, v);
+        return zapisiRezultat(idTekma, v, true);
+    }
+
+    /* Izid iz paketa srecanj, vnesenih za nazaj (samodejni uvoz iz Stupe). Preracun, ki
+       ga srecanje za nazaj sprozi ob koncu, na produkciji traja minute in bi ga paket
+       trideset srecanj ponovil tridesetkrat - zato ga tu NI: klicatelj po zadnjem
+       srecanju sam pozene en preracun od najzgodnejsega dneva paketa. */
+    @Transactional
+    public TekmaSrecanjaDto vnesiRezultatPaketno(Long idTekma, VnosRezultataSrecanja v) {
+        zaklepi.zakleniTekmovanjePoTekmiSrecanja(idTekma);
+        lastnistvo.preveriPoTekmiSrecanja(idTekma);
+        return zapisiRezultat(idTekma, v, false);
     }
 
     /* Izid z naprave mize (V82): velja takoj, kot izid posamicne tekme na napravi.
@@ -262,10 +273,10 @@ public class SrecanjeStoritev {
     @Transactional
     public TekmaSrecanjaDto vnesiRezultatNaprave(Long idTekma, VnosRezultataSrecanja v) {
         zaklepi.zakleniTekmovanjePoTekmiSrecanja(idTekma);
-        return zapisiRezultat(idTekma, v);
+        return zapisiRezultat(idTekma, v, true);
     }
 
-    private TekmaSrecanjaDto zapisiRezultat(Long idTekma, VnosRezultataSrecanja v) {
+    private TekmaSrecanjaDto zapisiRezultat(Long idTekma, VnosRezultataSrecanja v, boolean preracunajZaNazaj) {
         TekmaSrecanja t = tekmaRepozitorij.najdiZaObracun(idTekma)
                 .orElseThrow(() -> new NiNajdenoIzjema("Tekma srecanja z id " + idTekma + " ne obstaja."));
         Srecanje s = t.getSrecanje();
@@ -296,7 +307,7 @@ public class SrecanjeStoritev {
         }
 
         posodobiSrecanje(s, pravila.zmagZaSrecanje());
-        if (s.getStatus() == StatusSrecanja.KONCANO && preracunajCeVnesenoZaNazaj(s)) {
+        if (s.getStatus() == StatusSrecanja.KONCANO && preracunajZaNazaj && preracunajCeVnesenoZaNazaj(s)) {
             // preracun izprazni sejo (pobrisiZaTekmeSrecanja), igralca para pa
             // najdiZaObracun ne nalozi - tekmo za odgovor preberemo znova
             t = tekmaRepozitorij.najdiZaSrecanje(s.getId()).stream()

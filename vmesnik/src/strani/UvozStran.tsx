@@ -33,6 +33,7 @@ import type {
 import { OZNAKE_IZIDA_UVOZA } from '../api/tipi'
 import { NapakaPoizvedbe } from '../komponente/NapakaPoizvedbe'
 import { OdlocitevOsebe } from '../komponente/OdlocitevOsebe'
+import { SamodejniUvoz } from '../komponente/SamodejniUvoz'
 import { SporociloNapake } from '../komponente/SporociloNapake'
 import { Namig } from '../pomoc/Namig'
 import { oblikujDatum, oblikujObdobje } from '../pomozno/oblikovanje'
@@ -69,6 +70,8 @@ export function UvozStran() {
           </p>
         </div>
       </div>
+
+      <SamodejniUvoz />
 
       <div className="naslovna-vrstica">
         <h2>

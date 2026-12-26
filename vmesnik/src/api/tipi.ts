@@ -3071,6 +3071,50 @@ export interface UvozZagonDto {
   povzetek: string | null
 }
 
+/* Samodejni uvoz iz Stupe: stanje urnika in poročilo zadnjega zagona. */
+export type StanjeSamodejnegaTurnirja =
+  | 'UVOZEN' | 'PRIPRAVLJEN' | 'CAKA_ADMINA' | 'CAKA_IZIDE' | 'SPREMENJEN' | 'NAPAKA'
+
+export interface PorociloSamodejnegaUvoza {
+  zacetek: string
+  konec: string
+  /* poskusni zagon: vse preverjeno, nič zapisano */
+  poskus: boolean
+  izvedel: string | null
+  poskusov: number
+  napaka: string | null
+  lige: {
+    idDogodka: number
+    idLiga: number
+    ime: string
+    napaka: string | null
+    vpisana: { idSrecanje: number | null; ekipi: string; izid: string; zacetek: string | null; noviIgralci: string[] }[]
+    cakajo: { kaj: string; razlog: string }[]
+    brezIzida: string[]
+    razlike: string[]
+    opombe: string[]
+  }[]
+  turnirji: {
+    idDogodka: number
+    ime: string
+    datum: string | null
+    stanje: StanjeSamodejnegaTurnirja
+    idTurnir: number | null
+    razlogi: string[]
+    noviIgralci: string[]
+  }[]
+  opombe: string[]
+  zeJavljeno: string[]
+}
+
+export interface SamodejniUvozDto {
+  /* ali urnik teče; ročni zagon dela vedno */
+  vklopljen: boolean
+  naslednji: string | null
+  tece: boolean
+  zadnji: PorociloSamodejnegaUvoza | null
+}
+
 export interface SezonaUvozaDto {
   id: number
   ime: string | null
@@ -3971,6 +4015,8 @@ export interface TekmaNapraveDto {
   razlicica: number
   /* »Pokliči še enkrat« organizatorja med »ni prišel« (V84); tekme srečanja ga nimajo */
   ponovniKlici?: number
+  /* potek je iz klica, ki ga je organizator preklical: sodnik izbere, ali nadaljuje */
+  prejsnjiKlic?: boolean
   /* samo vmesnik: tekma ekipnega srečanja (V82); id je tedaj ekipna tekma turnirja */
   idIgre?: number | null
 }

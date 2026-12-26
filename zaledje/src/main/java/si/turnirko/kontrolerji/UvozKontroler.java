@@ -18,11 +18,14 @@ import si.turnirko.dto.PovezavaStupeDto;
 import si.turnirko.dto.PredogledUvozaDto;
 import si.turnirko.dto.PrenosZrebaDto;
 import si.turnirko.dto.PrenosZrebaZahtevaDto;
+import si.turnirko.dto.SamodejniUvozDto;
+import si.turnirko.dto.SamodejniUvozVnos;
 import si.turnirko.dto.SezonaUvozaDto;
 import si.turnirko.dto.UvozDogodekDto;
 import si.turnirko.dto.UvozZagonDto;
 import si.turnirko.dto.UvozZahtevaDto;
 import si.turnirko.uvoz.stupa.PrenosZrebaStoritev;
+import si.turnirko.uvoz.stupa.SamodejniUvozStoritev;
 import si.turnirko.uvoz.stupa.UvozStupeStoritev;
 
 @RestController
@@ -31,10 +34,23 @@ public class UvozKontroler {
 
     private final UvozStupeStoritev uvoz;
     private final PrenosZrebaStoritev prenos;
+    private final SamodejniUvozStoritev samodejni;
 
-    public UvozKontroler(UvozStupeStoritev uvoz, PrenosZrebaStoritev prenos) {
+    public UvozKontroler(UvozStupeStoritev uvoz, PrenosZrebaStoritev prenos, SamodejniUvozStoritev samodejni) {
         this.uvoz = uvoz;
         this.prenos = prenos;
+        this.samodejni = samodejni;
+    }
+
+    /* Samodejni uvoz: stanje z zadnjim porocilom in rocni zagon v ozadju. */
+    @GetMapping("/samodejno")
+    public SamodejniUvozDto samodejni() {
+        return samodejni.stanje();
+    }
+
+    @PostMapping("/samodejno")
+    public SamodejniUvozDto zazeniSamodejnega(@RequestBody SamodejniUvozVnos vnos) {
+        return samodejni.zazeni(vnos.poskus());
     }
 
     @GetMapping("/sezone")

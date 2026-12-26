@@ -215,6 +215,9 @@ public class ProfilneSlikeStoritev {
         if (u.getVloga() != Vloga.IGRALEC || !u.jePotrjenIgralec()) {
             return "Profilno sliko doda igralec, katerega račun je povezan z njegovim zapisom igralca.";
         }
+        if (u.getIgralec().isAnonimiziran()) {
+            return "Igralec je anonimiziran, zato profilne slike nima.";
+        }
         if (!narocninaStoritev.imaPremium(u)) {
             return "Profilna slika je del paketa Igralec Premium.";
         }

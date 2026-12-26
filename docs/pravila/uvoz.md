@@ -12,7 +12,59 @@
   (repozitoriji), zato ga pravilo ne ustavi. Vmesnik dejanja skrije
   (`smem = … && vir == null`); oznake vira pod naslovom **ni** (odstranjena
   septembra 2026 na željo lastnika).
-- **Sinhronizacija s Stupo je ročna in dokazana** (`si.turnirko.uvoz.stupa`,
+- **Samodejni uvoz iz Stupe: vsak ponedeljek ob 00.00** (odločitev lastnika,
+  25. 12. 2026; prej samo ročno). `SamodejniUvozStoritev`, urnik
+  `OpravilaUvoza`, plošča »Samodejni uvoz« na `/uvoz`, API
+  `GET/POST /uvoz/stupa/samodejno`. Teče **v aplikaciji**, zato ne potrebuje
+  ne SSH ne gesla admina. Vklop `TURNIRKO_STUPA_SAMODEJNO`: v produkciji
+  privzeto da (`compose.yaml`), v testu in razvoju ne.
+  - **Načelo: zapiše se samo, kar je nedvoumno in se po zapisu ujema z virom.**
+    Vse drugo ostane nedotaknjeno in gre z razlogom v poročilo; naslednji zagon
+    poskusi znova. Pravila ne rahljaj zato, da bi bilo čakajočih manj.
+  - **Lige iz zapisa `resources/uvoz/stupa-samodejno.json`** (dogodek Stupe →
+    liga v Turnirku) se vodijo v Turnirku: razpored in termini so naši, iz Stupe
+    pridejo samo izidi (`IzidiLigeStoritev`), po isti poti kot ročni vnos in
+    vsako srečanje v svoji transakciji. Dan srečanja da Stupa, razen ko je
+    prestavljeno samo pri nas (pri Stupi je še na dnevu, ko je igralo tudi
+    kakšno drugo srečanje kola, naš dan pa ni običajni dan kola): takrat ostane
+    termin Turnirka. Dneve kola povedo druga srečanja pri Stupi, ker je v
+    Turnirku lahko prestavljeno celo kolo. Vsaka razlika v dnevu je v poročilu. **Že vpisano srečanje se nikoli ne
+    spremeni** (razlika se javi enkrat), začet ročni vnos ostane organizatorjev.
+    `zunanja_povezava` zanje NE obstaja in je ne ustvarjaj: uvoz cele lige bi
+    potem pobrisal vsebino. Zato `/uvoz` te dogodke in dogodke iz `neUvazaj`
+    zavrne. **Ob novi sezoni dopolni zapis**, sicer poročilo javi »liga ni
+    povezana«.
+  - **Končani turnirji** (`SamodejniTurnirjiStoritev`, zadnjih 45 dni) gredo
+    po poti predogled → odločitve → uvoz. Nepopoln turnir počaka do 10 dni:
+    neodigrana tekma, del brez izidov ali samo skupine brez finalnega dela.
+    Kategorija s prijavami, a brez žreba, NE zadrži turnirja (vsak drugi TOP-8
+    ima tako odpadlo kategorijo); če jo dopolnijo, se javi sprememba izidov.
+    Turnir, ki ima v ±3 dneh v Turnirku že dvojnika (skupna vsaj polovica
+    igralcev manjšega od obeh), čaka admina: vodili so ga pri nas brez prenosa
+    žreba in uvoz bi rating štel dvakrat. Prazen turnir iz koledarja prevzame samo ob
+    nedvoumnem imenu (`PrevzemKoledarja.istoTekmovanje`), osnutka
+    organizatorja ali kluba nikoli. Že uvožen se NE uvozi znova; če se izidi pri Stupi spremenijo
+    (`odtisIzidov`, ne zgostitev posnetka: Stupa dodaja polja in meša vrstni
+    red), to samo javi.
+  - **Oseba se poveže brez admina samo z dvema podatkoma** (`VarneOdlocitve`):
+    ime + licenca, ime + datum rojstva ali ime + klub, kadar register datuma
+    rojstva ne pozna. Samo ime ni dovolj nikoli. Strogi način zdaj vpraša tudi,
+    kadar je v registru soimenjak z neznanim, ugibanim ali sosednjim letnikom
+    (prej je nastal dvojnik).
+  - **En preračun ratinga za vse lige**; dan, od katerega je potreben, je
+    zapisan PRED vpisom (`samodejno-preracun.txt` ob posnetkih), da ga
+    prekinjen zagon ne izgubi. Če sledi ni mogoče zapisati, se ne vpiše nič. Turnir preračuna sam, sled pa pusti enako: če
+    preračun pade, se ponovi v istem ali naslednjem zagonu.
+  - Neuspel zagon (Stupa nedosegljiva) se ponovi čez pol ure, največ štirikrat;
+    zamujen termin (izpad strežnika) se dohiti do poldneva. E-pošta adminu gre
+    po vsakem zagonu urnika, tudi »nič novega«: sporočilo, ki izostane, je znak,
+    da uvoz ne teče.
+  - Potisna obvestila tečejo samo med 8. in 23. uro (`PotisnaObvestilaStoritev`),
+    da polnočni uvoz ne budi igralcev.
+  - Drugih virov (Savinja Tour, MRNTZ, SV regija) samodejni uvoz ne pozna.
+  - Drži: `IzidiLigeTest`, `SamodejniTurnirjiTest`, `SamodejniUvozTest`,
+    `VarneOdlocitveTest`, `NacrtZapisnikaTest`, `SrecanjeLigeStupeTest`.
+- **Ročna sinhronizacija s Stupo je dokazana** (`si.turnirko.uvoz.stupa`,
   stran `/uvoz`, API `/api/v1/uvoz/stupa/**` samo za `ADMIN` — poročilo nosi
   datume rojstva). Potek za eno tekmovanje:
   1. **Predogled** (`UvozStupeStoritev.predogled`): posnetek dogodka pri viru

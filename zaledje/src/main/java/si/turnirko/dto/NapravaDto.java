@@ -43,7 +43,10 @@ public final class NapravaDto {
                         /* kolikokrat je organizator med »ni prisel« izbral »Poklici se
                            enkrat« (V84): naprava iz njega in poteka ve, ali caka na
                            igralca ali na odlocitev organizatorja */
-                        int ponovniKlici) {}
+                        int ponovniKlici,
+                        /* potek je iz klica, ki ga je organizator preklical: naprava ga ne
+                           prevzame sama, sodnik izbere, ali nadaljuje ali zacne znova */
+                        boolean prejsnjiKlic) {}
 
     /* ime je prazno pri paru (priimek nosi oba: »Novak / Kos«). */
     public record Igralec(String ime, String priimek, String klub) {}

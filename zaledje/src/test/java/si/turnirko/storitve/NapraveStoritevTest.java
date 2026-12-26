@@ -18,6 +18,10 @@
      nasprotnika); prihod igralca klice ponastavi; tuj organizator ne odloca;
    - klic organizatorja: stran Mize dobi, kdaj ga je sodnik poklical (v uri streznika),
      in ali je klic preklical; nov klic preklic izbrise;
+   - preklican in ponovljen klic: potek prejsnjega klica pult in gledalci ne vidijo,
+     naprava dobi oznako, da sodnik izbere nadaljevanje ali nov zacetek; premik na drugo
+     mizo poteka ne skrije;
+   - popravek, ki tekmi izbrise izid ali zamenja igralca, izbrise tudi potek z naprave;
    - ura kode in streznika gre na stran Mize tudi v milisekundah (streznik tece v UTC). */
 package si.turnirko.storitve;
 
@@ -50,12 +54,14 @@ import si.turnirko.dto.NapravaVnosi;
 import si.turnirko.dto.NastavitveMizVnos;
 import si.turnirko.dto.NizVnos;
 import si.turnirko.dto.PotekDto;
+import si.turnirko.dto.VnosRezultata;
 import si.turnirko.izjeme.DomenskaIzjema;
 import si.turnirko.izjeme.NeveljavenVnosIzjema;
 import si.turnirko.izjeme.NiNajdenoIzjema;
 import si.turnirko.izjeme.PrepovedanoIzjema;
 import si.turnirko.modeli.Dogodek;
 import si.turnirko.modeli.IzidTekme;
+import si.turnirko.modeli.NacinPopravka;
 import si.turnirko.modeli.StatusRacuna;
 import si.turnirko.modeli.StatusTekme;
 import si.turnirko.modeli.Tekma;
@@ -434,6 +440,111 @@ class NapraveStoritevTest extends IntegracijskiTest {
         assertThrows(PrepovedanoIzjema.class, () -> naprave.niPrisel(idTurnir, 1,
                 new NapravaVnosi.NiPrisel(prvi.getId(), NapravaVnosi.OdlocitevNiPrisel.BREZ_BOJA)));
         assertEquals(StatusTekme.V_IGRI, sveza(prvi.getId()).getStatus());
+    }
+
+    // ---------- ponoven klic in popravek ----------
+
+    @Test
+    void potekPreklicanegaKlicaCakaNaIzbiroSodnika() throws InterruptedException {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+        naprave.potek(potek(zeton, prvi, 7, nizi(11, 5, 11, 8)), IP);
+        assertFalse(naprave.stanje(new NapravaVnosi.Zeton(zeton), IP).tekma().prejsnjiKlic());
+
+        mize.preklici(prvi.getId());
+        Thread.sleep(5); // cas klica je v milisekundah
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+
+        // pult in gledalci vidijo tekmo, ki se se ni zacela
+        assertNull(mize.pregled(idTurnir).mize().get(0).tekma().potek());
+        assertTrue(naprave.vZivo(idTurnir).getFirst().nizi().isEmpty());
+        assertFalse(naprave.vZivo(idTurnir).getFirst().igraSe());
+        // naprava dobi stari potek z oznako, da ga ne prevzame sama
+        NapravaDto.Tekma naNapravi = naprave.stanje(new NapravaVnosi.Zeton(zeton), IP).tekma();
+        assertTrue(naNapravi.prejsnjiKlic());
+        assertEquals(2, naNapravi.potek().nizi().size());
+        assertEquals(7, naNapravi.razlicica());
+
+        // sodnik zacne znova: visja razlicica velja, stari zacetek ne ostane
+        PotekDto prazen = new PotekDto(PotekDto.Nacin.NIZ, List.of(), null, null, false, false, false, false, 0, 0,
+                null, null, null, null, null);
+        naprave.potek(new NapravaVnosi.Potek(zeton, prvi.getId(), 8, System.currentTimeMillis(), prazen), IP);
+        assertFalse(naprave.stanje(new NapravaVnosi.Zeton(zeton), IP).tekma().prejsnjiKlic());
+        assertFalse(naprave.vZivo(idTurnir).getFirst().igraSe());
+        naprave.potek(potek(zeton, prvi, 9, nizi(3, 11)), IP);
+        assertEquals(1, naprave.vZivo(idTurnir).getFirst().nizi().size());
+        assertNotNull(mize.pregled(idTurnir).mize().get(0).tekma().potek());
+    }
+
+    @Test
+    void niPriselPreklicanegaKlicaNeVeljaZaNovKlic() throws InterruptedException {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+        naprave.potek(niPrisel(zeton, prvi, 1, 1, 2), IP);
+
+        mize.preklici(prvi.getId());
+        Thread.sleep(5);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+
+        assertNull(mize.pregled(idTurnir).mize().get(0).tekma().potek());
+        assertThrows(DomenskaIzjema.class, () -> naprave.niPrisel(idTurnir, 1,
+                new NapravaVnosi.NiPrisel(prvi.getId(), NapravaVnosi.OdlocitevNiPrisel.BREZ_BOJA)));
+        assertEquals(StatusTekme.V_IGRI, sveza(prvi.getId()).getStatus());
+    }
+
+    @Test
+    void premikNaDrugoMizoOhraniPotekVZivo() throws InterruptedException {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String prva = povezi(idTurnir, 1);
+        String druga = povezi(idTurnir, 2);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+        naprave.potek(potek(prva, prvi, 2, nizi(11, 5)), IP);
+
+        Thread.sleep(5);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(2, null, null));
+
+        assertEquals(1, naprave.vZivo(idTurnir).getFirst().nizi().size());
+        assertFalse(naprave.stanje(new NapravaVnosi.Zeton(druga), IP).tekma().prejsnjiKlic());
+    }
+
+    @Test
+    void popravekKiIzbriseIzidIzbriseTudiPotek() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = vklopi(dogodek);
+        String zeton = povezi(idTurnir, 1);
+        Tekma polfinale = pripravljene(dogodek).get(0);
+        for (Tekma t : pripravljene(dogodek)) {
+            mize.poklici(t.getId(), new KlicTekmeVnos(1, null, null));
+            naprave.konec(konec(zeton, t, 1, nizi(11, 5, 11, 5, 11, 5), NapravaVnosi.VrstaKonca.IGRANO, null), IP);
+        }
+        seja.flush();
+        seja.clear();
+        Tekma finale = pripravljene(dogodek).get(0);
+        mize.poklici(finale.getId(), new KlicTekmeVnos(1, null, null));
+        naprave.konec(konec(zeton, finale, 1, nizi(11, 1, 11, 2, 11, 3), NapravaVnosi.VrstaKonca.IGRANO, null), IP);
+
+        // v finalu je po popravku polfinala drug igralec
+        tekmaStoritev.popraviRezultat(polfinale.getId(), new VnosRezultata(null, 0, 3, null, null),
+                NacinPopravka.IZBRISI_IZIDE);
+        seja.flush();
+        seja.clear();
+        mize.poklici(finale.getId(), new KlicTekmeVnos(1, null, null));
+
+        NapravaDto.Tekma naNapravi = naprave.stanje(new NapravaVnosi.Zeton(zeton), IP).tekma();
+        assertEquals(finale.getId(), naNapravi.id());
+        assertNull(naNapravi.potek());
+        assertFalse(naNapravi.prejsnjiKlic());
+        assertTrue(naprave.vZivo(idTurnir).getFirst().nizi().isEmpty());
+        // popravljeni polfinale svoj potek obdrzi
+        assertEquals(StatusTekme.KONCANA, sveza(polfinale.getId()).getStatus());
     }
 
     // ---------- klic organizatorja (lastnik 22. 12. 2026) ----------

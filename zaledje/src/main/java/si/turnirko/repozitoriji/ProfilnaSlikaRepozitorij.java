@@ -18,7 +18,8 @@ public interface ProfilnaSlikaRepozitorij extends JpaRepository<ProfilnaSlika, L
 
     Optional<ProfilnaSlika> findByZgostitev(String zgostitev);
 
-    /* Objavljene slike danih igralcev z aktivnim, potrjenim računom. Premium se
+    /* Objavljene slike danih igralcev z aktivnim, potrjenim računom; anonimiziran
+       igralec slike nima, tudi če bi ostala (GDPR). Premium se
        preveri v storitvi (NarocninaStoritev.imaPremium) - pravilo veljavnosti
        naročnine živi na enem mestu. */
     @Query("""
@@ -27,6 +28,7 @@ public interface ProfilnaSlikaRepozitorij extends JpaRepository<ProfilnaSlika, L
             JOIN FETCH u.igralec i
             WHERE i.id IN :idji AND p.stanje = :stanje
               AND u.status = :status AND u.aktiven = true
+              AND i.anonimiziranOb IS NULL
             """)
     List<ProfilnaSlika> objavljeneZaIgralce(Collection<Long> idji, StanjeProfilneSlike stanje,
                                             StatusRacuna status);

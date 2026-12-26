@@ -1010,6 +1010,11 @@ a.gumb {
   font-weight: 500;
 }
 
+/* Siva majhnega gumba bi na polni modri povozila belo in napis bi izginil. */
+.gumb--glavni.gumb--majhen:not(:disabled) {
+  color: var(--barva-na-glavni);
+}
+
 .gumb--nevaren {
   border-color: var(--barva-crta);
   color: var(--barva-negativna);
@@ -19510,6 +19515,16 @@ a.ekipa-okno__srecanje:hover {
    vrstica). Stanje preverbe nosi beseda v mono oznaki in barva - zelena
    ujemanje, rjasta neujemanje - nikoli sama barva. */
 
+/* Plošča samodejnega uvoza nad seznamom tekmovanj. */
+.uvoz__samodejni {
+  margin-bottom: var(--r6);
+}
+
+.uvoz__samodejni > .namig,
+.uvoz__samodejni > .uvoz__stanje {
+  margin-bottom: var(--r2);
+}
+
 .uvoz__sezona select {
   min-height: 44px;
 }
@@ -34318,6 +34333,10 @@ html.uvod-tece {
 
 /* --- Črna vrstica »Dvorana« --- */
 
+/* V navadnem pogledu je vrstica vedno enako visoka. Ko se zasede zadnja miza, gumb »Pokliči
+   vse predloge« zamenja dolgo besedilo »Vse zasedeno …«, in če bi se ob tem prelomil kak gumb,
+   bi tloris pod vrstico poskočil. Oznake in gumbi se zato ne lomijo; v ozkem oknu se stisne
+   samo besedilo, ki je tudi v dveh vrstah nižje od gumba. */
 .mize__dvorana {
   display: flex;
   align-items: center;
@@ -34361,6 +34380,7 @@ html.uvod-tece {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .mize__legenda-vzorec {
@@ -34409,6 +34429,10 @@ html.uvod-tece {
   color: var(--barva-papir);
   font: 500 14px var(--pisava-telo);
   cursor: pointer;
+}
+
+.mize__dvorana:not(.mize__dvorana--urejanje) .mize__d-gumb {
+  white-space: nowrap;
 }
 
 .mize__d-gumb:hover:not(:disabled) {
@@ -34467,6 +34491,23 @@ html.uvod-tece {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--barva-na-crni-glavi);
+}
+
+/* Ožje okno (tablica, povečan prikaz na prenosniku): namig odpade, isto piše nad vrsto »Na
+   vrsti«. Pod 1024 px so gumbi vedno v svoji vrsti, ne šele, ko jim zmanjka prostora, da je
+   višina tudi tu stalna. */
+@media (max-width: 1180px) {
+  .mize__legenda + .mize__dvorana-namig {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .mize__dvorana:not(.mize__dvorana--urejanje) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
 }
 
 .mize__stikalo {
@@ -39836,6 +39877,15 @@ a.mize-okno__gumb {
     letter-spacing: 0.06em;
   }
 
+  /* Opozorilo je daljše od »Shranjeno«: v isti vrsti prekrije podatke o tekmi. */
+  .np-povezava--ne {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+  }
+
   .np-casovnik {
     gap: 12px;
     padding: 8px 12px;
@@ -44559,6 +44609,17 @@ a.matrika__ime:hover {
 
 .matrika-tel__razsiri--odprt .matrika-tel__pod {
   display: block;
+}
+
+/* Ime razširi vrstico, zato vodi na profil ločena povezava pod njim. */
+.matrika-tel__profil {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--barva-glavna-tekst);
 }
 
 /* »v igri« brez izida mora iti v 38-px celico v eni vrsti. */

@@ -342,12 +342,30 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   in odide, ko je povezava nazaj, tudi po zaprtju in ponovnem odprtju strani.
 - Druga naprava (zamenjava) dobi stanje s strežnika in nadaljuje z višjo različico; če
   strežnik ima višjo različico od naprave, naprava prevzame njegovo.
+- **Potek velja za klic, v katerem je nastal** (24. 12. 2026). Tekma, preklicana in
+  poklicana znova, ima na strežniku in na napravi še stari potek (tudi »ni prišel« in klic
+  organizatorja). Pult takega ne kaže (`jeIzPrejsnjegaKlica`: potek je starejši od
+  `poklicanaOb`), naprava pa sodnika vpraša: **Nadaljuj od 1 : 0** ali **Začni znova**;
+  brez vpisanega izida začne znova sama. Premik na drugo mizo ni nov klic. Popravek izida, ki
+  tekmo naslednjega kroga vrne med neodigrane, njen potek izbriše (`izbrisiPotek`): igrala
+  bi jo druga igralca.
+- **Potek gre na strežnik šele, ko naprava ve, kaj je na mizi**: po odprtju strani, vrnitvi na
+  zaslon in izpadu povezave najprej vpraša za stanje (`uskljena` v `NapravaStran`). Strežnik
+  klica v poteku ne preverja in bi starega sprejel kot potek novega klica. Izid (`konec`) ne
+  čaka.
+- **Vsaka zahteva naprave ima časovno mejo** (stanje 8 s, zapis 15 s). Slab signal povezave ne
+  prekine, ampak jo pusti viseti, in brez meje je oddaja stala, dokler sodnik strani ni
+  odprl znova.
 
 ### Konec tekme
 
 - `konec` (odigrano ali predaja) gre skozi `TekmaStoritev.vnesiRezultatSodnika`: iste
   preverbe in posledice kot ročni vnos (napredovanje, rating, sprostitev mize). Odigrana
   tekma mora biti odločena; predaja zapiše delni izid in zmagovalca nasprotnika.
+- **Oddaja** (24. 12. 2026): po »Podpiši in oddaj« naprava pokaže »Pošiljam izid …«, šele po
+  neuspelem poskusu »Izid je shranjen na napravi.« s pojasnilom, da se pošlje sam. Gumb po izrisu
+  800 ms ne sprejme dotika: dvojni dotik »Konec niza« je prej oddal tekmo, ne da bi jo
+  sodnik pregledal. Isti premor teče po »Shrani popravek« na končani tekmi.
 - Ponovljen `konec` iste naprave na že končani tekmi vrne uspeh; če je izid vpisal kdo
   drug (pult), je odgovor 409 in podatki ostanejo na napravi za organizatorja.
 - **»Ni prišel« v dveh korakih (V84, lastnik 13. 12. 2026)**, samo posamična tekma in
@@ -535,8 +553,9 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   prišel«), klic organizatorja in njegov preklic ter vsak rdeči karton od tretjega naprej. Vsako
   javljanje zapiska enkrat, brez ponavljanja; ob odprtju strani nič. Oba zvoka veljata za
   isto stikalo; če prideta hkrati, gong zazveni 0,8 s za piskom.
-- **Gledalec**: `GET /api/v1/turnirji/{id}/v-zivo` (javno, predpomnjeno 3 s, brez kartonov
-  in časovnikov), blok `ZdajNaMizah` na strani turnirja (namizje in telefon) in izid v živo
+- **Gledalec**: `GET /api/v1/turnirji/{id}/v-zivo` (javno, brez kartonov in
+  časovnikov; strežnik ga za vse gledalce izračuna enkrat na 2 s, brskalnik ga sme hraniti
+  še 3 s), blok `ZdajNaMizah` na strani turnirja (namizje in telefon) in izid v živo
   v `TekmeSeznam` in `TekmaKartica` (kontekst `VZivoKontekst` na strani dogodka).
 - Še ni: prikaz poteka na telefonski različici strani Mize, lokalni strežnik v dvorani brez
   interneta.

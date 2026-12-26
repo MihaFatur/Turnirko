@@ -222,6 +222,13 @@
       stavek, ki ga Hibernate pošlje bazi in ni branje, ob potrditvi svoje
       transakcije poveča rod (`PredpomnilnikNastavitve`, `StatementInspector`).
       Nova storitev, ki piše, zato ne rabi vedeti, da predpomnilnik obstaja.
+      **Izjema** (24. 12. 2026) so tabele naprav na mizah (`naprava_mize`,
+      `potek_tekme`, `potek_tekme_srecanja`; `BREZ_VPLIVA`): utrip in vsaka točka
+      pišejo ves turnirski dan in lestvica se ni nikoli zadržala. Izjema velja, ker
+      noben predpomnjen odgovor teh tabel ne bere; če jih kdaj bo, tabelo vzemi ven.
+    - **Prikaz v živo ima svojo pot** (`vrniKratko`): velja 2 s za vse gledalce
+      skupaj, ne glede na zapise, in se računa enkrat. Samo za odgovor, ki sme
+      toliko zaostajati.
     - **V transakciji, ki sme pisati, se ne uporablja** (ne bere in ne polni):
       ta vidi svoje nepotrjene zapise. Zato so testi z `@Transactional`
       nedotaknjeni, test predpomnilnika pa namenoma ni `@Transactional`

@@ -208,7 +208,13 @@
   - **Vsako kolo enkrat** (`obvestilo_kola`, ključ liga + kolo): tudi po popravku ali
     razveljavitvi zapisnika ne gre znova. Več zrelih kol hkrati → sporočilo samo za
     najnovejše, starejša `preskoceno`; kolo, ki se dopolni za že obdelanim novejšim,
-    se preskoči.
+    se preskoči. **Številka velja samo med koli iz žreba** (24. 12. 2026): dodano
+    kolo (V86; višje od zadnjega izvirnega kola srečanj) se lahko igra sredi sezone, po
+    številki bi za njim utihnila vsa preostala. Zato dodano kolo drugih ne naredi
+    zamujenih in samo ni nikoli zamujeno (staro izloči rok 7 dni); kadar zori hkrati s
+    kolom iz žreba, gre sporočilo za tisto s poznejšim dnem. Vrstnega reda kol iz žreba
+    ne računaj po datumih: eno samo prestavljeno srečanje bi kolo premaknilo in utišalo
+    sosednja.
   - **Kolo je obdelano šele, ko ga dobijo vsi** (V66, 15. 11. 2026, najdba E2 pregleda
     kakovosti; `DostavaObvestilStoritev`, tabela `dostava_obvestila`; enako velja za
     e-pošto po turnirju). Opravilo sporočila samo pripravi in odda; dostava teče po

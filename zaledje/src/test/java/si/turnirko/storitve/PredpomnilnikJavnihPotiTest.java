@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -48,6 +49,8 @@ import si.turnirko.dto.TurnirVnos;
 import si.turnirko.dto.VnosRezultata;
 import si.turnirko.modeli.Dogodek;
 import si.turnirko.modeli.Igralec;
+import si.turnirko.modeli.NapravaMize;
+import si.turnirko.modeli.PotekTekme;
 import si.turnirko.modeli.RavenTekmovanja;
 import si.turnirko.modeli.Spol;
 import si.turnirko.modeli.SpolKategorija;
@@ -56,7 +59,9 @@ import si.turnirko.modeli.Tekma;
 import si.turnirko.modeli.Turnir;
 import si.turnirko.repozitoriji.DogodekRepozitorij;
 import si.turnirko.repozitoriji.IgralecRepozitorij;
+import si.turnirko.repozitoriji.NapravaMizeRepozitorij;
 import si.turnirko.repozitoriji.NizRepozitorij;
+import si.turnirko.repozitoriji.PotekTekmeRepozitorij;
 import si.turnirko.repozitoriji.PrijavaRepozitorij;
 import si.turnirko.repozitoriji.RatingStanjeRepozitorij;
 import si.turnirko.repozitoriji.RatingZgodovinaRepozitorij;
@@ -87,6 +92,8 @@ class PredpomnilnikJavnihPotiTest {
     @Autowired NizRepozitorij nizRepozitorij;
     @Autowired RatingStanjeRepozitorij ratingStanjeRepozitorij;
     @Autowired RatingZgodovinaRepozitorij ratingZgodovinaRepozitorij;
+    @Autowired NapravaMizeRepozitorij napravaRepozitorij;
+    @Autowired PotekTekmeRepozitorij potekRepozitorij;
 
     private TransactionTemplate pisanje;
     private List<Long> igralci;
@@ -197,6 +204,27 @@ class PredpomnilnikJavnihPotiTest {
         List<Long> po = statistika.kandidatiZaPar();
         assertTrue(po.contains(a) && po.contains(b), "igralca odigrane tekme sta kandidata");
         assertEquals(sveze(() -> statistika.kandidatiZaPar()), po);
+    }
+
+    /* Naprava na mizi se javi vsakih nekaj sekund in zapise vsako tocko: lestvica pri tem
+       ostane shranjena, izid z naprave pa jo razveljavi kot vsak drug. */
+    @Test
+    void utripInPotekNapraveNeRazveljavita() {
+        LocalDateTime zdaj = LocalDateTime.now();
+        List<LestvicaIgralcaDto> pred = statistika.globalnaLestvica();
+        NapravaMize naprava = napravaRepozitorij.save(new NapravaMize(turnir.getId(), 1, null, null, zdaj));
+        naprava.setZadnjiStikOb(zdaj.plusSeconds(10));
+        napravaRepozitorij.save(naprava);
+        PotekTekme potek = new PotekTekme(naslednja().getId());
+        potek.setStanje("{}");
+        potek.setSpremenjenoOb(zdaj);
+        potekRepozitorij.save(potek);
+        potekRepozitorij.deleteAll();
+        napravaRepozitorij.deleteAll();
+        assertSame(pred, statistika.globalnaLestvica());
+
+        odigrajNaslednjo();
+        assertNotSame(pred, statistika.globalnaLestvica());
     }
 
     @Test

@@ -93,7 +93,10 @@
     (1. 1. 1900 ostane neznan), e-pošta, telefon, naslov, kraj, licenca, igralna
     roka in klub na prazno, državljanstvo SLO; klub ob prijavi na vseh njegovih
     prijavah; spremljanja, družinske povezave, oznake »ni duplikat«; ime v
-    povzetkih zagonov uvoza (`uvoz_zagon.povzetek`).
+    povzetkih zagonov uvoza (`uvoz_zagon.povzetek`) in v dnevniku računov
+    (`racun_dogodek.tekst`, tudi pri starših; če obstaja soimenjak, samo pri
+    računih te osebe); **profilna slika** njegovega računa z vsemi velikostmi.
+    Nove slike račun, povezan z anonimiziranim igralcem, ne more naložiti.
   - **Ostane:** spol, tekme, prijave, rating in dnevnik ratinga (sidro in
     starostni pas bereta samo letnik, zato preračun da isto), `zunanja_povezava`
     (da sinhronizacija s Stupo nadaljuje pod anonimnim zapisom) in povezava z

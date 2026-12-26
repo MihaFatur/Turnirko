@@ -322,7 +322,27 @@ public class IdentitetaStupe {
             }
             porocilo.opozori("vec igralcev z enakim imenom in datumom rojstva (nov igralec)", opis(o));
         }
+        if (nacin == Nacin.STROGO && besed(o.polnoIme()) >= 2 && o.rojstvo() != null && o.spol() != null) {
+            List<Igralec> soimenjaki = kandidatiPoImenu(o).stream().filter(i -> lahkoIstaOseba(i, o)).toList();
+            if (!soimenjaki.isEmpty()) {
+                odlocitev(o, soimenjaki, "V registru je igralec z enakim imenom, datum rojstva pa se ne ujema"
+                        + " ali v registru ni zanesljiv.");
+            }
+        }
         return ustvari(o, datum, null);
+    }
+
+    /* Soimenjak, ki bi lahko bil ista oseba: register njegovega datuma rojstva ne pozna
+       (1. 1. 1900) ali je ugiban (V64), ali pa je letnik sosednji in licenci nista
+       razlicni (tipkarska napaka). Brez vprasanja bi nastal dvojnik, ker lestev primerja
+       samo igralce z ujemajocim datumom. Zanesljivo drug letnik je druga oseba. */
+    private static boolean lahkoIstaOseba(Igralec i, Oseba o) {
+        if (i.isAnonimiziran()) {
+            return false;
+        }
+        return VarneOdlocitve.jeRojstvoNegotovo(i)
+                || (VarneOdlocitve.licenciNistaRazlicni(i, o)
+                && Math.abs(i.getDatumRojstva().getYear() - o.rojstvo().getYear()) <= 1);
     }
 
     /* Igralec z ISTIM imenom, datumom rojstva in spolom, kot jih ima oseba,
@@ -353,7 +373,7 @@ public class IdentitetaStupe {
         return o.spol() != null && o.spol() == i.getSpol() && datumSeUjema(i.getDatumRojstva(), o.rojstvo());
     }
 
-    private static boolean datumSeUjema(LocalDate vRegistru, LocalDate izVira) {
+    static boolean datumSeUjema(LocalDate vRegistru, LocalDate izVira) {
         if (vRegistru == null || izVira == null) {
             return false;
         }

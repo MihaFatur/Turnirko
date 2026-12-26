@@ -30,6 +30,9 @@ services:
       # Posnetki dogodkov Stupe (stran /uvoz). Privzeta relativna pot bi
       # kazala v /app, kamor uporabnik 10001 ne sme pisati.
       TURNIRKO_UVOZ_POSNETKI: /podatki/stupa-posnetki
+      # Samodejni uvoz iz Stupe vsak ponedeljek ob polnoci (docs/pravila/uvoz.md).
+      # Izklop: TURNIRKO_STUPA_SAMODEJNO=false v .env, nato docker compose up -d app.
+      TURNIRKO_STUPA_SAMODEJNO: ${TURNIRKO_STUPA_SAMODEJNO:-true}
       # Brez tega se aplikacija ob PRAZNI bazi noce zagnati (namerno).
       # Ko admin ze obstaja, vrednost ni vec v rabi.
       TURNIRKO_ADMIN_PRIVZETO_GESLO: ${TURNIRKO_ADMIN_GESLO:?nastavi TURNIRKO_ADMIN_GESLO v .env}

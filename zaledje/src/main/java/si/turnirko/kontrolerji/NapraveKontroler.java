@@ -7,6 +7,7 @@
    VarnostneNastavitve). Tekme v zivo so javne. */
 package si.turnirko.kontrolerji;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -27,14 +28,19 @@ import jakarta.validation.Valid;
 import si.turnirko.dto.NapravaDto;
 import si.turnirko.dto.NapravaVnosi;
 import si.turnirko.storitve.NapraveStoritev;
+import si.turnirko.storitve.PredpomnilnikBranja;
 
 @RestController
 public class NapraveKontroler {
 
-    private final NapraveStoritev storitev;
+    private static final Duration V_ZIVO_VELJA = Duration.ofSeconds(2);
 
-    public NapraveKontroler(NapraveStoritev storitev) {
+    private final NapraveStoritev storitev;
+    private final PredpomnilnikBranja predpomnilnik;
+
+    public NapraveKontroler(NapraveStoritev storitev, PredpomnilnikBranja predpomnilnik) {
         this.storitev = storitev;
+        this.predpomnilnik = predpomnilnik;
     }
 
     // ---------- organizator ----------
@@ -99,11 +105,12 @@ public class NapraveKontroler {
 
     // ---------- gledalci ----------
 
-    /* Kratko predpomnjenje: gledalci osvezujejo na nekaj sekund, isti odgovor sme
-       postreci posrednik vec gledalcem. */
+    /* Vsak gledalec vprasa na 5 s, odgovor pa je za vse isti in prebere vse tekme na
+       mizah: racuna se zato najvec enkrat na V_ZIVO_VELJA za turnir. Klic je tu in ne v
+       storitvi, da zadetek ne odpre transakcije. */
     @GetMapping("/api/v1/turnirji/{id}/v-zivo")
     public ResponseEntity<List<NapravaDto.VZivo>> vZivo(@PathVariable Long id) {
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(3, TimeUnit.SECONDS).cachePublic())
-                .body(storitev.vZivo(id));
+                .body(predpomnilnik.vrniKratko("v-zivo:" + id, V_ZIVO_VELJA, () -> storitev.vZivo(id)));
     }
 }

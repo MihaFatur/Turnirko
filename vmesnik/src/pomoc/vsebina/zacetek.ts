@@ -71,7 +71,7 @@ export const ZACETEK: Clanek[] = [
         tip: 'tabela',
         glava: ['', 'V pripravi', 'V teku', 'Zaključeno'],
         vrstice: [
-          ['Podatki turnirja (ime, datum, kraj)', 'da', 'da', 'ne'],
+          ['Podatki turnirja (ime, datum, kraj)', 'da', 'ne', 'ne'],
           ['Pravila kategorije ali lige', 'da', 'ne', 'ne'],
           ['Prijave igralcev, ekipe lige', 'da', 'ne', 'ne'],
           ['Kader ekipe lige', 'da', 'dopolnjevanje', 'ne'],

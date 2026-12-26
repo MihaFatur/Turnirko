@@ -50,6 +50,7 @@ import si.turnirko.dto.PrepisStupaDto;
 import si.turnirko.dto.UvozZahtevaDto;
 import si.turnirko.dto.VnosRezultata;
 import si.turnirko.izjeme.DomenskaIzjema;
+import si.turnirko.modeli.NacinPopravka;
 import si.turnirko.modeli.RavenTekmovanja;
 import si.turnirko.modeli.SistemTekmovanja;
 import si.turnirko.modeli.Turnir;
@@ -66,6 +67,8 @@ class PrenosZrebaTest {
     private static final long DEKLETA = 842;
     private static final String ZREB = "257-20261128-080000";
     private static final String KONEC = "257-20261129-210000";
+    /* KONEC s prvo skupino v obratnem uradnem redu (obrniPrvoSkupino). */
+    private static final String OBRNJEN = "257-20261129-213000";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Path POSNETKI;
 
@@ -255,8 +258,142 @@ class PrenosZrebaTest {
                 Integer.class));
     }
 
+    /* Popravek izida uradni red skupine razveljavi (nastal je iz starega izida); ponovni
+       prenos ga vrne, ko se izidi spet ujemajo - tudi, ko je mreza ze prenesena. */
+    @Test
+    void popravekIzidaRazveljaviUradniRedPonovniPrenosGaVrne() throws Exception {
+        prenesi(ZREB);
+        odigraj(true, 0);
+        prenesi(KONEC);
+        String mesta = "SELECT id || ':' || mesto_v_skupini FROM prijava ORDER BY id";
+        List<String> prej = jdbc.queryForList(mesta, String.class);
+        Map<String, Object> t = jdbc.queryForMap("SELECT id, id_skupina, dobljeni_nizi_1 AS n1, dobljeni_nizi_2 AS n2"
+                + " FROM tekma WHERE faza = 'SKUPINA' ORDER BY id LIMIT 1");
+        Long id = (Long) t.get("id");
+        int n1 = ((Number) t.get("n1")).intValue();
+        int n2 = ((Number) t.get("n2")).intValue();
+
+        popravi(id, n2, n1);
+        String brezUradnega = "SELECT COUNT(*) FROM prijava WHERE uradno_mesto IS NULL AND id_skupina = ?";
+        int clanov = jdbc.queryForObject("SELECT COUNT(*) FROM prijava WHERE id_skupina = ?", Integer.class,
+                t.get("id_skupina"));
+        assertEquals(clanov, jdbc.queryForObject(brezUradnega, Integer.class, t.get("id_skupina")));
+        assertEquals(clanov, jdbc.queryForObject("SELECT COUNT(*) FROM prijava WHERE uradno_mesto IS NULL",
+                Integer.class), "druge skupine ga obdrzijo");
+
+        // izid se ne ujema s Stupo: njen red velja za drug izid in se ne vrne
+        prenesi(KONEC);
+        assertEquals(clanov, jdbc.queryForObject(brezUradnega, Integer.class, t.get("id_skupina")));
+
+        popravi(id, n1, n2);
+        prenesi(KONEC);
+        assertEquals(prej, jdbc.queryForList(mesta, String.class));
+    }
+
+    /* Uradni red, ki nasprotuje zmagam (v arhivu Stupe se to zgodi), se ne zapise. */
+    @Test
+    void uradniRedProtiZmagamJeOpozorilo() throws Exception {
+        obrniPrvoSkupino(POSNETKI.resolve(OBRNJEN));
+        prenesi(ZREB);
+        odigraj(true, 0);
+        PrenosZrebaDto r = prenesi(OBRNJEN);
+        assertEquals(1, r.kategorije().stream().flatMap(k -> k.opozorila().stream())
+                .filter(o -> o.contains("nasprotuje zmagam")).count(), r.toString());
+        List<Long> brez = jdbc.queryForList(
+                "SELECT DISTINCT id_skupina FROM prijava WHERE uradno_mesto IS NULL", Long.class);
+        assertEquals(1, brez.size());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM prijava WHERE id_skupina = ? AND mesto_v_skupini = 1",
+                Integer.class, brez.get(0)), "mesta po izracunu Turnirka");
+        r.kategorije().forEach(k -> assertTrue(k.zapisano(), "mreza se vseeno prenese"));
+    }
+
+    /* Zveza red po prenosu pokvari: z njim gredo tudi mesta, ki so bila zapisana po njem. */
+    @Test
+    void zavrnjenUradniRedVrneMestaPoLestvici() throws Exception {
+        obrniPrvoSkupino(POSNETKI.resolve(OBRNJEN));
+        prenesi(ZREB);
+        odigraj(true, 0);
+        String mesta = "SELECT id || ':' || mesto_v_skupini FROM prijava ORDER BY id";
+        List<String> poLestvici = jdbc.queryForList(mesta, String.class);
+        prenesi(KONEC);
+        // kot da bi prejsnji uradni red vsem skupinam zamenjal prvi dve mesti
+        jdbc.update("UPDATE prijava SET mesto_v_skupini = 3 - mesto_v_skupini, uradno_mesto = 3 - mesto_v_skupini"
+                + " WHERE mesto_v_skupini IN (1, 2)");
+        prenesi(OBRNJEN);
+        assertEquals(poLestvici, jdbc.queryForList(mesta, String.class));
+    }
+
+    /* Izid skupine je drugacen kot v Stupi: mreza se prenese, uradni red te skupine pa ne. */
+    @Test
+    void prviPrenosMrezeObDrugacnemIziduNeZapiseUradnegaReda() throws Exception {
+        prenesi(ZREB);
+        odigraj(true, 0);
+        Map<String, Object> t = jdbc.queryForMap("SELECT id, id_skupina, dobljeni_nizi_1 AS n1, dobljeni_nizi_2 AS n2"
+                + " FROM tekma WHERE faza = 'SKUPINA' ORDER BY id LIMIT 1");
+        Long id = (Long) t.get("id");
+        int n1 = ((Number) t.get("n1")).intValue();
+        int n2 = ((Number) t.get("n2")).intValue();
+        popravi(id, n2, n1);
+
+        PrenosZrebaDto r = prenesi(KONEC);
+        r.kategorije().forEach(k -> assertTrue(k.zapisano(), k.toString()));
+        assertEquals(1, r.kategorije().stream().flatMap(k -> k.opozorila().stream())
+                .filter(o -> o.contains("Izid se ne ujema")).count(), r.toString());
+        assertEquals(List.of(t.get("id_skupina")), jdbc.queryForList(
+                "SELECT DISTINCT id_skupina FROM prijava WHERE uradno_mesto IS NULL", Long.class));
+
+        popravi(id, n1, n2);
+        prenesi(KONEC);
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM prijava WHERE uradno_mesto IS DISTINCT FROM mesto_v_skupini"
+                        + " AND uradno_mesto IS NOT NULL", Integer.class));
+    }
+
+    /* Zveza po zacetku zamenja igralca v skupini: del je zaklenjen, prenos ne pade. */
+    @Test
+    void neznanClanSkupineUradnegaRedaNeZapise() throws Exception {
+        prenesi(ZREB);
+        odigraj(true, 0);
+        prenesi(KONEC);
+        // igralec brez tekme v mrezi: ta ostane enaka, zato prenos pride do uradnega reda
+        Long prijava = jdbc.queryForObject("SELECT MAX(p.id) FROM prijava p WHERE p.id_skupina IS NOT NULL"
+                + " AND NOT EXISTS (SELECT 1 FROM tekma t WHERE t.faza <> 'SKUPINA'"
+                + " AND p.id IN (t.id_prijava_1, t.id_prijava_2))", Long.class);
+        Long skupina = jdbc.queryForObject("SELECT id_skupina FROM prijava WHERE id = ?", Long.class, prijava);
+        jdbc.update("UPDATE prijava SET uradno_mesto = NULL, mesto_v_skupini = 9 WHERE id_skupina = ?", skupina);
+        jdbc.update("UPDATE stupa_prijava SET id_udelezenca = -id_udelezenca WHERE id_prijava = ?", prijava);
+
+        PrenosZrebaDto r = prenesi(KONEC);
+        assertTrue(r.kategorije().stream().flatMap(k -> k.deli().stream())
+                .anyMatch(d -> d.stanje() == PrenosZrebaDto.StanjeDela.ZAKLENJENO), r.toString());
+        r.kategorije().forEach(k -> assertNull(k.zadrzek(), k.toString()));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(uradno_mesto) FROM prijava WHERE id_skupina = ?",
+                Integer.class, skupina));
+    }
+
+    private void popravi(Long id, int nizi1, int nizi2) {
+        VnosRezultata vnos = new VnosRezultata(null, nizi1, nizi2, null, null);
+        boolean izbira = !tekme.predogledPopravka(id, vnos).izbire().isEmpty();
+        tekme.popraviRezultat(id, vnos, izbira ? NacinPopravka.OHRANI_NASLEDNJI_DEL : null);
+    }
+
+    /* Posnetek konca, v katerem ima prva predtekmovalna skupina uradna mesta v obratnem redu. */
+    private static void obrniPrvoSkupino(Path cilj) throws Exception {
+        Files.createDirectories(cilj);
+        Path vir = POSNETKI.resolve(KONEC);
+        for (String f : PosnetekDogodka.DATOTEKE) {
+            Files.copy(vir.resolve(f), cilj.resolve(f), StandardCopyOption.REPLACE_EXISTING);
+        }
+        JsonNode skupine = JSON.readTree(vir.resolve("skupine.json").toFile());
+        JsonNode clani = skupine.path("data").path(0).path("participants");
+        for (JsonNode c : clani) {
+            ((ObjectNode) c).put("group_rank", clani.size() + 1 - c.path("group_rank").asInt());
+        }
+        JSON.writeValue(cilj.resolve("skupine.json").toFile(), skupine);
+    }
+
     /* Vsak z vsakim nima drugega dela, ob katerem bi se prenesel uradni vrstni red: prinese ga
-       ponovni prenos po koncu, tudi ce je zaporedje zveze drugacno od izracunanega. */
+       ponovni prenos po koncu, tudi ce zveza izenacene razvrsti drugace kot izracun. */
     @Test
     void vsakZVsakimDobiUradniVrstniRedPoKoncu() throws Exception {
         String zacetek = "257-20261128-090000";
@@ -269,27 +406,25 @@ class PrenosZrebaTest {
         PrenosZrebaDto.Kategorija k = r.kategorije().stream().filter(PrenosZrebaDto.Kategorija::zapisano).findFirst()
                 .orElseThrow();
         assertEquals(PrenosZrebaDto.VrstaDela.VSAK_Z_VSAKIM, k.deli().get(0).vrsta());
-        odigraj(true, 0);
-        odigraj(false, 0);
-        String mesta = "SELECT u.id_udelezenca || ':' || p.koncno_mesto FROM prijava p"
-                + " JOIN stupa_prijava u ON u.id_prijava = p.id ORDER BY p.koncno_mesto LIMIT 2";
-        List<String> prej = jdbc.queryForList(mesta, String.class);
+        odigraj(true, 0, konec);
+        String mesta = "SELECT u.id_udelezenca FROM prijava p"
+                + " JOIN stupa_prijava u ON u.id_prijava = p.id ORDER BY p.koncno_mesto";
+        List<Long> prej = jdbc.queryForList(mesta, Long.class);
+        List<Long> uradno = List.of(prej.get(1), prej.get(0), prej.get(2));
+        uradniRed(konec, uradno);
 
         PrenosZrebaZahtevaDto drugi = new PrenosZrebaZahtevaDto(DOGODEK, konec, List.of(), dekleta, null);
         PrenosZrebaDto s = prenos.prenesi(idTurnir, drugi);
         assertTrue(s.kategorije().stream().flatMap(x -> x.deli().stream())
                 .anyMatch(d -> d.vrsta() == PrenosZrebaDto.VrstaDela.VRSTNI_RED), s.toString());
-        // v posnetku sta prvi dve zamenjani
-        List<String> potem = jdbc.queryForList(mesta, String.class);
-        assertEquals(prej.get(0).split(":")[0], potem.get(1).split(":")[0]);
-        assertEquals(prej.get(1).split(":")[0], potem.get(0).split(":")[0]);
+        assertEquals(uradno, jdbc.queryForList(mesta, Long.class));
         // drugic ni vec nicesar novega
         assertTrue(prenos.predogled(idTurnir, drugi).kategorije().stream().flatMap(x -> x.deli().stream())
                 .noneMatch(d -> d.vrsta() == PrenosZrebaDto.VrstaDela.VRSTNI_RED));
     }
 
-    /* Posnetek, v katerem imajo dekleta samo prvo skupino in nobenega nadaljevanja; prvi dve
-       mesti sta zamenjani. */
+    /* Posnetek, v katerem imajo dekleta samo prvo skupino in nobenega nadaljevanja; zadnja
+       premaga prvo, zato so vse tri v krogu in jih razvrsti zveza. */
     private static void enaSkupina(String izvor, String oznaka) throws Exception {
         Path vir = POSNETKI.resolve(izvor);
         Path cilj = POSNETKI.resolve(oznaka);
@@ -312,25 +447,62 @@ class PrenosZrebaTest {
             }
         }
         ArrayNode g = (ArrayNode) skupine.path("data");
-        boolean obdrzana = false;
+        JsonNode obdrzana = null;
         for (int i = 0; i < g.size(); i++) {
             if (g.get(i).path("stage_id").asLong() != prva) {
                 continue;
             }
-            if (obdrzana) {
+            if (obdrzana != null) {
                 g.remove(i--);
                 continue;
             }
-            obdrzana = true;
-            for (JsonNode c : g.get(i).path("participants")) {
-                int mesto = c.path("group_rank").asInt();
-                if (mesto == 1 || mesto == 2) {
-                    ((ObjectNode) c).put("group_rank", 3 - mesto);
-                }
-            }
+            obdrzana = g.get(i);
         }
         JSON.writeValue(cilj.resolve("stopnje.json").toFile(), stopnje);
         JSON.writeValue(cilj.resolve("skupine.json").toFile(), skupine);
+        sklenjenKrog(cilj.resolve("tekme.json"), obdrzana);
+    }
+
+    /* Tekmi med prvo in zadnjo skupine zamenja izid; brez izidov (zreb) ne stori nicesar. */
+    private static void sklenjenKrog(Path datoteka, JsonNode skupina) throws Exception {
+        JsonNode vse = JSON.readTree(datoteka.toFile());
+        Map<Long, Integer> zmage = new HashMap<>();
+        List<JsonNode> tekmeSkupine = new ArrayList<>();
+        for (JsonNode t : vse.path("matches")) {
+            if (t.path("group_id").asLong() == skupina.path("id").asLong() && t.path("winner").asLong() > 0) {
+                tekmeSkupine.add(t);
+                zmage.merge(t.path("winner").asLong(), 1, Integer::sum);
+            }
+        }
+        for (JsonNode t : tekmeSkupine) {
+            ObjectNode a = (ObjectNode) t.path("participants").path(0);
+            ObjectNode b = (ObjectNode) t.path("participants").path(1);
+            long idA = a.path("participant_id").asLong();
+            long idB = b.path("participant_id").asLong();
+            if (Math.abs(zmage.getOrDefault(idA, 0) - zmage.getOrDefault(idB, 0)) == 2) {
+                for (String polje : List.of("sets", "points", "sets_won")) {
+                    JsonNode odA = a.get(polje);
+                    a.set(polje, b.get(polje));
+                    b.set(polje, odA);
+                }
+                ((ObjectNode) t).put("winner", t.path("winner").asLong() == idA ? idB : idA);
+            }
+        }
+        JSON.writeValue(datoteka.toFile(), vse);
+    }
+
+    private static void uradniRed(String oznaka, List<Long> poVrsti) throws Exception {
+        Path datoteka = POSNETKI.resolve(oznaka).resolve("skupine.json");
+        JsonNode skupine = JSON.readTree(datoteka.toFile());
+        for (JsonNode g : skupine.path("data")) {
+            for (JsonNode c : g.path("participants")) {
+                int mesto = poVrsti.indexOf(c.path("participant_id").asLong()) + 1;
+                if (mesto > 0) {
+                    ((ObjectNode) c).put("group_rank", mesto);
+                }
+            }
+        }
+        JSON.writeValue(datoteka.toFile(), skupine);
     }
 
     /* Finalne skupine za mesta: v arhivu jih pri posamicnih se ni, zato so tu sestavljene -
@@ -543,7 +715,11 @@ class PrenosZrebaTest {
 
     /* Vpise izide iz koncnega posnetka; zadnjih izpusti tekem iste kategorije ne vpise. */
     private void odigraj(boolean skupine, int izpusti) throws Exception {
-        Map<Long, JsonNode> vir = tekmeVira(KONEC);
+        odigraj(skupine, izpusti, KONEC);
+    }
+
+    private void odigraj(boolean skupine, int izpusti, String posnetek) throws Exception {
+        Map<Long, JsonNode> vir = tekmeVira(posnetek);
         for (int kolo = 1; kolo <= 8; kolo++) {
             List<Map<String, Object>> kola = new ArrayList<>();
             for (Map<String, Object> t : povezaneTekme()) {

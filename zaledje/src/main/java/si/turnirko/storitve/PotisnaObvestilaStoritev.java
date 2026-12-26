@@ -225,7 +225,10 @@ public class PotisnaObvestilaStoritev {
     /* Posiljka: naprava in ze sestavljeno sporocilo. */
     record Posiljka(Long idNaprava, String endpoint, String p256dh, String auth, String telo) {}
 
-    @Scheduled(cron = "${turnirko.push.urnik:0 * * * * *}", zone = "Europe/Ljubljana")
+    /* Vsako minuto, a samo cez dan: samodejni uvoz iz Stupe zapise izide vikenda v noci na
+       ponedeljek in telefon ne sme zazvoniti ob petih cez polnoc. Kazalec ostane, kjer je
+       bil, zato gredo nocni izidi ven ob 8. uri. */
+    @Scheduled(cron = "${turnirko.push.urnik:0 * 8-23 * * *}", zone = "Europe/Ljubljana")
     public void urnoPreverjanje() {
         if (!jeVklopljeno()) {
             return;

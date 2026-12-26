@@ -60,6 +60,14 @@ public final class ZnaneOsebeStupe {
         return znane;
     }
 
+    /* Osebe iz prijav in skupin enega posnetka, s klubom vred: porocilo predogleda pove o
+       osebi samo ime kluba, za odlocitev pa je potreben njegov id pri viru. */
+    static Map<Long, IdentitetaStupe.Oseba> izPosnetka(PosnetekDogodka p) {
+        Map<Long, IdentitetaStupe.Oseba> znane = izSkupin(p);
+        p.udelezenci().forEach(u -> obisci(u, znane));
+        return znane;
+    }
+
     /* Zapis osebe je vsak predmet z user_role_id, imenom in meta_data (zapisi
        starsev - klubov in regij - imena osebe nimajo). */
     private static void obisci(JsonNode vozel, Map<Long, IdentitetaStupe.Oseba> znane) {

@@ -28,7 +28,7 @@
 import { Fragment, useEffect, useReducer, useRef, useState, type CSSProperties } from 'react'
 
 import type { PotekDto, SrecanjeNapraveDto, TekmaNapraveDto } from '../api/tipi'
-import { ostane, piskni, useTik } from '../pomozno/casovnikNaprave'
+import { ostane, piskni, useOddajaPoPremoru, useTik } from '../pomozno/casovnikNaprave'
 import {
   STRANI,
   brisi,
@@ -178,6 +178,7 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
 
   /* Potrditev igralcev velja samo za izid, ki sta ga videla: ob vsaki spremembi izida
      (popravek, »Ni predaje«) se izbriše (PotrditevIgralcev). */
+  const lahkoOdda = useOddajaPoPremoru(faza === 'konec' && !v)
   const izid = zm ? `${zm}/${predaja ?? 0}/${p.nizi.map((n) => `${n.tocke1}:${n.tocke2}`).join(',')}` : ''
 
   /* ---------- dejanja ---------- */
@@ -237,6 +238,7 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
     : faza === 'konec' ? (predaja ? `Predaja · ${priimek(t, predaja)}` : 'Konec tekme')
     : ''
   const npBesedilo = !np ? ''
+    : povezava.napaka ? 'Ni povezave: organizator tega še ne vidi. Pojdi ponj.'
     : !npKoraki ? 'Organizator je obveščen. Počakaj na njegovo odločitev.'
     : npOdlocitev ? `${priimek(t, np)} ni prišel niti po klicu. Počakaj na odločitev organizatorja.`
     : javljenNiPrisel(p) > 1 ? 'Organizator ga je poklical še enkrat. Počakaj, da pride.'
@@ -283,7 +285,10 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
       },
     }
   } else {
-    glavni = { besedilo: 'Podpiši in oddaj', klik: () => koncaj(predaja ? 'PREDAJA' : 'IGRANO', predaja) }
+    glavni = {
+      besedilo: 'Podpiši in oddaj',
+      klik: lahkoOdda ? () => koncaj(predaja ? 'PREDAJA' : 'IGRANO', predaja) : null,
+    }
     drugotni = predaja
       ? { besedilo: 'Ni predaje', klik: () => nastaviPredajo(null) }
       : { besedilo: 'Popravi', klik: () => odpriPopravek(odigranih - 1, 1) }

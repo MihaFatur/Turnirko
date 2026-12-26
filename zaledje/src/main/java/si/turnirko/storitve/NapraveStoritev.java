@@ -216,7 +216,7 @@ public class NapraveStoritev {
             throw new DomenskaIzjema("Tekma ni več na mizi " + miza + ".");
         }
         PotekTekme z = potekRepozitorij.zaZapis(tekma.getId()).orElse(null);
-        PotekDto p = z == null ? null : izJson(z.getStanje());
+        PotekDto p = z == null || jeIzPrejsnjegaKlica(tekma, z) ? null : izJson(z.getStanje());
         if (p == null || p.niPrisel() == null) {
             throw new DomenskaIzjema("Igralec je medtem prišel: sodnik je tekmo že nadaljeval.");
         }
@@ -316,13 +316,23 @@ public class NapraveStoritev {
         return vTeku;
     }
 
-    /* Poteki tekem (stran Mize, gledalci); tekma brez poteka manjka. */
-    Map<Long, PotekTekme> poteki(List<Long> idjiTekem) {
-        if (idjiTekem.isEmpty()) {
+    /* Poteki tekem v igri (stran Mize, gledalci); tekma brez poteka tega klica manjka. */
+    Map<Long, PotekTekme> poteki(List<Tekma> tekme) {
+        if (tekme.isEmpty()) {
             return Map.of();
         }
-        return potekRepozitorij.zaTekme(idjiTekem).stream()
+        Map<Long, Tekma> poIdju = tekme.stream().collect(Collectors.toMap(Tekma::getId, t -> t));
+        return potekRepozitorij.zaTekme(poIdju.keySet()).stream()
+                .filter(z -> !jeIzPrejsnjegaKlica(poIdju.get(z.getIdTekma()), z))
                 .collect(Collectors.toMap(PotekTekme::getIdTekma, p -> p));
+    }
+
+    /* Potek je nastal pred zdajsnjim klicem: tekma je bila poklicana, klic preklican in
+       zdaj poklicana znova. Takega poteka pult in gledalci ne vidijo, sodnik pa na napravi
+       izbere, ali nadaljuje ali zacne znova. Premik na drugo mizo casa klica ne spremeni
+       (Tekma.poklici), zato tekma, ki tece, ostane v zivo. */
+    static boolean jeIzPrejsnjegaKlica(Tekma t, PotekTekme z) {
+        return z != null && t.getPoklicanaOb() != null && z.getSpremenjenoOb().isBefore(t.getPoklicanaOb());
     }
 
     // ---------- naprava ----------
@@ -383,7 +393,7 @@ public class NapraveStoritev {
         }
         Tekma tekma = tekmaNaMizi(n, vnos.idTekme());
         PotekDto potek = preveriPotek(vnos.potek(), tekma);
-        return new NapravaDto.Sprejeto(zapisiPotek(tekma.getId(), n, vnos.razlicica(), vnos.casNaprave(), potek));
+        return new NapravaDto.Sprejeto(zapisiPotek(tekma, n, vnos.razlicica(), vnos.casNaprave(), potek));
     }
 
     /* Konec tekme: izid velja takoj (odlocitev lastnika 29. 11. 2026). Ponovljen konec
@@ -486,7 +496,7 @@ public class NapraveStoritev {
         }
         tekma = tekmaNaMizi(n, vnos.idTekme());
         PotekDto potek = preveriPotek(vnos.potek(), tekma);
-        zapisiPotek(tekma.getId(), n, vnos.razlicica(), vnos.casNaprave(), potek);
+        zapisiPotek(tekma, n, vnos.razlicica(), vnos.casNaprave(), potek);
         Long idTekme = tekma.getId();
         tekmaStoritev.vnesiRezultatSodnika(idTekme, izidKonca(tekma, potek, vnos.vrsta(), vnos.predal()));
         // napredovanje v mrezi s skupinskimi posodobitvami lahko izprazni sejo
@@ -511,7 +521,7 @@ public class NapraveStoritev {
         }
         List<Tekma> tekme = new ArrayList<>(tekmaRepozitorij.najdiZVsemPoIdjih(idji));
         tekme.sort(Comparator.comparing((Tekma t) -> t.getMiza() == null ? 999 : t.getMiza()).thenComparing(Tekma::getId));
-        Map<Long, PotekTekme> poteki = poteki(idji);
+        Map<Long, PotekTekme> poteki = poteki(tekme);
         Map<Long, String> skupine = oznakeSkupin(tekme);
         List<NapravaDto.VZivo> rezultat = new ArrayList<>();
         for (Tekma t : tekme) {
@@ -799,14 +809,19 @@ public class NapraveStoritev {
     }
 
     /* Zapise novejso razlicico poteka; casi gredo iz ure naprave v uro streznika. */
-    private int zapisiPotek(Long idTekme, NapravaMize n, int razlicica, long casNaprave, PotekDto potek) {
+    private int zapisiPotek(Tekma tekma, NapravaMize n, int razlicica, long casNaprave, PotekDto potek) {
         long zamik = System.currentTimeMillis() - casNaprave;
         PotekDto p = vCasStreznika(potek, zamik);
-        PotekTekme z = potekRepozitorij.zaZapis(idTekme).orElse(null);
+        PotekTekme z = potekRepozitorij.zaZapis(tekma.getId()).orElse(null);
         if (z == null) {
-            z = new PotekTekme(idTekme);
+            z = new PotekTekme(tekma.getId());
         } else if (razlicica <= z.getRazlicica()) {
             return z.getRazlicica();
+        } else if (jeIzPrejsnjegaKlica(tekma, z)) {
+            // prvi potek novega klica: zacetek pove naprava (nadaljevanje ga prinese s seboj)
+            z.setZacetekOb(null);
+            z.setKoncanoOb(null);
+            z.setPonovniKlici(0);
         }
         z.setStanje(JsonBranja.zapisi(p));
         z.setRazlicica(razlicica);
@@ -862,12 +877,13 @@ public class NapraveStoritev {
                     : new NapravaDto.Stanje(n.getMiza(), ime, true, cas, null, srecanje(t, s, del), null, zadnja);
         }
         PotekTekme z = potekRepozitorij.findById(t.getId()).orElse(null);
+        boolean prejsnjiKlic = jeIzPrejsnjegaKlica(t, z);
         NapravaDto.Tekma tekma = new NapravaDto.Tekma(t.getId(), t.getDogodek().getIme(), del,
                 t.getSteviloNizov(), t.nizovZaZmago(), t.getDogodek().jeDvojice(),
                 igralec(t.getPrijava1()), igralec(t.getPrijava2()),
                 t.getSodnik() == null ? null : t.getSodnik().polnoIme(), t.getPoklicanaOb(),
                 z == null ? null : izJson(z.getStanje()), z == null ? 0 : z.getRazlicica(),
-                z == null ? 0 : z.getPonovniKlici());
+                z == null || prejsnjiKlic ? 0 : z.getPonovniKlici(), prejsnjiKlic);
         // nastavitev dvorane (pri skupnih mizah glavnega turnirja), kot na strani Mize
         return new NapravaDto.Stanje(n.getMiza(), ime, true, cas, tekma, null, null, zadnja, null, null,
                 glavni.isPorazenecSodi());

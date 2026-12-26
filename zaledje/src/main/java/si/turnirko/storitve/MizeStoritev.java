@@ -901,7 +901,7 @@ public class MizeStoritev {
                             : new PredlogTekem.Oseba(t.getSodnik().getId(), t.getSodnik().polnoIme()),
                     t.getIdSkupina() == null ? null : skupine.get(t.getIdSkupina())));
         }
-        List<Long> vIgri = tekme.stream().filter(t -> t.getStatus() == StatusTekme.V_IGRI).map(Tekma::getId).toList();
+        List<Tekma> vIgri = tekme.stream().filter(t -> t.getStatus() == StatusTekme.V_IGRI).toList();
         if (!zaPrikaz) {
             return new Posnetek(vhod, entitete, skupine, srecanja, zadnjaKola, Map.of(), Map.of());
         }

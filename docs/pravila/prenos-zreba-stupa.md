@@ -26,6 +26,20 @@
   pove (`VrstniRedZveze`). TOP in vsak z vsakim drugega dela nimata: vrstni red
   prinese ponovni prenos po koncu (`VRSTNI_RED`). V finalnih skupinah za mesta
   izenačene razvrsti Turnirko.
+  Uradni red velja **samo za izide, iz katerih je nastal** (24. 12. 2026; prej je
+  po popravku zmagovalca lestvica ostala stara in napredoval je napačni):
+  - popravek zmagovalca ali nizov ga pobriše vsej skupini
+    (`PoslediceIzidaStoritev.razveljaviUradniRed`), popravek samo točk ne;
+  - prenos ga zapiše le, ko so vsi izidi skupine enaki kot v Stupi (sicer
+    opozorilo z naštetimi razlikami); zato ga po popravku na obeh straneh ponovni
+    prenos vrne, tudi ko je mreža že zaklenjena;
+  - nikoli ne nasprotuje zmagam (`nasprotujeZmagam`): igralca z manj zmagami ne
+    postavi pred igralca z več. Izjema je poraz brez boja, predaja ali
+    diskvalifikacija nižje uvrščenega, ker zanj zveza ne da točke. Red, ki
+    nasprotuje, se ne zapiše, prenos opozori, mesta v skupini pa se vrnejo na
+    izračun;
+  - skupina, v kateri so v Stupi drugi igralci kot v Turnirku (zamenjava po
+    začetku), uradnega reda ne dobi.
 - **Mreža čaka na izide skupin.** Izide, ki jih Stupa ima, Turnirko pa ne, admin
   prevzame s kljukico (`prevzemiIzide`); šteti so za vpisane. Različen izid je
   opozorilo, ne ovira.

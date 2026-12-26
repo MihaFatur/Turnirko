@@ -197,7 +197,8 @@
   je dolgo ime ali klub raztegnil in izidi niso stali pod številko nasprotnika.
   Zdaj širino določita število članov (`--clanov`) in širina vsebnika; ime in
   klub se odrežeta s »…«, rating za klubom ostane cel, tap na igralca pokaže
-  polno ime in cel podnapis. Ko celice ne gredo v širino (5 ali več igralcev
+  polno ime in cel podnapis ter povezavo »Profil →« (dvojice in ekipe je
+  nimajo). Ko celice ne gredo v širino (5 ali več igralcev
   na ožjem telefonu, `sirinaBrezDrsenja`), tabela drsi vodoravno, mesto in ime
   pa stojita (`position: sticky`); prelivanje desno pove, da je tam še kaj.
   Preverjanje: `/dev/skupine?stanje=velika-F` (6 igralcev, dolga imena) in

@@ -58,6 +58,7 @@ public final class PosnetekDogodka {
     private final List<JsonNode> udelezenci;
     private final List<JsonNode> tekme;
     private final int osirotelihTekem;
+    private final List<JsonNode> vseTekme;
     private final boolean imaUradneSkupine;
 
     private final Map<Long, JsonNode> stopnjaPoId = new HashMap<>();
@@ -95,6 +96,7 @@ public final class PosnetekDogodka {
             }
         }
         this.tekme = veljavne;
+        this.vseTekme = vse;
         this.osirotelihTekem = vse.size() - veljavne.size();
     }
 
@@ -261,6 +263,9 @@ public final class PosnetekDogodka {
     public List<JsonNode> skupine() { return skupine; }
     public List<JsonNode> udelezenci() { return udelezenci; }
     public List<JsonNode> tekme() { return tekme; }
+
+    /* Tekme, kot jih je vrnil vir, z ostanki razveljavljenih zrebov vred. */
+    List<JsonNode> vseTekme() { return vseTekme; }
 
     public JsonNode udelezenec(long id) { return udelezenecPoId.get(id); }
     public JsonNode skupina(long id) { return skupinaPoId.get(id); }

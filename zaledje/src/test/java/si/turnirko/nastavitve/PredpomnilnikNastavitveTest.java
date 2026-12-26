@@ -38,4 +38,19 @@ class PredpomnilnikNastavitveTest {
         // stolpec, ki se imenuje kot stavek, ni stavek
         assertFalse(PredpomnilnikNastavitve.jeZapis("select updated_ob, deleted from zapis"));
     }
+
+    /* Utrip naprave in vsaka tocka na mizi pisejo ves turnir; agregatov ne spremenijo. */
+    @Test
+    void napraveNaMizahNeRazveljavijo() {
+        assertFalse(PredpomnilnikNastavitve.jeZapis("update naprava_mize set zadnji_stik_ob=? where id=?"));
+        assertFalse(PredpomnilnikNastavitve.jeZapis("insert into potek_tekme (stanje, id_tekma) values (?, ?)"));
+        assertFalse(PredpomnilnikNastavitve.jeZapis("/* potek */ UPDATE potek_tekme_srecanja SET stanje=? WHERE id=?"));
+        assertFalse(PredpomnilnikNastavitve.jeZapis("delete from potek_tekme where id_tekma=?"));
+        // samo natanko te tabele in samo kot cilj stavka
+        assertTrue(PredpomnilnikNastavitve.jeZapis("update potek_tekme_novo set stanje=?"));
+        assertTrue(PredpomnilnikNastavitve.jeZapis(
+                "delete from tekma where id in (select id_tekma from potek_tekme)"));
+        assertTrue(PredpomnilnikNastavitve.jeZapis(
+                "with p as (delete from potek_tekme returning id_tekma) update tekma set miza=null"));
+    }
 }

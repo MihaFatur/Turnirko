@@ -381,6 +381,11 @@ function opisKroga(skupina: Skupina, idPrijave: number): string {
 
 /* Črta napredovanja stoji pod zadnjim, ki napreduje — samo, ko skupina teče ali je
    končana in ko kdo res ostane pod njo. */
+/* Par in ekipa nimata svojega profila. */
+function imaProfil(clan: ClanSkupine, ekipno: boolean): boolean {
+  return clan.idIgralca !== null && !ekipno && !clan.polno.includes(' / ')
+}
+
 function imaCrto(skupina: Skupina, napreduje: number | undefined, clan: ClanSkupine): boolean {
   return (
     napreduje !== undefined
@@ -448,7 +453,7 @@ function Matrika({ skupina, napreduje, ekipno, klik, odpriKrog }: LastnostiMatri
                 <span aria-hidden="true" />
               )}
               <span className="matrika__igralec" role="rowheader">
-                {clan.idIgralca !== null && !ekipno && !clan.polno.includes(' / ') ? (
+                {imaProfil(clan, ekipno) ? (
                   <Link to={`/igralci/${clan.idIgralca}/profil`} className="matrika__ime">
                     {clan.polno}
                   </Link>
@@ -722,6 +727,12 @@ function MatrikaTelefon({ skupina, napreduje, ekipno, klik, odpriKrog }: Lastnos
                         </span>
                       )}
                     </button>
+                    {odprt && imaProfil(clan, ekipno) && (
+                      <Link to={`/igralci/${clan.idIgralca}/profil`} className="matrika-tel__profil"
+                        aria-label={`Profil: ${clan.polno}`}>
+                        Profil →
+                      </Link>
+                    )}
                   </span>
                   <span className="matrika-tel__celice" role="none">
                     {clani.map((nasprotnik) => (

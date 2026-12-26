@@ -113,6 +113,7 @@ import type {
   PredogledZapisaDto,
   PredogledZapisaVnos,
   PrehodiVnos,
+  SamodejniUvozDto,
   SezonaUvozaDto,
   PrijavaDto,
   ProfilDto,
@@ -360,26 +361,37 @@ export const mizeApi = {
   vZivo: (idTurnir: number) => api.vrni<TekmaVZivoDto[]>(`/turnirji/${idTurnir}/v-zivo`),
 }
 
+/* Časovna meja zahtev naprave: na slabem Wi-Fi zahteva brez meje visi več minut in medtem
+   zadrži vse naslednje (naprava pošilja eno naenkrat). Prekinjena se ponovi, strežnik
+   ponovljeno stanje in konec prepozna. Konec, postava in povezava čakajo dlje, ker strežnik
+   zanje čaka na zaklep turnirja (do 5 s). */
+const mejaNaprave = (ms: number) => ({ signal: AbortSignal.timeout(ms) })
+const MEJA_STANJA_MS = 8000
+const MEJA_KONCA_MS = 15000
+
 /* Naprava mize (digitalno vodenje, V81): brez prijave, žeton naprave v telesu zahteve. */
 export const napravaApi = {
   povezi: (koda: string, opis: string | null) =>
-    api.objavi<NapravaPovezanaDto>('/naprava/povezi', { koda, opis }),
+    api.objavi<NapravaPovezanaDto>('/naprava/povezi', { koda, opis }, mejaNaprave(MEJA_KONCA_MS)),
   /* prikaz in vidna (V82): kako je Turnirko odprt in ali je na zaslonu; baterija (V87):
      null, kadar je brskalnik ne pozna */
   stanje: (zeton: string, prikaz?: 'CEL_ZASLON' | 'APLIKACIJA' | 'BRSKALNIK', vidna?: boolean,
            baterija?: { odstotek: number; polniSe: boolean } | null) =>
     api.objavi<NapravaStanjeDto>('/naprava/stanje',
-      { zeton, prikaz, vidna, baterija: baterija?.odstotek, polniSe: baterija?.polniSe }),
+      { zeton, prikaz, vidna, baterija: baterija?.odstotek, polniSe: baterija?.polniSe },
+      mejaNaprave(MEJA_STANJA_MS)),
   /* idIgre = tekma ekipnega srečanja (V82), idTekme je tedaj ekipna tekma turnirja */
   potek: (zeton: string, idTekme: number, idIgre: number | null, razlicica: number, potek: PotekDto) =>
     api.objavi<{ razlicica: number }>('/naprava/potek',
-      { zeton, idTekme, idTekmeSrecanja: idIgre, razlicica, casNaprave: Date.now(), potek }),
+      { zeton, idTekme, idTekmeSrecanja: idIgre, razlicica, casNaprave: Date.now(), potek },
+      mejaNaprave(MEJA_STANJA_MS)),
   konec: (zeton: string, idTekme: number, idIgre: number | null, razlicica: number, potek: PotekDto,
           vrsta: 'IGRANO' | 'PREDAJA', predal: 1 | 2 | null) =>
     api.objavi<NapravaStanjeDto>('/naprava/konec',
-      { zeton, idTekme, idTekmeSrecanja: idIgre, razlicica, casNaprave: Date.now(), potek, vrsta, predal }),
+      { zeton, idTekme, idTekmeSrecanja: idIgre, razlicica, casNaprave: Date.now(), potek, vrsta, predal },
+      mejaNaprave(MEJA_KONCA_MS)),
   postava: (zeton: string, idTekme: number, mesta: PostavaVnos['mesta']) =>
-    api.objavi<NapravaStanjeDto>('/naprava/postava', { zeton, idTekme, mesta }),
+    api.objavi<NapravaStanjeDto>('/naprava/postava', { zeton, idTekme, mesta }, mejaNaprave(MEJA_KONCA_MS)),
 }
 
 export const tekmeApi = {
@@ -856,6 +868,8 @@ export const uvozApi = {
   uvozi: (id: number, vnos: UvozZahtevaDto) =>
     api.objavi<IzidUvozaDto>(`/uvoz/stupa/dogodki/${id}/uvoz`, vnos),
   zagoni: () => api.vrni<UvozZagonDto[]>('/uvoz/stupa/zagoni'),
+  samodejno: () => api.vrni<SamodejniUvozDto>('/uvoz/stupa/samodejno'),
+  zazeniSamodejnega: (poskus: boolean) => api.objavi<SamodejniUvozDto>('/uvoz/stupa/samodejno', { poskus }),
 }
 
 /* Turnir, voden ob Stupi (V85): prenos uradnega žreba (samo admin) in prepis izidov. */

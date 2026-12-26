@@ -15,11 +15,16 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -32,6 +37,11 @@ public class StupaOdjemalec {
 
     private static final Duration CAKANJE = Duration.ofSeconds(120);
     private static final int POSKUSOV = 3;
+
+    /* Najvec za cel odgovor. Omejitev zahteve (CAKANJE) velja samo do glav odgovora; telo,
+       ki se ustavi na pol, bi klicatelja zadrzalo brez konca - samodejni uvoz pa ima eno
+       samo nit in bi do ponovnega zagona aplikacije miroval. Test jo skrajsa. */
+    private Duration cakanjeSkupaj = CAKANJE.plusSeconds(60);
 
     /* Premor pred ponovnim poskusom (drugi je dvakrat daljsi); test ga skrajsa. */
     private Duration premor = Duration.ofSeconds(3);
@@ -129,7 +139,7 @@ public class StupaOdjemalec {
             IOException napaka;
             boolean prehodna;
             try {
-                HttpResponse<byte[]> odgovor = http.send(zahtevaZa(pot), HttpResponse.BodyHandlers.ofByteArray());
+                HttpResponse<byte[]> odgovor = poslji(pot);
                 if (odgovor.statusCode() == 200) {
                     return odgovor.body();
                 }
@@ -146,6 +156,20 @@ public class StupaOdjemalec {
                 throw napaka;
             }
             pocakaj(poskus);
+        }
+    }
+
+    private HttpResponse<byte[]> poslji(String pot) throws IOException, InterruptedException {
+        CompletableFuture<HttpResponse<byte[]>> odgovor =
+                http.sendAsync(zahtevaZa(pot), HttpResponse.BodyHandlers.ofByteArray());
+        try {
+            return odgovor.get(cakanjeSkupaj.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            throw new HttpTimeoutException("Stupa odgovora na " + pot + " ni poslala do konca.");
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof IOException vzrok ? vzrok : new IOException(e.getCause());
+        } finally {
+            odgovor.cancel(true); // koncanega odgovora ne spremeni, obstalega pa zapre
         }
     }
 

@@ -189,24 +189,25 @@ public class ObvestilaPoKoluStoritev {
                 .filter(s -> !s.isCakaNaTermin())
                 .collect(Collectors.groupingBy(Srecanje::getKolo, TreeMap::new, Collectors.toList()));
         Set<Integer> obdelana = new HashSet<>(obvestiloKolaRepozitorij.obdelanaKola(idLiga));
-        int zadnjeObdelano = obdelana.stream().mapToInt(Integer::intValue).max().orElse(0);
 
-        List<Integer> zrela = new ArrayList<>();
-        for (var kolo : poKolih.entrySet()) {
-            if (!obdelana.contains(kolo.getKey()) && zrelo(kolo.getValue(), zdaj)) {
-                zrela.add(kolo.getKey());
-            }
-        }
-        if (zrela.isEmpty()) {
-            return 0;
-        }
-        int najnovejse = zrela.get(zrela.size() - 1);
-        for (int kolo : zrela) {
-            if (kolo != najnovejse || kolo < zadnjeObdelano) {
+        /* Dodano kolo (V86) ima najvisjo stevilko, igra pa se lahko sredi sezone: s kolom iz
+           zreba se po stevilki ne primerja, sicer bi vsa poznejsa kola razglasilo za zamujena. */
+        int zadnjeIzZreba = redna.stream()
+                .mapToInt(s -> s.jePremaknjenoVDrugoKolo() ? s.getIzvirnoKolo() : s.getKolo()).max().orElse(0);
+        int zadnjeObdelano = obdelana.stream().filter(k -> k <= zadnjeIzZreba)
+                .mapToInt(Integer::intValue).max().orElse(0);
+
+        List<Integer> zrela = poKolih.keySet().stream()
+                .filter(k -> !obdelana.contains(k) && zrelo(poKolih.get(k), zdaj))
+                .toList();
+        Integer najnovejse = najnovejse(zrela.stream()
+                .filter(k -> k > zadnjeObdelano).toList(), zadnjeIzZreba, poKolih);
+        for (Integer kolo : zrela) {
+            if (!kolo.equals(najnovejse)) {
                 obvestiloKolaRepozitorij.save(new ObvestiloKola(idLiga, kolo, ob, 0, true));
             }
         }
-        if (najnovejse < zadnjeObdelano) {
+        if (najnovejse == null) {
             return 0;
         }
         DostavaObvestilStoritev.Kljuc kljuc = DostavaObvestilStoritev.Kljuc.kolo(idLiga, najnovejse);
@@ -227,6 +228,17 @@ public class ObvestilaPoKoluStoritev {
                     new ObvestiloKola(idLiga, najnovejse, ob, dostava.poslanih(kljuc), false));
         }
         return oddanih;
+    }
+
+    /* Najnovejse od zrelih kol (urejenih po stevilki): med koli iz zreba zadnje po stevilki,
+       med njim in dodanimi zadnje po dnevu. null, ce ni nobenega. */
+    private static Integer najnovejse(List<Integer> kola, int zadnjeIzZreba,
+                                      Map<Integer, List<Srecanje>> poKolih) {
+        Integer izZreba = kola.stream().filter(k -> k <= zadnjeIzZreba).reduce((prej, k) -> k).orElse(null);
+        return kola.stream().filter(k -> k > zadnjeIzZreba || k.equals(izZreba))
+                .max(Comparator.comparing((Integer k) -> dan(poKolih.get(k)),
+                        Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(Comparator.naturalOrder()))
+                .orElse(null);
     }
 
     static boolean zrelo(List<Srecanje> kolo, LocalDateTime zdaj) {

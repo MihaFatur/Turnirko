@@ -8,7 +8,8 @@
 
    Pravila, ki jih ne razbij:
 
-   - RAZVELJAVI GA VSAK ZAPIS V BAZO, ne seznam "pomembnih" mest. Vsak stavek,
+   - RAZVELJAVI GA VSAK ZAPIS V BAZO (razen v tabele naprav na mizah, ki jih agregati
+     ne berejo - PredpomnilnikNastavitve), ne seznam "pomembnih" mest. Vsak stavek,
      ki ga Hibernate poslje bazi in ni branje (entiteta, JPQL, izvorni SQL),
      ob potrditvi svoje transakcije poveca ROD (PredpomnilnikNastavitve);
      vnos velja samo v rodu, v katerem je nastal. Seznam mest, ki agregate
@@ -17,9 +18,8 @@
      tiho pustila nepopolnega. Cena je, da tudi nepomemben zapis (koda za
      potrditev naslova) sprozi nov izracun - zapisov je malo, branj veliko.
 
-   - ROD SE POVECA PO POTRDITVI, vnos pa se shrani samo, ce se rod med
-     izracunom ni spremenil. Izracun, ki ga je zapis prehitel, zato nikoli ne
-     obvelja kot svez; kdor je izid vpisal, ga v odgovoru na naslednjo zahtevo
+   - ROD SE POVECA PO POTRDITVI, vnos pa nosi rod izpred izracuna. Izracun, ki
+     ga je zapis prehitel, zato nikoli ne obvelja kot svez; kdor je izid vpisal, ga v odgovoru na naslednjo zahtevo
      ze vidi.
 
    - V TRANSAKCIJI, KI SME PISATI, SE NE UPORABLJA (ne bere in ne polni):
@@ -41,6 +41,10 @@
      (dan: status "V pripravi" do datuma turnirja, starostni pas po sezoni).
      Ob drugi razlicici se vnos zamenja, ne kopici.
 
+   - KRATEK ODGOVOR (vrniKratko) je druga vrsta: prikaz tekem v zivo se spremeni z
+     vsako tocko, zato ga zapis ne razveljavi, ampak je kratek cas isti za vse. Sem
+     sodi samo, kar sme biti za ta cas staro.
+
    Ob zgresku racuna en sam zahtevek, ostali istega kljuca ga pocakajo
    (najvec NAJDLJE_CAKA, nato racunajo sami): po vnosu izida na turnirju bi
    sicer vsi gledalci hkrati sprozili isti izracun in izpraznili bazen
@@ -54,6 +58,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -106,10 +111,31 @@ public class PredpomnilnikBranja {
         if (veljavnost <= 0 || vPisociTransakciji()) {
             return izracun.get();
         }
+        return (T) izReze(kljuc, vnos -> velja(vnos, razlicica), razlicica, izracun);
+    }
+
+    /* Vrednost, stara najvec `najvec`, ne glede na vmesne zapise (glej glavo). Klice se
+       zunaj transakcije: zadetek tako ne porabi povezave z bazo. */
+    @SuppressWarnings("unchecked")
+    public <T> T vrniKratko(String kljuc, Duration najvec, Supplier<T> izracun) {
+        if (veljavnost <= 0 || vPisociTransakciji()) {
+            return izracun.get();
+        }
+        try {
+            return (T) izReze(kljuc, vnos -> vnos != null
+                    && ura.getAsLong() - vnos.nastalOb() < najvec.toNanos(), null, izracun);
+        } catch (RuntimeException e) {
+            // kljuc nosi id iz naslova: neobstojeci id za seboj ne sme pustiti reze
+            reze.computeIfPresent(kljuc, (k, reza) -> reza.vnos == null ? null : reza);
+            throw e;
+        }
+    }
+
+    private Object izReze(String kljuc, Predicate<Vnos> velja, Object razlicica, Supplier<?> izracun) {
         Reza reza = reze.computeIfAbsent(kljuc, k -> new Reza());
         Vnos vnos = reza.vnos;
-        if (velja(vnos, razlicica)) {
-            return (T) vnos.vrednost();
+        if (velja.test(vnos)) {
+            return vnos.vrednost();
         }
         boolean zaklenjeno = false;
         try {
@@ -120,14 +146,12 @@ public class PredpomnilnikBranja {
         try {
             // medtem ga je morda izracunal tisti, na katerega smo cakali
             vnos = reza.vnos;
-            if (velja(vnos, razlicica)) {
-                return (T) vnos.vrednost();
+            if (velja.test(vnos)) {
+                return vnos.vrednost();
             }
             long rodPrej = rod.get();
-            T vrednost = izracun.get();
-            if (rod.get() == rodPrej) {
-                reza.vnos = new Vnos(vrednost, razlicica, rodPrej, ura.getAsLong());
-            }
+            Object vrednost = izracun.get();
+            reza.vnos = new Vnos(vrednost, razlicica, rodPrej, ura.getAsLong());
             return vrednost;
         } finally {
             if (zaklenjeno) {

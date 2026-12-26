@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import type { IgraNapraveDto, PotekDto, SrecanjeNapraveDto } from '../api/tipi'
+import type { IgraNapraveDto, PotekDto, SrecanjeNapraveDto, TekmaNapraveDto } from '../api/tipi'
 import {
   brisi,
   dajRdeci,
@@ -33,7 +33,10 @@ import {
   zmagovalecTekme,
   kazenOdvzema,
   odvzemiRdeci,
+  izberiNadaljevanje,
+  jePoslana,
   organizatorPrisel,
+  prevzemiTekmo,
   pokliciOrganizatorja,
   pozabiRdeci,
   prekliciOrganizatorja,
@@ -42,6 +45,7 @@ import {
   zapisiRdeci,
   zapomniNacin,
   zapomnjenNacin,
+  type TekmaNaNapravi,
   type VnosListka,
 } from './naprava'
 
@@ -224,6 +228,84 @@ describe('klic organizatorja', () => {
 })
 
 /* Tablica si zapomni način vpisa (lastnik 14. 12. 2026). */
+describe('tekma s strežnika na napravi', () => {
+  const NIZ = { tocke1: 11, tocke2: 5 }
+  const tekma = (x: Partial<TekmaNapraveDto> = {}): TekmaNapraveDto => ({
+    id: 7, kategorija: 'Člani', del: 'polfinale', steviloNizov: 5, nizovZaZmago: 3, dvojice: false,
+    igralec1: { ime: 'Ana', priimek: 'Novak', klub: null }, igralec2: { ime: 'Eva', priimek: 'Kos', klub: null },
+    sodnik: null, poklicanaOb: '2026-12-24T10:00:00', potek: null, razlicica: 0, ...x,
+  })
+  const lokalna = (x: Partial<TekmaNaNapravi> = {}): TekmaNaNapravi => ({
+    tekma: tekma(), potek: { ...prazenPotek(), nizi: [NIZ] }, razlicica: 4, poslana: 4, konec: null,
+    zavrnjeno: null, shranjenoOb: 1, ...x,
+  })
+  const znova = { poklicanaOb: '2026-12-24T11:00:00' }
+
+  it('ista tekma ostane, novejše stanje druge naprave se prevzame', () => {
+    const l = lokalna()
+    expect(prevzemiTekmo(l, tekma({ potek: l.potek, razlicica: 4 }), 0, 'NIZ').potek).toBe(l.potek)
+    const novejsa = prevzemiTekmo(l, tekma({ potek: { ...prazenPotek(), nizi: [NIZ, NIZ] }, razlicica: 6 }), 0, 'NIZ')
+    expect([novejsa.potek.nizi.length, novejsa.razlicica, novejsa.poslana]).toEqual([2, 6, 6])
+    // nadomestna naprava sredi tekme nadaljuje brez vprašanja
+    expect(prevzemiTekmo(undefined, tekma({ potek: l.potek, razlicica: 4 }), 0, 'NIZ').nadaljevanje).toBeUndefined()
+  })
+
+  it('ponoven klic čaka na izbiro; ta z višjo različico povozi stari zapis', () => {
+    const potek: PotekDto = { ...prazenPotek(), nizi: [NIZ], niPrisel: 1, niPriselJavljen: 2, organizatorOb: 5,
+      casovnik: { vrsta: 'ODMOR', zacetekOb: 1, trajanje: 60 } }
+    const x = prevzemiTekmo(lokalna({ zavrnjeno: '' }), tekma({ ...znova, potek, razlicica: 4, prejsnjiKlic: true }), 0, 'NIZ')
+    expect(x.nadaljevanje).toBe(true)
+    expect(jePoslana(x)).toBe(true)
+    expect([x.potek.niPrisel, x.potek.organizatorOb, x.potek.casovnik]).toEqual([null, null, null])
+    // naslednje vprašanje strežnika izbire ne zapre
+    expect(prevzemiTekmo(x, tekma({ ...znova, potek, razlicica: 4, prejsnjiKlic: true }), 0, 'NIZ').nadaljevanje).toBe(true)
+
+    const naprejOd = izberiNadaljevanje(x, true, 'NIZ', 9)
+    expect([naprejOd.nadaljevanje, naprejOd.potek.nizi.length, naprejOd.razlicica]).toEqual([undefined, 1, 5])
+    expect(jePoslana(naprejOd)).toBe(false)
+    const odZacetka = izberiNadaljevanje(x, false, 'NIZ', 9)
+    expect([odZacetka.potek.nizi.length, odZacetka.razlicica]).toEqual([0, 5])
+    expect(jePoslana(odZacetka)).toBe(false)
+  })
+
+  it('ponoven klic brez odigranega začne na novo brez vprašanja', () => {
+    const x = prevzemiTekmo(undefined, tekma({ ...znova, prejsnjiKlic: true, razlicica: 2,
+      potek: { ...prazenPotek(), niPrisel: 2, niPriselJavljen: 1 } }), 0, 'TOCKE')
+    expect([x.nadaljevanje, x.potek.niPrisel, x.potek.nacin, x.razlicica]).toEqual([undefined, null, 'TOCKE', 2])
+  })
+
+  it('ponoven klic med izpadom povezave: na izbiro je, kar je na napravi', () => {
+    const l = lokalna({ potek: { ...prazenPotek(), nizi: [NIZ, NIZ] }, razlicica: 8, poslana: 4 })
+    const x = prevzemiTekmo(l, tekma({ ...znova, prejsnjiKlic: true, potek: { ...prazenPotek(), nizi: [NIZ] }, razlicica: 4 }), 0, 'NIZ')
+    expect([x.nadaljevanje, x.potek.nizi.length, x.razlicica, jePoslana(x)]).toEqual([true, 2, 8, true])
+    // klic preklican še pred izbiro (NapravaStran označi '') in tekma spet poklicana: nič ni izgubljeno
+    const tretjic = prevzemiTekmo({ ...x, zavrnjeno: '' }, tekma({ poklicanaOb: '2026-12-24T12:00:00',
+      prejsnjiKlic: true, potek: { ...prazenPotek(), nizi: [NIZ] }, razlicica: 4 }), 0, 'NIZ')
+    expect([tretjic.zavrnjeno, tretjic.nadaljevanje, tretjic.potek.nizi.length]).toEqual([null, true, 2])
+    // medtem je igrala na drugi mizi: velja, kar ima strežnik
+    expect(prevzemiTekmo({ ...x, zavrnjeno: '' }, tekma({ ...znova, potek: { ...prazenPotek(), nizi: [NIZ] },
+      razlicica: 9 }), 0, 'NIZ').razlicica).toBe(9)
+    // že končana tekma, ki čaka na povezavo, gre na strežnik kot doslej
+    const koncana = { ...l, konec: { vrsta: 'IGRANO' as const, predal: null, poslan: false } }
+    expect(prevzemiTekmo(koncana, tekma({ ...znova, prejsnjiKlic: true }), 0, 'NIZ').konec?.poslan).toBe(false)
+  })
+
+  it('oddana tekma, ki se vrne na mizo, in druga igralca začneta na novo', () => {
+    const oddana = lokalna({ konec: { vrsta: 'IGRANO', predal: null, poslan: true } })
+    const x = prevzemiTekmo(oddana, tekma(znova), 0, 'NIZ')
+    expect([x.konec, x.potek.nizi.length, x.razlicica]).toEqual([null, 0, 0])
+    const drugi = tekma({ ...znova, igralec2: { ime: 'Mia', priimek: 'Zajc', klub: null } })
+    const y = prevzemiTekmo(lokalna({ razlicica: 9 }), drugi, 0, 'NIZ')
+    expect([y.potek.nizi.length, y.razlicica, y.nadaljevanje]).toEqual([0, 0, undefined])
+  })
+
+  it('zavrnjena tekma se ne pošilja več, tudi brez sporočila', () => {
+    expect(jePoslana(lokalna({ zavrnjeno: '', razlicica: 5 }))).toBe(true)
+    expect(jePoslana(lokalna({ zavrnjeno: 'Tekma ni več na tej mizi.', razlicica: 5 }))).toBe(true)
+    expect(jePoslana(lokalna({ razlicica: 5 }))).toBe(false)
+  })
+})
+
 describe('začetni način tekme', () => {
   it('privzeto vpis niza, nato zadnja izbira; ko sodi poraženec, vedno vpis niza', () => {
     // testi tečejo v okolju node: shramba naprave v pomnilniku

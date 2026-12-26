@@ -507,6 +507,9 @@ export interface TekmaNaNapravi {
   shranjenoOb: number
   /* niz vsakega rdečega kartona pri štetju točk (odvzem kartona s kaznijo vred) */
   rdeciVNizih?: RdeciVNizih
+  /* organizator je klic preklical in tekmo poklical znova: sodnik izbere, ali nadaljuje
+     od zapisanega ali začne znova; do izbire se nič ne pošlje */
+  nadaljevanje?: boolean
 }
 
 /* Način vpisa, ki ga je sodnik izbral zadnji (lastnik 14. 12. 2026): sodnik, ki šteje
@@ -565,9 +568,82 @@ export function zapisiTekme(tekme: TekmaNaNapravi[]) {
 }
 
 export function jePoslana(t: TekmaNaNapravi): boolean {
-  if (t.zavrnjeno) return true
+  // tudi prazno sporočilo ('') je zavrnitev: tekma se ne pošilja več
+  if (t.zavrnjeno !== null) return true
   if (t.konec) return t.konec.poslan
   return t.poslana >= t.razlicica
+}
+
+/* Nova tekma na napravi iz stanja strežnika (prevzem potek druge naprave iste mize).
+   Tekma, ki je sodnik še ni začel, dobi način, s katerim tablica začne (zacetniNacin). */
+export function novaLokalna(t: TekmaNapraveDto, zamik: number, nacin: PotekDto['nacin']): TekmaNaNapravi {
+  const nova: TekmaNaNapravi = {
+    tekma: t,
+    potek: t.potek ? vUroNaprave(t.potek, zamik) : prazenPotek(nacin),
+    razlicica: t.razlicica,
+    poslana: t.razlicica,
+    konec: null,
+    zavrnjeno: null,
+    shranjenoOb: Date.now(),
+  }
+  return t.potek && t.prejsnjiKlic ? izPrejsnjegaKlica(nova, nacin) : nova
+}
+
+/* Ali je v poteku kaj, kar bi sodnik izgubil z novim začetkom. */
+const imaIgro = (p: PotekDto) => p.nizi.length > 0 || (p.tocke !== null && p.tocke.tocke1 + p.tocke.tocke2 > 0)
+  || STRANI.some((s) => rumeni(p, s) || rdeci(p, s) > 0 || timeout(p, s))
+
+/* Potek klica, ki ga je organizator preklical. Časovnik, »ni prišel« in klic organizatorja
+   veljajo samo za tisti klic. Brez odigranega ni kaj izbirati, tekma se začne na novo. */
+function izPrejsnjegaKlica(x: TekmaNaNapravi, nacin: PotekDto['nacin']): TekmaNaNapravi {
+  if (!imaIgro(x.potek)) return { ...x, potek: prazenPotek(nacin), poslana: x.razlicica }
+  const potek = { ...igralecPrisel(organizatorPrisel(x.potek)), casovnik: null }
+  return { ...x, potek, poslana: x.razlicica, nadaljevanje: true }
+}
+
+/* Sodnikova izbira po ponovnem klicu: višja različica povozi stari zapis na strežniku. */
+export function izberiNadaljevanje(x: TekmaNaNapravi, nadaljuj: boolean, nacin: PotekDto['nacin'],
+                                   zdaj: number): TekmaNaNapravi {
+  const { nadaljevanje: _izbrano, rdeciVNizih, ...ostalo } = x
+  return {
+    ...ostalo,
+    ...(nadaljuj && rdeciVNizih ? { rdeciVNizih } : {}),
+    potek: nadaljuj ? x.potek : prazenPotek(nacin),
+    razlicica: x.razlicica + 1,
+    shranjenoOb: zdaj,
+  }
+}
+
+const istaIgralca = (a: TekmaNapraveDto, b: TekmaNapraveDto) =>
+  STRANI.every((s) => priimek(a, s) === priimek(b, s) && imeStrani(a, s).ime === imeStrani(b, s).ime)
+
+/* Kaj naprava naredi s tekmo, ki jo strežnik pokaže na mizi. Zapis na napravi velja naprej,
+   razen ko
+   - ga ni, je bil zavrnjen ali je tekma na njem že oddana (organizator je izid izbrisal in
+     tekmo poklical znova; sicer bi zaslon obstal na »Pošiljam izid …«),
+   - sta v tekmi druga igralca (popravek prejšnje tekme),
+   - je tekma poklicana znova: potek prejšnjega klica čaka na sodnikovo izbiro.
+   Druga naprava (zamenjava ob izpadu) z višjo različico ima prednost pred zapisom. */
+export function prevzemiTekmo(lokalna: TekmaNaNapravi | undefined, t: TekmaNapraveDto, zamik: number,
+                              nacin: PotekDto['nacin']): TekmaNaNapravi {
+  if (!lokalna || lokalna.konec?.poslan || !istaIgralca(lokalna.tekma, t)) return novaLokalna(t, zamik, nacin)
+  if (lokalna.zavrnjeno !== null) {
+    // klic preklican še pred sodnikovo izbiro: na napravi je lahko več kot na strežniku
+    return lokalna.nadaljevanje && lokalna.razlicica > t.razlicica && (!t.potek || t.prejsnjiKlic)
+      ? izPrejsnjegaKlica({ ...lokalna, tekma: t, zavrnjeno: null }, nacin)
+      : novaLokalna(t, zamik, nacin)
+  }
+  // izid prejšnjega klica, ki še čaka na povezavo, je izid te tekme in gre naprej
+  if (lokalna.tekma.poklicanaOb !== t.poklicanaOb && !lokalna.konec && (!t.potek || t.prejsnjiKlic)) {
+    // na napravi je lahko več kot na strežniku (tekma brez povezave)
+    return lokalna.razlicica > t.razlicica
+      ? izPrejsnjegaKlica({ ...lokalna, tekma: t }, nacin)
+      : novaLokalna(t, zamik, nacin)
+  }
+  if (t.razlicica > lokalna.razlicica && t.potek) {
+    return { ...lokalna, tekma: t, potek: vUroNaprave(t.potek, zamik), razlicica: t.razlicica, poslana: t.razlicica }
+  }
+  return { ...lokalna, tekma: t }
 }
 
 /* Zamik ure: strežnik vrača čase v svoji uri, naprava jih prevede v svojo. */

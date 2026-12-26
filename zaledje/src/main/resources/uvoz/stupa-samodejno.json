@@ -1,0 +1,14 @@
+{
+  "opis": "Kaj samodejni uvoz iz Stupe (VodenoVTurnirku) dela drugace kot navaden uvoz. lige: dogodek pri Stupi se vodi v ligi Turnirka - prenesejo se samo izidi srecanj; ime mora biti natanko ime lige v bazi (varovalo pred napacnim id-jem), ekipe pa so poimenovanja, ki se pri Stupi razlikujejo (Stupa -> Turnirko). neUvazaj: dogodki, ki so se odigrali v Turnirku in bi jih uvoz podvojil. Ob novi sezoni dodaj nove lige.",
+  "lige": [
+    { "dogodek": 250, "liga": 457, "ime": "1. SNTL ŽENSKE 2026-2027", "ekipe": {} },
+    { "dogodek": 251, "liga": 458, "ime": "1. SNTL MOŠKI 2026-2027", "ekipe": {} },
+    { "dogodek": 252, "liga": 459, "ime": "2. SNTL MOŠKI 2026-2027", "ekipe": { "NTK Arrigon": "NTK Arrigoni" } },
+    { "dogodek": 253, "liga": 460, "ime": "3. SNTL MOŠKI 2026-2027", "ekipe": {} },
+    { "dogodek": 254, "liga": 461, "ime": "4. SNTL MOŠKI 2026-2027", "ekipe": { "ŠD Vrhnika I": "ŠD Vrhnika II" } }
+  ],
+  "neUvazaj": [
+    { "dogodek": 256, "razlog": "2. OT za U-15 (Celje, 28. 11. 2026) se je vodil v Turnirku" },
+    { "dogodek": 257, "razlog": "2. OT za U-21 (Celje, 28. 11. 2026) se je vodil v Turnirku" }
+  ]
+}

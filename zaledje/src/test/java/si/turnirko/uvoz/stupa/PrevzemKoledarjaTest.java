@@ -3,6 +3,7 @@
 package si.turnirko.uvoz.stupa;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -13,7 +14,10 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import si.turnirko.modeli.Klub;
 import si.turnirko.modeli.Turnir;
+import si.turnirko.modeli.Uporabnik;
+import si.turnirko.modeli.Vloga;
 
 class PrevzemKoledarjaTest {
 
@@ -59,6 +63,47 @@ class PrevzemKoledarjaTest {
         Turnir tocen = turnir("2. OT ZA U-15", DAN);
         Turnir premaknjen = turnir("2. OT ZA U-15", DAN.plusDays(2));
         assertEquals(tocen, predlog("2. OT ZA KADETE U-15", premaknjen, tocen));
+    }
+
+    // ---------- Prevzem brez admina (samodejni uvoz) ----------
+
+    @Test
+    void istoTekmovanjeKljubDrugacnemuZapisu() {
+        assertTrue(PrevzemKoledarja.istoTekmovanje("2. OT ZA MLADINCE U-19, PUCONCI, 12. 12. 2026", "2. OT ZA U-19"));
+        assertTrue(PrevzemKoledarja.istoTekmovanje("2. OT ZA ČLANE U-21, CELJE", "2. OT ZA U-21"));
+        assertTrue(PrevzemKoledarja.istoTekmovanje("36. DP ZA MLADINCE U-19, CELJE", "DP ZA U-19"));
+        assertTrue(PrevzemKoledarja.istoTekmovanje("VEČ KRAJEV KVAL. EKIPNO DP - U19", "KVALIFIKACIJE ZA EKIPNO DP U-19"));
+        assertTrue(PrevzemKoledarja.istoTekmovanje("1. TOP-8 ZA ČLANE IN ČLANICE, 7. 3. 2027", "1. TOP ZA ČLANE IN ČLANICE"));
+    }
+
+    /* Predlogu bi vsi ti zadoscali ali skoraj zadoscali; brez admina ne sme nobeden. */
+    @Test
+    void podobnoImeZaPrevzemBrezAdminaNeZadosca() {
+        String vir = "3. OT ZA MLADINCE U-17, ŽALEC, 19. 12. 2026";
+        for (String koledar : List.of("3. OT SV regije", "Odprti turnir Žalec", "2. OT ZA U-17", "3. OT ZA U-19",
+                "DP ZA U-17", "Turnir U-17", "")) {
+            assertFalse(PrevzemKoledarja.istoTekmovanje(vir, koledar), koledar);
+        }
+        assertFalse(PrevzemKoledarja.istoTekmovanje("4. OT ZA ČLANE IN ČLANICE", "4. OT SV regije"));
+        assertFalse(PrevzemKoledarja.istoTekmovanje("1. OT ZA KADETE U-15", "1. OT SV regije za U-15"));
+        assertFalse(PrevzemKoledarja.istoTekmovanje("Memorial", "Savinja Tour"), "nic skupnega ni isto");
+    }
+
+    @Test
+    void osnutekOrganizatorjaNiKoledar() {
+        Turnir brezLastnika = turnir("2. OT ZA U-15", DAN);
+        assertTrue(PrevzemKoledarja.izKoledarja(brezLastnika));
+        assertTrue(PrevzemKoledarja.izKoledarja(lastnika(Vloga.ADMIN)));
+        assertFalse(PrevzemKoledarja.izKoledarja(lastnika(Vloga.ORGANIZATOR)));
+        Turnir kluba = turnir("2. OT ZA U-15", DAN);
+        kluba.setKlubLastnik(new Klub("NTK Izmišljen", null));
+        assertFalse(PrevzemKoledarja.izKoledarja(kluba));
+    }
+
+    private Turnir lastnika(Vloga vloga) {
+        Turnir t = turnir("2. OT ZA U-15", DAN);
+        t.setUstvaril(new Uporabnik("izmisljen", "-", vloga));
+        return t;
     }
 
     private Turnir predlog(String imeVira, Turnir... prazni) {

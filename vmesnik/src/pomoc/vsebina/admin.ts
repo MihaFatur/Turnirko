@@ -173,7 +173,7 @@ export const ADMIN: Clanek[] = [
     samoAdmin: true,
     kratko:
       'Uskladitev z javnim virom NTZS: »Predogled« pokaže, kaj bi se spremenilo (tekmovanja, novi igralci, odločitve o istovetnosti), uvoz pa zapiše in preračuna rating.',
-    kljucne: ['uvoz', 'Stupa', 'NTZS', 'sinhronizacija', 'uskladitev', 'koledar'],
+    kljucne: ['uvoz', 'Stupa', 'NTZS', 'sinhronizacija', 'uskladitev', 'koledar', 'samodejni uvoz', 'urnik'],
     shemaNamiga: 'uvoz',
     vsebina: [
       { tip: 'kje', pot: ['Uvoz NTZS'] },
@@ -194,6 +194,15 @@ export const ADMIN: Clanek[] = [
           'Uvožena tekmovanja so samo za branje; organizator lahko spremeni le logotip in pokrovitelje.',
           '**Turnir iz koledarja**: prazen turnir iz koledarja zveze se ob uvozu napolni, ne podvoji.',
           'Turnir, ki se vodi v Turnirku ob Stupi, se ne uvaža. [Prenos žreba](admin-prenos-zreba)',
+        ],
+      },
+      {
+        tip: 'seznam',
+        postavke: [
+          '**Samodejni uvoz** vsak ponedeljek ob polnoči sam vpiše izide lig SNTL in uvozi končane turnirje zveze. Poročilo pride po e-pošti.',
+          'Zapiše samo, kar je nedvoumno. Kar **čaka na odločitev** (npr. dva igralca z istim imenom), uredi tu s **Predogledom** ali pri srečanju lige; naslednji zagon poskusi znova.',
+          'Že vpisanega izida nikoli ne spremeni. Če ga ima Stupa drugače, to samo pove.',
+          '**Poskusni zagon** vse preveri in ne zapiše ničesar.',
         ],
       },
     ],
@@ -223,6 +232,7 @@ export const ADMIN: Clanek[] = [
         postavke: [
           'Ponovni prenos nadomesti spremenjen žreb, dokler se ta del kategorije ni začel. Po prvi tekmi je zaklenjen.',
           'Vrstni red izenačenih velja tak, kot ga določi zveza; kadar se razlikuje od izračuna, to piše pod lestvico skupine.',
+          'Ko v Turnirku popraviš zmagovalca ali nize, uradni red te skupine ne velja več in lestvico določi izračun. Popravi izid še v Stupi in žreb prenesi znova. Če uradni red nasprotuje zmagam, te prenos opozori.',
           'Če v Turnirku manjkajo izidi skupin, ki jih Stupa ima, jih pred prenosom mreže prevzameš s kljukico v istem oknu.',
           'Kdor je prijavljen v Turnirku, v uradnem žrebu pa ga ni, se ob prenosu odjavi.',
           'Računalniški žreb je na povezani kategoriji izklopljen. Če Stupa ne dela, žreb vpiši ročno.',

@@ -277,9 +277,12 @@ export function CrnaVrstica({
                 <span>min</span>
               </span>
             </div>
-            <span className="mize__dvorana-namig">
-              {vlecem ? 'Spusti na modro mizo.' : 'Povleci tekmo z vrste na prosto mizo.'}
-            </span>
+            {/* Brez proste mize ni kam povleči, prostor v vrstici pa rabi »Vse zasedeno …«. */}
+            {!vseZasedeno && (
+              <span className="mize__dvorana-namig">
+                {vlecem ? 'Spusti na modro mizo.' : 'Povleci tekmo z vrste na prosto mizo.'}
+              </span>
+            )}
           </>
         )}
       </div>

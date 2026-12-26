@@ -16,6 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,15 +38,22 @@ import si.turnirko.modeli.Dogodek;
 import si.turnirko.modeli.Igralec;
 import si.turnirko.modeli.Klub;
 import si.turnirko.modeli.Prijava;
+import si.turnirko.modeli.ProfilnaSlika;
+import si.turnirko.modeli.ProfilnaSlikaVsebina;
+import si.turnirko.modeli.RacunDogodek;
 import si.turnirko.modeli.RatingStanje;
 import si.turnirko.modeli.Spol;
 import si.turnirko.modeli.SpremljanIgralec;
+import si.turnirko.modeli.StanjeProfilneSlike;
 import si.turnirko.modeli.StatusRacuna;
 import si.turnirko.modeli.StatusTekme;
 import si.turnirko.modeli.Tekma;
 import si.turnirko.modeli.Uporabnik;
 import si.turnirko.modeli.Vloga;
 import si.turnirko.repozitoriji.OdtisIgralcaRepozitorij;
+import si.turnirko.repozitoriji.ProfilnaSlikaRepozitorij;
+import si.turnirko.repozitoriji.ProfilnaSlikaVsebinaRepozitorij;
+import si.turnirko.repozitoriji.RacunDogodekRepozitorij;
 import si.turnirko.repozitoriji.SpremljanIgralecRepozitorij;
 import si.turnirko.repozitoriji.UporabnikRepozitorij;
 
@@ -57,6 +67,10 @@ class AnonimizacijaIgralcaTest extends IntegracijskiTest {
     @Autowired private UporabnikRepozitorij uporabnikRepozitorij;
     @Autowired private SpremljanIgralecRepozitorij spremljanRepozitorij;
     @Autowired private OdtisIgralcaRepozitorij odtisRepozitorij;
+    @Autowired private ProfilnaSlikaRepozitorij slikaRepozitorij;
+    @Autowired private ProfilnaSlikaVsebinaRepozitorij vsebinaRepozitorij;
+    @Autowired private RacunDogodekRepozitorij dnevnikRepozitorij;
+    @Autowired private ProfilneSlikeStoritev profilneSlike;
     @PersistenceContext private EntityManager em;
 
     @Test
@@ -197,6 +211,63 @@ class AnonimizacijaIgralcaTest extends IntegracijskiTest {
         assertEquals("Anonimna igralka " + stevilka(b), b.polnoIme());
     }
 
+    /* Racun osebe ostane, obraz in ime pa ne: profilna slika bi stala ob anonimnem imenu,
+       dnevnik racunov (tudi starsev) pa nosi polno ime. */
+    @Test
+    void slikaInImeVDnevnikuRacunovNeOstaneta() {
+        Igralec oseba = noviIgralec("Jan", "Preizkus");
+        Uporabnik racun = racun("jan-preizkus@primer.si", oseba);
+        ProfilnaSlika slika = slikaRepozitorij.save(
+                new ProfilnaSlika(racun, "a".repeat(64), StanjeProfilneSlike.OBJAVLJENA));
+        vsebinaRepozitorij.save(new ProfilnaSlikaVsebina(slika.getId(), "MALA", new byte[] {1}));
+        Uporabnik stars = racun("stars-jana@primer.si", null);
+        dnevnikRepozitorij.save(new RacunDogodek(racun.getId(), LocalDateTime.now(),
+                "Administrator povezal z igralcem Jan Preizkus"));
+        dnevnikRepozitorij.save(new RacunDogodek(stars.getId(), LocalDateTime.now(),
+                "Družina: povezava z igralcem Jan Preizkus umaknjena"));
+        List<String> drugi = List.of("Družina: povezava z igralcem Jan Preizkusnik potrjena",
+                "Družina: povezava z igralcem Žan Jan Preizkus potrjena",
+                "Družina: povezava z igralcem Jan Preizkus Vzorec potrjena",
+                "Družina: povezava z igralcem Jan Preizkus-Vzorec potrjena");
+        drugi.forEach(t -> dnevnikRepozitorij.save(new RacunDogodek(stars.getId(), LocalDateTime.now(), t)));
+        em.flush();
+
+        anonimizacija.anonimiziraj(oseba.getId());
+        em.flush();
+        em.clear();
+
+        assertTrue(slikaRepozitorij.findByUporabnikId(racun.getId()).isEmpty());
+        assertEquals(0, vsebinaRepozitorij.count(), "bajti slike gredo z njo");
+        String oznaka = igralecRepozitorij.findById(oseba.getId()).orElseThrow().polnoIme();
+        assertEquals(List.of("Administrator povezal z igralcem " + oznaka), dnevnik(racun));
+        List<String> pricakovano = new ArrayList<>(drugi);
+        pricakovano.add(0, "Družina: povezava z igralcem " + oznaka + " umaknjena");
+        assertEquals(pricakovano, dnevnik(stars), "samo celo ime: daljsa imena drugih ljudi ostanejo");
+        assertTrue(profilneSlike.zakajNeSme(uporabnikRepozitorij.findById(racun.getId()).orElseThrow())
+                .contains("anonimiziran"), "nove slike ne more naloziti");
+    }
+
+    /* Soimenjak ni zahteval nicesar: njegovo ime v dnevniku ostane. */
+    @Test
+    void imeSoimenjakaVDnevnikuOstane() {
+        Igralec oseba = noviIgralec("Jan", "Preizkus");
+        Igralec soimenjak = noviIgralec("Jan", "Preizkus");
+        Uporabnik racun = racun("jan-prvi@primer.si", oseba);
+        Uporabnik drugi = racun("jan-drugi@primer.si", soimenjak);
+        for (Uporabnik u : List.of(racun, drugi)) {
+            dnevnikRepozitorij.save(new RacunDogodek(u.getId(), LocalDateTime.now(),
+                    "Administrator povezal z igralcem Jan Preizkus"));
+        }
+        em.flush();
+
+        anonimizacija.anonimiziraj(oseba.getId());
+        em.flush();
+        em.clear();
+
+        assertTrue(dnevnik(racun).get(0).contains("Anonimni igralec"));
+        assertEquals(List.of("Administrator povezal z igralcem Jan Preizkus"), dnevnik(drugi));
+    }
+
     @Test
     void dvojnikZImenomSeZdruziVAnonimiziranegaObratnoPaNe() {
         Igralec anonimen = noviIgralec("Dvojnik", "Zahteve");
@@ -204,6 +275,11 @@ class AnonimizacijaIgralcaTest extends IntegracijskiTest {
         Igralec zImenom = noviIgralec("Dvojnikov", "Soimenjak");
         zImenom.setNtzsLicenca("123/45/67");
         igralecRepozitorij.save(zImenom);
+        Uporabnik racun = racun("dvojnik@primer.si", zImenom);
+        slikaRepozitorij.save(new ProfilnaSlika(racun, "b".repeat(64), StanjeProfilneSlike.OBJAVLJENA));
+        dnevnikRepozitorij.save(new RacunDogodek(racun.getId(), LocalDateTime.now(),
+                "Samodejno povezan z igralcem Dvojnikov Soimenjak"));
+        em.flush();
 
         assertThrows(DomenskaIzjema.class, () -> zdruzitev.zdruzi(zImenom.getId(), anonimen.getId()),
                 "zgodovina anonimiziranega ne sme dobiti imena");
@@ -220,9 +296,23 @@ class AnonimizacijaIgralcaTest extends IntegracijskiTest {
         assertNull(obdrzan.getNtzsLicenca(), "anonimiziranemu se licenca dvojnika ne prepise");
         assertTrue(anonimizacija.zanesljivZadetek("Dvojnikov Soimenjak", LocalDate.of(2000, 1, 1), null)
                 .map(i -> i.getId().equals(anonimen.getId())).orElse(false), "dvojnikovo ime je odtis");
+        assertTrue(slikaRepozitorij.findByUporabnikId(racun.getId()).isEmpty(), "slika dvojnikovega racuna gre");
+        assertEquals(List.of("Samodejno povezan z igralcem " + obdrzan.polnoIme()), dnevnik(racun));
     }
 
     // ---------- pomozno ----------
+
+    private Uporabnik racun(String naslov, Igralec igralec) {
+        Uporabnik u = new Uporabnik(naslov, "zgostitev", igralec == null ? Vloga.NAVIJAC : Vloga.IGRALEC);
+        u.setStatus(StatusRacuna.POTRJEN);
+        u.setIgralec(igralec);
+        return uporabnikRepozitorij.save(u);
+    }
+
+    private List<String> dnevnik(Uporabnik racun) {
+        return dnevnikRepozitorij.findAll().stream().filter(d -> d.getIdRacun().equals(racun.getId()))
+                .sorted(Comparator.comparing(RacunDogodek::getId)).map(RacunDogodek::getTekst).toList();
+    }
 
     /* Izlocilni turnir stirih igralcev, odigran pred mesecem dni. */
     private void odigraj(Dogodek dogodek) {

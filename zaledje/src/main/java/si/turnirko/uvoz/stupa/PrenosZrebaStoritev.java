@@ -13,7 +13,8 @@
      se kategorija razveljavi.
    - Zreb se nadomesti samo, dokler se njegov del ni zacel igrati.
    - Izlocilni del stoji na URADNEM vrstnem redu skupin (Prijava.uradnoMesto), tudi
-     kadar Turnirko izenacene razvrsti drugace. */
+     kadar Turnirko izenacene razvrsti drugace. Uradni red, ki nasprotuje zmagam ali
+     je nastal iz drugih izidov, se ne zapise in admin dobi opozorilo. */
 package si.turnirko.uvoz.stupa;
 
 import java.io.IOException;
@@ -54,6 +55,7 @@ import si.turnirko.dto.PrenosZrebaDto.ManjkajociIzid;
 import si.turnirko.dto.PrenosZrebaDto.StanjeDela;
 import si.turnirko.dto.PrenosZrebaDto.VrstaDela;
 import si.turnirko.dto.PrenosZrebaZahtevaDto;
+import si.turnirko.dto.VrsticaLestviceDto;
 import si.turnirko.izjeme.DomenskaIzjema;
 import si.turnirko.izjeme.NeveljavenVnosIzjema;
 import si.turnirko.izjeme.NiNajdenoIzjema;
@@ -79,6 +81,7 @@ import si.turnirko.repozitoriji.StupaTurnirRepozitorij;
 import si.turnirko.storitve.AnonimizacijaIgralcevStoritev;
 import si.turnirko.storitve.IzlocilniZrebStoritev;
 import si.turnirko.storitve.LastnistvoStoritev;
+import si.turnirko.storitve.RazvrstitevStoritev;
 import si.turnirko.storitve.SkupineStoritev;
 import si.turnirko.storitve.TekmaStoritev;
 import si.turnirko.storitve.Zaklepi;
@@ -113,6 +116,7 @@ public class PrenosZrebaStoritev {
     private final PrepisStupaStoritev prepis;
     private final LastnistvoStoritev lastnistvo;
     private final AnonimizacijaIgralcevStoritev anonimizacije;
+    private final RazvrstitevStoritev razvrstitev;
     private final Zaklepi zaklepi;
     private final TransactionTemplate transakcija;
 
@@ -121,8 +125,8 @@ public class PrenosZrebaStoritev {
                                StupaPrijavaRepozitorij stupaPrijave, StupaTekmaRepozitorij stupaTekme,
                                ZrebStoritev zreb, IzlocilniZrebStoritev izlocilni, TekmaStoritev tekmeStoritev,
                                PrepisStupaStoritev prepis, LastnistvoStoritev lastnistvo,
-                               AnonimizacijaIgralcevStoritev anonimizacije, Zaklepi zaklepi,
-                               PlatformTransactionManager upravitelj) {
+                               AnonimizacijaIgralcevStoritev anonimizacije, RazvrstitevStoritev razvrstitev,
+                               Zaklepi zaklepi, PlatformTransactionManager upravitelj) {
         this.posnetki = posnetki;
         this.odjemalec = odjemalec;
         this.repo = repo;
@@ -136,6 +140,7 @@ public class PrenosZrebaStoritev {
         this.prepis = prepis;
         this.lastnistvo = lastnistvo;
         this.anonimizacije = anonimizacije;
+        this.razvrstitev = razvrstitev;
         this.zaklepi = zaklepi;
         this.transakcija = new TransactionTemplate(upravitelj);
     }
@@ -453,41 +458,39 @@ public class PrenosZrebaStoritev {
             return true;
         }
 
-        /* TOP nima drugega dela, ob katerem bi se prenesel uradni vrstni red. Prenese se,
-           ko je skupina v celoti odigrana na obeh straneh, in samo, kadar se razlikuje. */
+        /* Uradni vrstni red brez zreba drugega dela: TOP in vsak z vsakim ga nimata, pri
+           skupinah z ze preneseno mrezo pa ga je lahko razveljavil popravek izida
+           (PoslediceIzidaStoritev.razveljaviUradniRed). Prenese se, ko je skupina v celoti
+           odigrana na obeh straneh z enakimi izidi, in samo, kadar se razlikuje. */
         private void uradniVrstniRed(Zapisano zapis) {
-            boolean krozni = z.sistem() == SistemTekmovanja.KROZNI;
             List<String> spremembe = new ArrayList<>();
             for (SkupinaZreba s : z.skupine()) {
-                List<Prijava> clani = s.clani().stream().map(zapis.poUdelezencu::get).toList();
                 boolean koncana = s.tekme().stream().allMatch(t -> ZrebStupe.jeOdigrana(t.vir()))
-                        && zapis.tekme.stream().filter(t -> clani.contains(t.getPrijava1()))
-                                .allMatch(t -> t.getStatus() == StatusTekme.KONCANA);
-                if (!koncana || s.uradnaMesta().isEmpty()) {
+                        && zapis.tekmeSkupine(s).stream().allMatch(t -> t.getStatus() == StatusTekme.KONCANA);
+                if (!koncana || s.uradnaMesta().isEmpty() || !zapis.istiClani(s)) {
                     continue;
                 }
-                boolean drugace = false;
+                Map<Prijava, Integer> prej = new LinkedHashMap<>();
                 for (Long id : s.clani()) {
                     Prijava pr = zapis.poUdelezencu.get(id);
-                    Integer moje = krozni ? pr.getKoncnoMesto() : pr.getMestoVSkupini();
-                    if (!s.uradnaMesta().get(id).equals(moje)) {
+                    prej.put(pr, mesto(pr));
+                }
+                if (s.clani().stream().allMatch(id -> s.uradnaMesta().get(id)
+                        .equals(prej.get(zapis.poUdelezencu.get(id))))) {
+                    continue;
+                }
+                List<String> razlike = razlikeIzidov(zapis, s);
+                if (!razlike.isEmpty()) {
+                    opozorila.addAll(razlike);
+                    continue;
+                }
+                zapisiUradnaMesta(zapis, s);
+                prej.forEach((pr, moje) -> {
+                    if (!Objects.equals(mesto(pr), moje)) {
                         spremembe.add(pr.prikazanoIme() + ": " + (moje == null ? "–" : moje + ".") + " → "
-                                + s.uradnaMesta().get(id) + ". mesto");
-                        drugace = true;
+                                + mesto(pr) + ". mesto");
                     }
-                }
-                if (!drugace) {
-                    continue;
-                }
-                for (Long id : s.clani()) {
-                    Prijava pr = zapis.poUdelezencu.get(id);
-                    pr.setUradnoMesto(s.uradnaMesta().get(id));
-                    if (krozni) {
-                        pr.setKoncnoMesto(s.uradnaMesta().get(id));
-                    } else {
-                        pr.setMestoVSkupini(s.uradnaMesta().get(id));
-                    }
-                }
+                });
             }
             if (!spremembe.isEmpty()) {
                 deli.add(new Del(VrstaDela.VRSTNI_RED, StanjeDela.NOVO, spremembe.size(), z.skupine().size(), 0,
@@ -770,10 +773,12 @@ public class PrenosZrebaStoritev {
                 if (spremembe.isEmpty()) {
                     zapis.osveziTekme(mreza ? List.of() : z.finalne(), mreza ? z.mreza() : null);
                     deli.add(del.apply(StanjeDela.ENAKO).apply(spremembe));
+                    uradniVrstniRed(zapis);
                     return;
                 }
                 if (drugega.stream().anyMatch(t -> ZrebStoritev.zacet(t) && !t.jePrenesena())) {
                     deli.add(del.apply(StanjeDela.ZAKLENJENO).apply(spremembe));
+                    uradniVrstniRed(zapis);
                     return;
                 }
                 stanje = StanjeDela.SPREMENJENO;
@@ -858,8 +863,13 @@ public class PrenosZrebaStoritev {
         /* Neujemanje izidov skupin prenosa ne ustavi (lastnik 22. 12. 2026), admin pa ga
            mora videti: napaka je v prepisu ali v Turnirku. */
         private void primerjajIzide(Zapisano zapis) {
+            z.skupine().forEach(s -> opozorila.addAll(razlikeIzidov(zapis, s)));
+        }
+
+        private List<String> razlikeIzidov(Zapisano zapis, SkupinaZreba s) {
             Map<Long, TekmaZreba> vir = new HashMap<>();
-            z.skupine().forEach(s -> s.tekme().forEach(t -> vir.put(t.id(), t)));
+            s.tekme().forEach(t -> vir.put(t.id(), t));
+            List<String> razlike = new ArrayList<>();
             for (Tekma t : zapis.tekme) {
                 TekmaZreba tz = vir.get(zapis.idTekmeStupe(t));
                 if (t.getFaza() != FazaTekme.SKUPINA || t.getStatus() != StatusTekme.KONCANA || tz == null) {
@@ -870,11 +880,12 @@ public class PrenosZrebaStoritev {
                 boolean prvi = t.getZmagovalec().getId().equals(t.getPrijava1().getId());
                 if (izid == null || izid.prviZmagal() != prvi || izid.nizi1() != t.getDobljeniNizi1()
                         || izid.nizi2() != t.getDobljeniNizi2()) {
-                    opozorila.add("Izid se ne ujema: " + t.getPrijava1().prikazanoIme() + " – "
+                    razlike.add("Izid se ne ujema: " + t.getPrijava1().prikazanoIme() + " – "
                             + t.getPrijava2().prikazanoIme() + ", Turnirko " + t.getDobljeniNizi1() + ":"
                             + t.getDobljeniNizi2() + ", Stupa " + (izid == null ? "brez izida" : izid.opis()) + ".");
                 }
             }
+            return razlike;
         }
 
         private void uradnaMesta(Zapisano zapis) {
@@ -884,14 +895,48 @@ public class PrenosZrebaStoritev {
                             + " velja izračun Turnirka.");
                     continue;
                 }
-                for (Long id : s.clani()) {
-                    Prijava pr = zapis.poUdelezencu.get(id);
-                    if (pr != null) {
-                        pr.setUradnoMesto(s.uradnaMesta().get(id));
-                        pr.setMestoVSkupini(s.uradnaMesta().get(id));
-                    }
+                // drugi clani ali izidi: uradni red je nastal iz necesa drugega (razlike so ze med opozorili)
+                if (zapis.istiClani(s) && razlikeIzidov(zapis, s).isEmpty()) {
+                    zapisiUradnaMesta(zapis, s);
                 }
             }
+        }
+
+        /* Uradni red se zapise samo, ce ga lestvica skupine res prevzame: red, ki nasprotuje
+           zmagam, zavrne (RazvrstitevStoritev), admin pa dobi opozorilo. Mesta se zapisejo
+           po lestvici v obeh primerih, da ne ostanejo pri prejsnjem uradnem redu. */
+        private void zapisiUradnaMesta(Zapisano zapis, SkupinaZreba s) {
+            Map<Long, Prijava> clani = new LinkedHashMap<>();
+            for (Long id : s.clani()) {
+                Prijava pr = zapis.poUdelezencu.get(id);
+                pr.setUradnoMesto(s.uradnaMesta().get(id));
+                clani.put(pr.getId(), pr);
+            }
+            List<Tekma> tekmeSkupine = zapis.tekmeSkupine(s);
+            List<VrsticaLestviceDto> lestvica = razvrstitev.lestvica(List.copyOf(clani.values()), tekmeSkupine);
+            if (!lestvica.stream().allMatch(v -> v.mesto().equals(clani.get(v.idPrijave()).getUradnoMesto()))) {
+                clani.values().forEach(pr -> pr.setUradnoMesto(null));
+                lestvica = razvrstitev.lestvica(List.copyOf(clani.values()), tekmeSkupine);
+                opozorila.add("Skupina " + s.oznaka() + ": uradni vrstni red v Stupi nasprotuje zmagam v Turnirku;"
+                        + " velja izračun Turnirka. Preveri izide skupine.");
+            }
+            for (VrsticaLestviceDto v : lestvica) {
+                Prijava pr = clani.get(v.idPrijave());
+                if (jeKrozni()) {
+                    pr.setKoncnoMesto(v.mesto());
+                } else {
+                    pr.setMestoVSkupini(v.mesto());
+                }
+            }
+        }
+
+        private boolean jeKrozni() {
+            return z.sistem() == SistemTekmovanja.KROZNI;
+        }
+
+        /* Mesto v (edini) skupini: pri kroznem sistemu je to ze koncno mesto. */
+        private Integer mesto(Prijava pr) {
+            return jeKrozni() ? pr.getKoncnoMesto() : pr.getMestoVSkupini();
         }
 
         // ---------- Zakljucek ----------
@@ -974,6 +1019,29 @@ public class PrenosZrebaStoritev {
         Long idTekmeStupe(Tekma t) {
             StupaTekma s = povezave.get(t.getId());
             return s == null ? null : s.getIdTekmeStupe();
+        }
+
+        /* Ali so v skupini isti igralci na obeh straneh; po zaklepu zreba jih Stupa lahko se
+           zamenja, uradna mesta pa potem niso mesta nasih clanov. */
+        boolean istiClani(SkupinaZreba s) {
+            if (!poUdelezencu.keySet().containsAll(s.clani())) {
+                return false;
+            }
+            Set<Long> skupina = s.clani().stream().map(id -> poUdelezencu.get(id).getIdSkupina())
+                    .collect(Collectors.toSet());
+            return skupina.size() == 1 && s.clani().size()
+                    == poUdelezencu.values().stream().filter(pr -> skupina.contains(pr.getIdSkupina())).count();
+        }
+
+        /* Tekme med clani predtekmovalne skupine (krozni sistem skupine nima: null na obeh
+           straneh); dvoboj, prenesen v finalno skupino, ni med njimi. */
+        List<Tekma> tekmeSkupine(SkupinaZreba s) {
+            Set<Long> clani = s.clani().stream().map(poUdelezencu::get).filter(Objects::nonNull).map(Prijava::getId)
+                    .collect(Collectors.toSet());
+            return tekme.stream().filter(t -> t.getFaza() == FazaTekme.SKUPINA
+                    && t.getPrijava1() != null && clani.contains(t.getPrijava1().getId())
+                    && t.getPrijava2() != null && clani.contains(t.getPrijava2().getId())
+                    && Objects.equals(t.getIdSkupina(), t.getPrijava1().getIdSkupina())).toList();
         }
 
         List<Tekma> tekmeDrugegaDela() {

@@ -36,6 +36,7 @@ import si.turnirko.dto.PostavaVnos;
 import si.turnirko.dto.SrecanjeDto;
 import si.turnirko.dto.SrecanjePodrobnoDto;
 import si.turnirko.dto.TekmaSrecanjaDto;
+import si.turnirko.dto.TerminiVnos;
 import si.turnirko.dto.VnosRezultataSrecanja;
 import si.turnirko.izjeme.NiNajdenoIzjema;
 import si.turnirko.modeli.FormatSrecanja;
@@ -180,6 +181,118 @@ class ObvestilaPoKoluTest extends IntegracijskiTest {
         assertEquals(0, obvestila.poslji(LocalDateTime.now(SLOVENIJA).plusHours(3)));
         ObvestiloKola prvo = obvestiloKolaRepozitorij.findById(new ObvestiloKola.Kljuc(l.id(), 1)).orElseThrow();
         assertTrue(prvo.isPreskoceno());
+    }
+
+    /* Dodano kolo (V86) ima najvisjo stevilko, igra pa se sredi sezone: kola za njim po
+       koledarju niso zamujena. Prej je po njem cela liga ostala brez obvestil. */
+    @Test
+    void dodanoKoloSrediSezoneNeUtisaPoznejsih() {
+        LocalDateTime zacetek = LocalDateTime.now(SLOVENIJA).minusDays(20);
+        Liga l = pripraviLigo(4, false, zacetek);
+        racun("ana@test.si", l.kadri().get(0).get(0));
+        // srecanje prvega kola se igra v dodanem 4. kolu, med 1. in 2. po zrebu
+        SrecanjeDto prestavljeno = srecanjaKola(l, 1).get(0);
+        LocalDateTime dodano = zacetek.plusDays(3);
+        ligaStoritev.nastaviTermine(l.id(), new TerminiVnos(List.of(),
+                List.of(new TerminiVnos.TerminSrecanja(prestavljeno.id(), dodano, 4, false, null)),
+                List.of(new TerminiVnos.DodatnoKolo(4, dodano))));
+
+        odigraj(l, srecanjaKola(l, 4).get(0), "3:1", "3:0", "3:2", "1:3", "0:3");
+        assertEquals(1, obvestila.poslji(LocalDateTime.now(SLOVENIJA).plusHours(3)));
+        assertTrue(posta.zadnje("ana@test.si").orElseThrow().zadeva().contains("4. kolo"));
+
+        posta.pocisti();
+        for (SrecanjeDto s : srecanjaKola(l, 2)) {
+            odigraj(l, s, "3:0", "3:0", "3:0", "3:0", "3:0");
+        }
+        assertEquals(1, obvestila.poslji(LocalDateTime.now(SLOVENIJA).plusHours(3)));
+        assertTrue(posta.zadnje("ana@test.si").orElseThrow().zadeva().contains("2. kolo"));
+
+        // ostanek 1. kola je starejsi od ze obdelanega 2.
+        posta.pocisti();
+        odigraj(l, srecanjaKola(l, 1).get(0), "3:0", "3:0", "3:0", "3:0", "3:0");
+        assertEquals(0, obvestila.poslji(LocalDateTime.now(SLOVENIJA).plusHours(3)));
+    }
+
+    /* Dodano kolo, ki je obvestilo ze dobilo in ga organizator nato odstrani, ne sme
+       ostati "zadnje obdelano": njegova stevilka je visja od vseh kol iz zreba. */
+    @Test
+    void odstranjenoDodanoKoloNeUtisaKolIzZreba() {
+        LocalDateTime zacetek = LocalDateTime.now(SLOVENIJA).minusDays(20);
+        Liga l = pripraviLigo(4, false, zacetek);
+        racun("ana@test.si", l.kadri().get(0).get(0));
+        obvestiloKolaRepozitorij.save(new ObvestiloKola(l.id(), 4, zacetek.withNano(0), 1, false));
+
+        for (SrecanjeDto s : srecanjaKola(l, 1)) {
+            odigraj(l, s, "3:0", "3:0", "3:0", "3:0", "3:0");
+        }
+        assertEquals(1, obvestila.poslji(LocalDateTime.now(SLOVENIJA).plusHours(3)));
+        assertTrue(posta.zadnje("ana@test.si").orElseThrow().zadeva().contains("1. kolo"));
+    }
+
+    /* Dodano kolo in kolo iz zreba zrela hkrati: sporocilo je za tisto, ki se je igralo
+       pozneje, ne za tisto z visjo stevilko. */
+    @Test
+    void odHkratiZrelihVeljaPoznejsePoDnevu() {
+        LocalDateTime zacetek = LocalDateTime.now(SLOVENIJA).minusDays(20);
+        Liga l = pripraviLigo(4, false, zacetek);
+        racun("ana@test.si", l.kadri().get(0).get(0));
+        LocalDateTime dodano = zacetek.plusDays(3);
+        ligaStoritev.nastaviTermine(l.id(), new TerminiVnos(List.of(),
+                List.of(new TerminiVnos.TerminSrecanja(srecanjaKola(l, 1).get(0).id(), dodano, 4, false, null)),
+                List.of(new TerminiVnos.DodatnoKolo(4, dodano))));
+        for (int kolo : List.of(2, 4)) {
+            for (SrecanjeDto s : srecanjaKola(l, kolo)) {
+                odigraj(l, s, "3:0", "3:0", "3:0", "3:0", "3:0");
+            }
+        }
+        assertEquals(1, obvestila.poslji(LocalDateTime.now(SLOVENIJA).plusHours(3)));
+        assertTrue(posta.zadnje("ana@test.si").orElseThrow().zadeva().contains("2. kolo"));
+        posta.pocisti();
+        assertEquals(0, obvestila.poslji(LocalDateTime.now(SLOVENIJA).plusHours(3)), "dodano je preskoceno");
+    }
+
+    /* Pol kola je odigranega in obdelanega, drugo pol dobi pozen termin: kola, odigrana
+       vmes, zato niso zamujena. */
+    @Test
+    void poznoPrestavljenoSrecanjeNeUtisaVmesnihKol() {
+        LocalDateTime zacetek = LocalDateTime.now(SLOVENIJA).minusDays(20);
+        Liga l = pripraviLigo(4, false, zacetek);
+        racun("ana@test.si", l.kadri().get(0).get(0));
+        List<SrecanjeDto> prvo = srecanjaKola(l, 1);
+        odigraj(l, prvo.get(0), "3:0", "3:0", "3:0", "3:0", "3:0");
+        assertEquals(1, obvestila.poslji(LocalDateTime.now(SLOVENIJA).plusHours(3)));
+        ligaStoritev.nastaviTermine(l.id(), new TerminiVnos(List.of(),
+                List.of(new TerminiVnos.TerminSrecanja(prvo.get(1).id(), zacetek.plusDays(60))), null));
+
+        posta.pocisti();
+        for (SrecanjeDto s : srecanjaKola(l, 2)) {
+            odigraj(l, s, "3:0", "3:0", "3:0", "3:0", "3:0");
+        }
+        assertEquals(1, obvestila.poslji(LocalDateTime.now(SLOVENIJA).plusHours(3)));
+        assertTrue(posta.zadnje("ana@test.si").orElseThrow().zadeva().contains("2. kolo"));
+    }
+
+    /* Eno srecanje, odigrano vnaprej, kola ne postavi pred ze obdelana. */
+    @Test
+    void srecanjeOdigranoVnaprejKolaNePostaraZaObvestila() {
+        LocalDateTime zacetek = LocalDateTime.now(SLOVENIJA).minusDays(20);
+        Liga l = pripraviLigo(4, false, zacetek);
+        racun("ana@test.si", l.kadri().get(0).get(0));
+        SrecanjeDto vnaprej = srecanjaKola(l, 2).get(0);
+        ligaStoritev.nastaviTermine(l.id(), new TerminiVnos(List.of(),
+                List.of(new TerminiVnos.TerminSrecanja(vnaprej.id(), zacetek.minusDays(1))), null));
+        for (SrecanjeDto s : srecanjaKola(l, 1)) {
+            odigraj(l, s, "3:0", "3:0", "3:0", "3:0", "3:0");
+        }
+        assertEquals(1, obvestila.poslji(LocalDateTime.now(SLOVENIJA).plusHours(3)));
+
+        posta.pocisti();
+        for (SrecanjeDto s : srecanjaKola(l, 2)) {
+            odigraj(l, s, "3:0", "3:0", "3:0", "3:0", "3:0");
+        }
+        assertEquals(1, obvestila.poslji(LocalDateTime.now(SLOVENIJA).plusHours(3)));
+        assertTrue(posta.zadnje("ana@test.si").orElseThrow().zadeva().contains("2. kolo"));
     }
 
     /* Kdo ne dobi nic ali dobi brez vrstice o Premium: izklopljena obvestila,

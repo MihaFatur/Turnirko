@@ -43,6 +43,9 @@ services:
       SPRING_FLYWAY_USER: turnirko_lastnik
       SPRING_FLYWAY_PASSWORD: ${TURNIRKO_BAZA_LASTNIK_GESLO:?nastavi TURNIRKO_BAZA_LASTNIK_GESLO v .env - glej docs/TESTNO-OKOLJE.md}
       TURNIRKO_UVOZ_POSNETKI: /podatki/stupa-posnetki
+      # Urnik uvoza iz Stupe tece samo v produkciji: test je njena kopija in izide
+      # dobi z osvezitvijo baze. Rocni in poskusni zagon s strani /uvoz tu delata.
+      TURNIRKO_STUPA_SAMODEJNO: "false"
       # Velja samo za prazno bazo; po osvezitvi iz produkcije admin ze obstaja
       # (z produkcijskim geslom).
       TURNIRKO_ADMIN_PRIVZETO_GESLO: ${TURNIRKO_ADMIN_GESLO:?nastavi TURNIRKO_ADMIN_GESLO v .env - glej docs/TESTNO-OKOLJE.md}

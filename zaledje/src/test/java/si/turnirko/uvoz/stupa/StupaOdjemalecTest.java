@@ -7,6 +7,7 @@ package si.turnirko.uvoz.stupa;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -66,6 +67,26 @@ class StupaOdjemalecTest {
         odjemalec.posnemiZreb(vrstica, null, mapa);
         assertTrue(java.nio.file.Files.exists(mapa.resolve("tekme.json")));
         assertEquals(1, odjemalec.tekme(257).size());
+    }
+
+    /* Glave pridejo, telo se ustavi na pol. Brez omejitve celega odgovora bi klic visel do
+       ponovnega zagona aplikacije in z njim samodejni uvoz. */
+    @Test
+    void obstalOdgovorNeZadrziKlicatelja() throws IOException {
+        StupaOdjemalec odjemalec = odjemalec(0);
+        streznik.removeContext("/");
+        streznik.createContext("/", izmenjava -> {
+            zahtev.incrementAndGet();
+            izmenjava.sendResponseHeaders(200, 1000);
+            izmenjava.getResponseBody().write("{\"total\":".getBytes(StandardCharsets.UTF_8));
+            izmenjava.getResponseBody().flush(); // ostanek nikoli ne pride, povezava ostane odprta
+        });
+        ReflectionTestUtils.setField(odjemalec, "cakanjeSkupaj", Duration.ofMillis(300));
+
+        IOException e = assertTimeoutPreemptively(Duration.ofSeconds(20),
+                () -> assertThrows(IOException.class, odjemalec::dogodki));
+        assertTrue(e.getMessage().contains("do konca"), e.getMessage());
+        assertEquals(3, zahtev.get(), "obstala povezava je prehodna napaka");
     }
 
     /* Streznik, ki prvih `napak` zahtev zavrne z 502, nato vrne prazen seznam. */

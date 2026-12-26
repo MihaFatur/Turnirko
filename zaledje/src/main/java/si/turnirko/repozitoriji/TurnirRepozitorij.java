@@ -24,12 +24,34 @@ public interface TurnirRepozitorij extends JpaRepository<Turnir, Long> {
     @Query("""
             SELECT t FROM Turnir t
             LEFT JOIN FETCH t.kraj
+            LEFT JOIN FETCH t.ustvaril
             WHERE t.vir IS NULL AND t.status = :status
               AND t.datumZacetka BETWEEN :od AND :doKdaj
               AND NOT EXISTS (SELECT d.id FROM Dogodek d WHERE d.turnir = t)
             ORDER BY t.datumZacetka, t.id
             """)
     List<Turnir> prazniBrezVira(LocalDate od, LocalDate doKdaj, StatusTekmovanja status);
+
+    /* Prijavljeni igralci turnirjev, vodenih v Turnirku (brez vira), v danem obdobju:
+       [id turnirja, ime turnirja, ime, priimek]. Samodejni uvoz po njih prepozna, da je
+       dogodek pri Stupi v Turnirku ze odigran. */
+    @Query("""
+            SELECT DISTINCT t.id, t.ime, i.ime, i.priimek
+            FROM Prijava p JOIN p.dogodek d JOIN d.turnir t
+            JOIN Igralec i ON i = p.igralec OR i = p.igralec2
+            WHERE t.vir IS NULL AND t.datumZacetka <= :doKdaj
+              AND COALESCE(t.datumKonca, t.datumZacetka) >= :od
+            """)
+    List<Object[]> prijavljeniVodenih(LocalDate od, LocalDate doKdaj);
+
+    /* Isto za ekipne turnirje: igralci so v kadrih ekip. */
+    @Query("""
+            SELECT DISTINCT t.id, t.ime, i.ime, i.priimek
+            FROM KaderEkipe k JOIN k.ekipa e JOIN e.dogodek d JOIN d.turnir t JOIN k.igralec i
+            WHERE t.vir IS NULL AND t.datumZacetka <= :doKdaj
+              AND COALESCE(t.datumKonca, t.datumZacetka) >= :od
+            """)
+    List<Object[]> kadriVodenih(LocalDate od, LocalDate doKdaj);
 
     /* Vsi turnirji s krajem in lastnistvom, najnovejsi najprej. Cas nastanka
        je pri uvozenih turnirjih isti za stotine zapisov (uvoz v enem dnevu),

@@ -15,7 +15,11 @@
      tudi klub ob prijavi na vseh njegovih prijavah,
    - spremljanja in druzinske povezave DRUGIH racunov na igralca se izbrisejo;
      racun osebe same ostane povezan (izbris racuna je posebno dejanje na
-     strani Dostopi, izid anonimizacije nanj opozori).
+     strani Dostopi, izid anonimizacije nanj opozori),
+   - profilna slika racuna osebe se izbrise in nove ni mogoce naloziti: obraz bi
+     sicer se naprej stal ob anonimnem imenu,
+   - ime v dnevniku racunov (tudi starsev in navijacev, ki so igralca dodali v
+     druzino) zamenja anonimna oznaka.
 
    Ostane: spol (lestvice M/Z), tekme in rating, povezave na vire (Stupa) -
    prav te poskrbijo, da sinhronizacija osebe ne ustvari znova, ampak njene nove
@@ -34,6 +38,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -89,6 +95,9 @@ public class AnonimizacijaIgralcevStoritev {
            (omejitev uporabnik_check). Izbris racuna je posebno dejanje na strani
            Dostopi - izid admina na to opozori. */
         boolean imaRacun = stej("SELECT count(*) FROM uporabnik WHERE id_igralec = ?1", id) > 0;
+        String oznaka = oznaka(igralec.getSpol(), stevilka());
+        // pred izbrisom druzinskih povezav: povedo, v katerih dnevnikih je ime
+        pocistiRacune(igralec, id, oznaka);
         posodobi("DELETE FROM spremljan_igralec WHERE id_igralec = ?1", id);
         posodobi("DELETE FROM druzina_povezava WHERE id_igralec = ?1", id);
         posodobi("DELETE FROM igralec_ni_duplikat WHERE id_igralec_a = ?1 OR id_igralec_b = ?1", id);
@@ -99,7 +108,6 @@ public class AnonimizacijaIgralcevStoritev {
            besedilu povzetka. Ime se nadomesti po najboljsih moceh (obe obliki,
            ki ju porocilo uporablja); posnetki vira na disku so kopija javnega
            vira in ostanejo. */
-        String oznaka = oznaka(igralec.getSpol(), stevilka());
         for (String oblika : List.of(ime + " " + priimek, priimek + " " + ime)) {
             posodobi("UPDATE uvoz_zagon SET povzetek = replace(povzetek, ?1, ?2) WHERE povzetek LIKE ?3",
                     oblika, oznaka, "%" + oblika + "%");
@@ -115,6 +123,8 @@ public class AnonimizacijaIgralcevStoritev {
        anonimiziranega, njegov zapis pa izgubi osebne podatke kot anonimiziran. */
     void prevzemiDvojnika(Igralec odvecen, Igralec anonimiziran) {
         shraniOdtise(odvecen, anonimiziran);
+        // racun dvojnika je ob zdruzitvi ze presel na anonimiziranega
+        pocistiRacune(odvecen, anonimiziran.getId(), anonimiziran.polnoIme());
         izbrisiOsebnePodatke(odvecen, anonimiziran.polnoIme());
     }
 
@@ -154,6 +164,34 @@ public class AnonimizacijaIgralcevStoritev {
                 .map(OdtisIgralca::getIgralec)
                 .filter(Igralec::isAnonimiziran)
                 .findFirst();
+    }
+
+    /* Kar o osebi hranijo racuni: javna profilna slika in ime v dnevniku racunov.
+       idRacunov je zapis igralca, na katerega je povezan racun osebe. */
+    private void pocistiRacune(Igralec igralec, Long idRacunov, String oznaka) {
+        posodobi("DELETE FROM profilna_slika WHERE id_uporabnik IN"
+                + " (SELECT id FROM uporabnik WHERE id_igralec = ?1)", idRacunov);
+        String ime = igralec.polnoIme();
+        /* Soimenjak: njegovo ime v dnevnikih ostane, zato gredo na vrsto samo racuni,
+           povezani s to osebo. Sicer vsi - tudi dnevnik racuna, ki povezave nima vec. */
+        boolean soimenjak = stej("SELECT count(*) FROM igralec WHERE ime = ?1 AND priimek = ?2 AND id <> ?3",
+                igralec.getIme(), igralec.getPriimek(), igralec.getId()) > 0;
+        String povezani = " AND id_racun IN (SELECT id FROM uporabnik WHERE id_igralec IN (?2, ?3)"
+                + " UNION SELECT id_racun FROM druzina_povezava WHERE id_igralec IN (?2, ?3))";
+        Query vrstice = soimenjak
+                ? poizvedba("SELECT id, tekst FROM racun_dogodek WHERE position(?1 in tekst) > 0" + povezani,
+                        ime, igralec.getId(), idRacunov)
+                : poizvedba("SELECT id, tekst FROM racun_dogodek WHERE position(?1 in tekst) > 0", ime);
+        /* Celo ime: »Marija Kos« ne sme zadeti »Marija Kosec«, »Ana Marija Kos« ali »Marija
+           Kos Novak«. V dnevniku stoji ime med malimi besedami, velika zacetnica ob njem je
+           torej del daljsega imena. */
+        Pattern celoIme = Pattern.compile("(?<![\\p{L}\\p{N}-])(?<!\\p{Lu}[\\p{L}.'’-]{0,60} )" + Pattern.quote(ime)
+                + "(?![\\p{L}\\p{N}-])(?! \\p{Lu})");
+        for (Object vrstica : vrstice.getResultList()) {
+            Object[] v = (Object[]) vrstica;
+            posodobi("UPDATE racun_dogodek SET tekst = ?1 WHERE id = ?2",
+                    celoIme.matcher((String) v[1]).replaceAll(Matcher.quoteReplacement(oznaka)), v[0]);
+        }
     }
 
     private void shraniOdtise(Igralec vir, Igralec anonimiziran) {

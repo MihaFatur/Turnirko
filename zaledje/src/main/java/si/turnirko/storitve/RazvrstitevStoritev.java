@@ -85,6 +85,8 @@ public class RazvrstitevStoritev {
     private static final class Vmesni {
         final Prijava prijava;
         int odigrane, zmage, porazi, niziZa, niziProti;
+        /* Vsaj en poraz brez boja, s predajo ali z diskvalifikacijo. */
+        boolean nedokoncanPoraz;
         Vmesni(Prijava prijava) { this.prijava = prijava; }
         Long id() { return prijava.getId(); }
     }
@@ -145,6 +147,7 @@ public class RazvrstitevStoritev {
 
         List<Dvoboj> dvoboji = new ArrayList<>();
         boolean vseTekmeOdigrane = true;
+        boolean popravljenIzid = false;
 
         for (Tekma t : tekme) {
             if (t.getPrijava1() == null || t.getPrijava2() == null) continue;
@@ -160,6 +163,8 @@ public class RazvrstitevStoritev {
             int nizi1 = nadomescena ? nadomestni.nizi1() : t.getDobljeniNizi1();
             int nizi2 = nadomescena ? nadomestni.nizi2() : t.getDobljeniNizi2();
             Long idZmagovalca = nadomescena ? nadomestni.idZmagovalca() : t.getZmagovalec().getId();
+            popravljenIzid |= nizi1 != t.getDobljeniNizi1() || nizi2 != t.getDobljeniNizi2()
+                    || !idZmagovalca.equals(t.getZmagovalec().getId());
 
             v1.odigrane++;
             v2.odigrane++;
@@ -171,6 +176,7 @@ public class RazvrstitevStoritev {
             boolean prviZmagal = idZmagovalca.equals(t.getPrijava1().getId());
             (prviZmagal ? v1 : v2).zmage++;
             (prviZmagal ? v2 : v1).porazi++;
+            (prviZmagal ? v2 : v1).nedokoncanPoraz |= t.getIzidTip() != IzidTekme.IGRANO;
 
             dvoboji.add(new Dvoboj(t.getId(), v1.id(), v2.id(), nizi1, nizi2,
                     prviZmagal ? v1.id() : v2.id(), t.getIzidTip()));
@@ -213,10 +219,11 @@ public class RazvrstitevStoritev {
         }
 
         boolean poZvezi = false;
-        if (vseTekmeOdigrane && imaUradniVrstniRed(urejeni, tekme)) {
+        // uradni red je nastal iz shranjenih izidov, zato za lestvico po popravku ne velja
+        if (vseTekmeOdigrane && !popravljenIzid && imaUradniVrstniRed(urejeni, tekme)) {
             List<Vmesni> uradni = new ArrayList<>(urejeni);
             uradni.sort(Comparator.comparingInt(v -> v.prijava.getUradnoMesto()));
-            poZvezi = !uradni.equals(urejeni);
+            poZvezi = !uradni.equals(urejeni) && !nasprotujeZmagam(uradni);
             if (poZvezi) {
                 urejeni = uradni;
                 krogi = List.of();
@@ -256,6 +263,24 @@ public class RazvrstitevStoritev {
                 // krozni sistem skupine nima: prazno je na obeh straneh
                 .allMatch(t -> Objects.equals(t.getIdSkupina(), t.getPrijava1().getIdSkupina())
                         && Objects.equals(t.getIdSkupina(), t.getPrijava2().getIdSkupina()));
+    }
+
+    /* Zveza razvrsti IZENACENE; uradni red, ki postavi igralca z manj zmagami pred
+       igralca z vec, je nastal iz drugih izidov (ali je napaka vira) in ne velja.
+       Izjema je nizje uvrsceni s porazom brez boja ali s predajo: tak poraz po pravilih
+       ITTF prinese 0 tock namesto 1, zato je lahko kljub vec zmagam nizje. */
+    private static boolean nasprotujeZmagam(List<Vmesni> uradni) {
+        for (int i = 0; i < uradni.size(); i++) {
+            Vmesni visji = uradni.get(i);
+            for (Vmesni nizji : uradni.subList(i + 1, uradni.size())) {
+                boolean boljsi = nizji.zmage > visji.zmage
+                        || (nizji.zmage == visji.zmage && nizji.porazi < visji.porazi);
+                if (boljsi && !nizji.nedokoncanPoraz) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /* Krog: enako zmag IN enako porazov. */
