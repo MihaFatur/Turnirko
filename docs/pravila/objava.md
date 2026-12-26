@@ -73,7 +73,9 @@
   samo skozi Caddy, torej samo prek HTTPS (HTTP Basic bi bil sicer berljiv).
 - **Baze PostgreSQL (zvezka `turnirko_baza`) nikoli ne kopiraj kot mapo**; kopija je
   samo `pg_dump -Fc` (`skripte/varnostna-kopija.sh`: urna, nočna, mesečna, odnašanje
-  z `rclone` v šifrirano shrambo v EU). Kopija, ki je nihče ni obnovil, ni kopija:
+  z `rclone` v šifrirano shrambo v EU; tam ostane po številu manj kopij kot na strežniku,
+  da shramba ostane v brezplačnih 10 GB, stare gredo pred prenosom nove). Kopija, ki je
+  nihče ni obnovil, ni kopija:
   `skripte/vaja-obnove.sh` jo vsak mesec obnovi v začasen vsebnik in primerja
   števila vrstic. Obnova produkcije je `skripte/obnovi-bazo.sh`.
 - **Baza ima tri vloge** (`skripte/baza/00-vloge.sh`, ob prvem zagonu praznega

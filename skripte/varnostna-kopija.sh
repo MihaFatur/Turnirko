@@ -33,6 +33,11 @@
 # (ime nastavitve rclone in mapa v shrambi; glej docs/OBJAVA.md, razdelek 7).
 # Kopija vsebuje osebne podatke igralcev (datume rojstva): na shrambi naj bo
 # SIFRIRANA (rclone crypt), v EU.
+#
+# V OBLAKU je kopij MANJ kot na strezniku (spremenljivke OBLAK_* spodaj). Brezplacna
+# shramba ima 10 GB, kopija pa je do decembra 2026 z ~20 MB zrasla na ~140 MB: ista
+# hramba kot na strezniku jo je napolnila in odnasanje se je ustavilo. Oblak je samo
+# za primer, da streznika ni vec; za vse drugo so kopije na strezniku.
 
 set -euo pipefail
 
@@ -40,10 +45,16 @@ VRSTA="${1:-rocno}"
 MAPA="${TURNIRKO_MAPA:-/srv/turnirko}"
 KAM="${TURNIRKO_KOPIJE:-$MAPA/kopije}"
 
+# Koliko zadnjih kopij vsake vrste ostane v oblaku (skupaj 29, pri 140 MB ~4 GB).
+OBLAK_URA=6
+OBLAK_NOC=14
+OBLAK_ROCNO=3
+OBLAK_MESEC=6
+
 case "$VRSTA" in
-	ura)   HRANI_MIN=$((48 * 60)) ;;
-	noc)   HRANI_MIN=$((30 * 24 * 60)) ;;
-	rocno) HRANI_MIN=$((30 * 24 * 60)) ;;
+	ura)   HRANI_MIN=$((48 * 60)); OBLAK=$OBLAK_URA ;;
+	noc)   HRANI_MIN=$((30 * 24 * 60)); OBLAK=$OBLAK_NOC ;;
+	rocno) HRANI_MIN=$((30 * 24 * 60)); OBLAK=$OBLAK_ROCNO ;;
 	*)
 		echo "Uporaba: $0 ura | noc | rocno" >&2
 		exit 2
@@ -128,16 +139,32 @@ fi
 find "$KAM/$VRSTA" -name 'turnirko-*.dump*' -type f -mmin +"$HRANI_MIN" -delete
 
 # --- Odnasanje s streznika -----------------------------------------------
+# V mapi oblaka pusti najvec "obdrzi" zadnjih kopij. Po STEVILU in ne po starosti:
+# ce odnasanje dlje casa ne dela, bi brisanje po starosti pobrisalo se zadnje dobre.
+# Ime nosi cas (turnirko-LLLLMMDD-UUMMSS.dump), zato je abecedni red tudi casovni.
+pospravi_oblak() {
+	local mapa="$ODNASANJE/$1" obdrzi="$2" seznam ime
+	# Mape se ni (prva kopija te vrste) ali shramba ne odgovarja: prenos spodaj pove.
+	seznam=$(rclone lsf --files-only "$mapa" 2> /dev/null) || return 0
+	for ime in $(grep -E '^turnirko-[0-9]+(-[0-9]+)?\.dump$' <<< "$seznam" | sort | head -n "-$obdrzi"); do
+		rclone deletefile "$mapa/$ime" || zapis "OPOZORILO: stare kopije v oblaku ni bilo mogoce izbrisati ($1/$ime)"
+		if grep -qxF "$ime.stevilo" <<< "$seznam"; then
+			rclone deletefile "$mapa/$ime.stevilo" || true
+		fi
+	done
+}
+
 if [ -n "$ODNASANJE" ]; then
 	command -v rclone > /dev/null || napaka "TURNIRKO_ODNASANJE je nastavljen, rclone pa ni namescen"
+	# Stare gredo PRED prenosom nove: polna shramba nove ne sprejme, in ce bi se
+	# cistila sele po uspelem prenosu, se ne bi nikoli vec sprostila (26. 12. 2026).
+	pospravi_oblak "$VRSTA" "$((OBLAK - 1))"
 	rclone copyto "$CILJ" "$ODNASANJE/$VRSTA/$(basename "$CILJ")" || napaka "odnasanje kopije ni uspelo"
 	[ ! -f "$CILJ.stevilo" ] || rclone copyto "$CILJ.stevilo" "$ODNASANJE/$VRSTA/$(basename "$CILJ").stevilo" || napaka "odnasanje stetja ni uspelo"
 	if [ "$VRSTA" = "noc" ] && [ "$(date +%d)" = "01" ]; then
+		pospravi_oblak mesec "$((OBLAK_MESEC - 1))"
 		rclone copyto "$CILJ" "$ODNASANJE/mesec/turnirko-$(date +%Y%m).dump" || napaka "odnasanje mesecne kopije ni uspelo"
 	fi
-	# Stare kopije v shrambi pospravi enako kot na strezniku.
-	rclone delete "$ODNASANJE/$VRSTA" --min-age "$((HRANI_MIN / 60))h" || zapis "OPOZORILO: cistilec v shrambi ni uspel"
-	[ "$VRSTA" != "noc" ] || rclone delete "$ODNASANJE/mesec" --min-age "$((366 * 24))h" || true
 	zapis "odneseno: $ODNASANJE/$VRSTA/"
 else
 	zapis "OPOZORILO: odnasanje ni nastavljeno (TURNIRKO_ODNASANJE) - kopija je samo na tem strezniku"

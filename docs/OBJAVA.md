@@ -271,15 +271,23 @@ Kopije delata dve skripti: `skripte/varnostna-kopija.sh` (naredi kopijo) in
 `skripte/vaja-obnove.sh` (preveri, da se kopija res da obnoviti). Kopija je
 datoteka `.dump`, ki jo naredi ukaz **pg_dump**: bere bazo kot ena dosledna
 slika tocno ob zacetku, tudi ce vmes nekdo vnasa rezultate, in je stisnjena
-(~20 MB). Obnovi jo ukaz `pg_restore`.
+(~20 MB; po turnirju s fotografiranimi listki do ~140 MB, dokler se
+fotografije po 30 dneh ne izbrisejo). Obnovi jo ukaz `pg_restore`.
 
 Tri vrste kopij, vsaka v svoji podmapi mape `kopije/`:
 
-| Vrsta | Kdaj | Koliko casa se hrani |
-|---|---|---|
-| `ura` | vsako uro med 7. in 23. uro | 48 ur |
-| `noc` | vsako noc ob 3.20 | 30 dni |
-| `mesec` | prvi dan v mesecu (kopija nocne) | 12 mesecev |
+| Vrsta | Kdaj | Na strezniku | V oblaku |
+|---|---|---|---|
+| `ura` | vsako uro med 7. in 23. uro | 48 ur | zadnjih 6 |
+| `noc` | vsako noc ob 3.20 | 30 dni | zadnjih 14 |
+| `rocno` | pred objavo z migracijo | 30 dni | zadnje 3 |
+| `mesec` | prvi dan v mesecu (kopija nocne) | 12 mesecev | zadnjih 6 |
+
+V oblaku jih je manj, da ostane shramba v brezplacnih 10 GB (26. 12. 2026 se je
+z isto hrambo kot na strezniku napolnila in odnasanje je obstalo:
+`storage_cap_exceeded`). Stare se v oblaku pobrisejo pred prenosom nove, po
+stevilu in ne po starosti. Meje so v `skripte/varnostna-kopija.sh`
+(`OBLAK_URA` ...).
 
 Najslabsi primer ob izgubi streznika je tako izgubljena ura vnosov (ti so
 tudi na papirnatih listkih). Namesti `rclone` (odnasanje, spodaj) in dodaj v
