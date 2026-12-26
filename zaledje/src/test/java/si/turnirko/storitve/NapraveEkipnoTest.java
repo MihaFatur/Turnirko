@@ -10,7 +10,8 @@
      neodigrane, naprava pokaze zadnje srecanje;
    - pri srecanju na dveh mizah tekmo vodi miza, ki jo je zacela; druga je ne prevzame;
      predaja zapise zmago nasprotne ekipe;
-   - stran Mize in gledalci vidijo dobljene tekme in tekme v teku z mizo;
+   - stran Mize in gledalci vidijo dobljene tekme in tekme v teku z mizo; srecanje na
+     dveh mizah gledalcu zasede obe, tudi v dvorani drugega turnirja istih miz;
    - naprava sporoci prikaz (namescena aplikacija, brskalnik) in odhod z zaslona,
      stran Mize ga pokaze takoj. */
 package si.turnirko.storitve;
@@ -44,6 +45,7 @@ import si.turnirko.dto.NastavitveMizVnos;
 import si.turnirko.dto.NizVnos;
 import si.turnirko.dto.PostavaVnos;
 import si.turnirko.dto.PotekDto;
+import si.turnirko.dto.PovezavaMizVnos;
 import si.turnirko.izjeme.DomenskaIzjema;
 import si.turnirko.modeli.Disciplina;
 import si.turnirko.modeli.Dogodek;
@@ -166,7 +168,32 @@ class NapraveEkipnoTest extends IntegracijskiTest {
         assertEquals(1, vZivo.dobljene2());
         assertEquals(1, vZivo.igre().size());
         assertEquals(1, vZivo.igre().get(0).miza());
+        assertEquals(1, vZivo.miza());
+        assertEquals(2, vZivo.miza2());
         assertEquals("KONCANA", stanje(prva).srecanje().igre().get(1).stanje());
+    }
+
+    @Test
+    void srecanjeNaDvehMizahZasedeObeTudiDrugemuTurnirju() {
+        Dogodek dogodek = ekipni();
+        Dogodek drugi = pripraviDogodek(4);
+        Long idTurnir = vklopi(dogodek);
+        Long idDrugega = drugi.getTurnir().getId();
+        mize.povezi(idDrugega, new PovezavaMizVnos(idTurnir));
+        Tekma polfinale = pripravljene(dogodek).get(0);
+        mize.poklici(polfinale.getId(), new KlicTekmeVnos(2, 3, null));
+
+        // srecanje brez postave: ekipi ze imata mizi, tekem se ni
+        NapravaDto.VZivo v = naprave.vZivo(idTurnir).getFirst();
+        assertEquals(2, v.miza());
+        assertEquals(3, v.miza2());
+        assertEquals(v.ime1(), v.priimek1());
+        assertEquals(0, v.minutOdKlica());
+        assertTrue(v.igre().isEmpty());
+
+        assertTrue(naprave.dvorana(idTurnir).zasedeneDrugje().isEmpty());
+        assertEquals(List.of(2, 3), naprave.dvorana(idDrugega).zasedeneDrugje());
+        assertEquals(4, naprave.dvorana(idDrugega).steviloMiz());
     }
 
     @Test

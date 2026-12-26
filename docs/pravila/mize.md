@@ -555,8 +555,19 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   isto stikalo; če prideta hkrati, gong zazveni 0,8 s za piskom.
 - **Gledalec**: `GET /api/v1/turnirji/{id}/v-zivo` (javno, brez kartonov in
   časovnikov; strežnik ga za vse gledalce izračuna enkrat na 2 s, brskalnik ga sme hraniti
-  še 3 s), blok `ZdajNaMizah` na strani turnirja (namizje in telefon) in izid v živo
+  še 3 s), zavihek `ZdajNaMizah` na strani turnirja (namizje in telefon) in izid v živo
   v `TekmeSeznam` in `TekmaKartica` (kontekst `VZivoKontekst` na strani dogodka).
+- **Zavihek »Zdaj na mizah« (predaja `design_handoff_zdaj_na_mizah`, 26. 12. 2026, DESIGN.md
+  5n)** stoji pod dogodki in je ob vsakem obisku zaprt; odprt kaže dvorano z vsemi mizami
+  (`Dvorana`), dotik mizo poveča v semafor (`VelikaMiza`). Pravila so v
+  `pomozno/zdajNaMizah.ts`. Tekma na listku nikoli ne dobi `igraSe`, zato je »na mizo!«
+  (zelena) samo prvih `MEJA_POKLICANE_MIN` = 5 minut po klicu, potem »brez izida« (modra).
+  Minute računa strežnik (`minutOdKlica`), ker ura klica v brskalniku ni zanesljiva. Nova
+  točka se samo zamenja, brez animacije (odločitev lastnika).
+- **Mize dvorane za gledalca**: `GET /api/v1/turnirji/{id}/dvorana` (javno, predpomnjen kot
+  `v-zivo`, vprašan samo pri odprtem zavihku) vrne število miz, izklopljene in tiste, na
+  katerih igra drug turnir skupnih miz: **samo številke**, brez imen in podatkov drugega
+  turnirja. Poti ne daj pod `/mize/**`, ta je samo za organizatorja.
 - Še ni: prikaz poteka na telefonski različici strani Mize, lokalni strežnik v dvorani brez
   interneta.
 

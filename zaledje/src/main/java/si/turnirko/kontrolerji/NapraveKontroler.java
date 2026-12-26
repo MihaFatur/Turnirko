@@ -4,7 +4,7 @@
    (izjema od »gost sme samo GET«, PRODUCT.md): pravico da koda povezave, ki jo
    organizator pokaze kot QR, nato zeton naprave. Zeton gre vedno v telesu zahteve,
    nikoli v naslovu. Kodo in odklop naprave zahteva organizator (pot pod /mize/**,
-   VarnostneNastavitve). Tekme v zivo so javne. */
+   VarnostneNastavitve). Tekme v zivo in mize dvorane so javne. */
 package si.turnirko.kontrolerji;
 
 import java.time.Duration;
@@ -112,5 +112,13 @@ public class NapraveKontroler {
     public ResponseEntity<List<NapravaDto.VZivo>> vZivo(@PathVariable Long id) {
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(3, TimeUnit.SECONDS).cachePublic())
                 .body(predpomnilnik.vrniKratko("v-zivo:" + id, V_ZIVO_VELJA, () -> storitev.vZivo(id)));
+    }
+
+    /* Mize dvorane ob tekmah v zivo. Pot namenoma ni pod /mize/**: tam jo
+       VarnostneNastavitve zapre, gledalec pa ni prijavljen. */
+    @GetMapping("/api/v1/turnirji/{id}/dvorana")
+    public ResponseEntity<NapravaDto.Dvorana> dvorana(@PathVariable Long id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(3, TimeUnit.SECONDS).cachePublic())
+                .body(predpomnilnik.vrniKratko("dvorana:" + id, V_ZIVO_VELJA, () -> storitev.dvorana(id)));
     }
 }

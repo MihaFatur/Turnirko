@@ -358,7 +358,7 @@ export const REZULTATI: Clanek[] = [
           'Miza brez povezane naprave ima oznako **Brez naprave**; ob klicu na tako mizo je kljukica **Natisni listek** že vklopljena. Vlečenje in **Pokliči vse predloge** ne tiskata.',
           '**Naprava brez povezave** pomeni, da se tablica dlje ni oglasila. Sodnik lahko igra naprej: vse, kar vpiše, ostane na napravi in odide, ko je povezava nazaj. Če tablici zmanjka baterije, pri mizi pritisni **Zamenjaj napravo** in poveži drugo; nadaljuje tam, kjer je strežnik nazadnje dobil podatke.',
           'V oknu **Naprave** pri vsaki mizi vidiš odstotek baterije in ali se tablica polni. Od 20 % navzdol je rdeč: prinesi polnilnik ali zunanjo baterijo. Sodnik svoj odstotek vidi ob uri, ko čaka na tekmo. Odstotek poznajo tablice in telefoni z Androidom in brskalnikom Chrome; pri iPhonu in Firefoxu ga ni.',
-          'Gledalci na strani turnirja vidijo blok **Zdaj na mizah** in izid v živo pri tekmi v skupini in mreži.',
+          'Gledalci na strani turnirja pod dogodki odprejo **Zdaj na mizah**: dvorano z vsemi mizami, izidi v živo in iskanjem igralca. Tekma na papirnatem listku je na dvorani vidna, a brez izida; prvih pet minut po klicu je njena miza zelena. Izid v živo vidijo tudi pri tekmi v skupini in mreži.',
           'V dvorani potrebuješ internet za vse naprave (mobilni usmerjevalnik).',
         ],
       },

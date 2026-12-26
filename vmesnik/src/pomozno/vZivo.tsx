@@ -1,11 +1,11 @@
 /* Tekme v živo za gledalce (digitalno vodenje, V81): nizi in točke, ki jih sodnik vpisuje
-   na napravi mize. Odločitev lastnika 29. 11. 2026: gledalec vidi blok »Zdaj na mizah« na
-   vrhu turnirja in izid v živo pri tekmi v skupini oz. mreži. Strežnik odgovor predpomni
+   na napravi mize. Odločitev lastnika 29. 11. 2026: gledalec vidi blok »Zdaj na mizah« pod
+   dogodki turnirja in izid v živo pri tekmi v skupini oz. mreži. Strežnik odgovor predpomni
    3 s; stran sprašuje na 5 s samo, dokler turnir teče. */
 import { createContext, useContext, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
-import type { TekmaVZivoDto } from '../api/tipi'
+import type { DvoranaDto, TekmaVZivoDto } from '../api/tipi'
 import { mizeApi } from '../api/zahteve'
 import { dobljeni } from './naprava'
 
@@ -19,6 +19,18 @@ export function useVZivo(idTurnir: number | null | undefined, vTeku: boolean): T
     refetchInterval: OSVEZEVANJE_V_ZIVO_MS,
   })
   return poizvedba.data ?? []
+}
+
+/* Mize dvorane za tloris: samo dokler gledalec gleda odprt zavihek. null = še ni znano ali
+   strežnik ni odgovoril; tloris takrat pokaže samo mize s tekmami. */
+export function useDvorana(idTurnir: number, odprt: boolean): DvoranaDto | null {
+  const poizvedba = useQuery({
+    queryKey: ['turnir', idTurnir, 'dvorana'],
+    queryFn: () => mizeApi.dvorana(idTurnir),
+    enabled: odprt,
+    refetchInterval: OSVEZEVANJE_V_ZIVO_MS,
+  })
+  return poizvedba.data ?? null
 }
 
 export const VZivoKontekst = createContext<Map<number, TekmaVZivoDto>>(new Map())

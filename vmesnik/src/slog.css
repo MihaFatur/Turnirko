@@ -40391,91 +40391,8 @@ a.mize-okno__gumb {
 }
 
 /* ---------- Gledalec: tekme v živo (naprave na mizah, V81, 29. 11. 2026) ----------
-   Blok »Zdaj na mizah« na strani turnirja in izid v živo pri tekmi v seznamu in mreži.
+   Izid v živo pri tekmi v seznamu in mreži; blok »Zdaj na mizah« ima svoj razdelek na koncu.
    Modra pomeni podatek, ki se pravkar spreminja (izid v živo); končan izid ostane črn. */
-
-.zdaj-na-mizah {
-  margin: 0 0 var(--r6);
-}
-
-.zdaj-na-mizah__seznam {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 3px solid var(--barva-crnilo);
-}
-
-.zdaj-na-mizah__vrstica {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--barva-crta);
-}
-
-.zdaj-na-mizah__miza {
-  font: 800 32px / 1 var(--pisava-display);
-  letter-spacing: -0.03em;
-}
-
-.zdaj-na-mizah__tekma {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.zdaj-na-mizah__imena {
-  font-size: var(--tip-vrstica);
-  font-weight: 600;
-}
-
-.zdaj-na-mizah__servis::after {
-  content: ' •';
-  color: var(--barva-glavna);
-}
-
-.zdaj-na-mizah__del {
-  font: 500 12px / 1.3 var(--pisava-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--barva-crnilo-3);
-  text-decoration: none;
-}
-
-.zdaj-na-mizah__izid {
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: baseline;
-  justify-items: end;
-  gap: 2px 12px;
-}
-
-.zdaj-na-mizah__nizi {
-  font: 800 32px / 1 var(--pisava-display);
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-
-.zdaj-na-mizah__tocke {
-  font: 600 20px / 1 var(--pisava-mono);
-  color: var(--barva-glavna-tekst);
-  font-variant-numeric: tabular-nums;
-}
-
-.zdaj-na-mizah__potek {
-  grid-column: 1 / -1;
-  font: 500 12px / 1.3 var(--pisava-mono);
-  color: var(--barva-crnilo-3);
-}
-
-.zdaj-na-mizah__poklicana {
-  font: 500 12px / 1.3 var(--pisava-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--barva-crnilo-3);
-}
 
 .tekma__nizi--v-zivo {
   display: inline-flex;
@@ -40487,30 +40404,6 @@ a.mize-okno__gumb {
 .tekma__tocke-v-zivo {
   font: 500 12px / 1 var(--pisava-mono);
   font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 640px) {
-  .zdaj-na-mizah {
-    margin: 0 16px var(--r4);
-  }
-
-  .zdaj-na-mizah__vrstica {
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-    gap: 10px;
-  }
-
-  .zdaj-na-mizah__miza,
-  .zdaj-na-mizah__nizi {
-    font-size: 24px;
-  }
-
-  .zdaj-na-mizah__imena {
-    font-size: 15px;
-  }
-
-  .zdaj-na-mizah__tocke {
-    font-size: 16px;
-  }
 }
 
 /* ---------- Naprava mize: zaklep tablice (V82, 7. 12. 2026) ----------
@@ -40974,12 +40867,6 @@ html.np-zaklenjeno body {
   border-color: var(--barva-negativna-tekst);
   background: var(--barva-negativna-tekst);
   color: var(--barva-na-negativni);
-}
-
-/* Gledalec: ekipno srečanje v bloku »Zdaj na mizah« (V82): dobljene tekme, pod njimi
-   tekme, ki se igrajo, vsaka v svoji vrstici. */
-.zdaj-na-mizah__izid--ekipno {
-  grid-template-columns: auto;
 }
 
 /* ---------- Naprava mize: Listek (predlog 3a, 8. 12. 2026) ----------
@@ -46176,5 +46063,814 @@ a.matrika__ime:hover {
 
   .turnir-glava__dejanja .gumb {
     min-height: 48px;
+  }
+}
+
+/* ============================================================
+   Zdaj na mizah: zavihek, dvorana in povečana miza (DESIGN.md 5n)
+   Predaja design_handoff_zdaj_na_mizah. Tloris za gledalca ni organizatorjev (.mize*):
+   ta je moder, oni je črn.
+   ============================================================ */
+
+/* --- Zavihek --- */
+.zdaj-na-mizah__naslov {
+  margin: 0;
+  border-top: 3px solid var(--barva-crnilo);
+  border-bottom: 1px solid var(--barva-crta);
+}
+
+.zdaj-na-mizah--odprt .zdaj-na-mizah__naslov {
+  border-bottom-color: transparent;
+}
+
+.zdaj-na-mizah__preklop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--r2);
+  width: 100%;
+  min-height: 72px;
+  padding: 14px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--barva-crnilo);
+  font: inherit;
+  letter-spacing: normal;
+  text-align: left;
+  cursor: pointer;
+}
+
+.zdaj-na-mizah__napis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px var(--r3);
+}
+
+.zdaj-na-mizah__ime {
+  font: 800 var(--tip-h2) / 1 var(--pisava-display);
+  letter-spacing: -0.03em;
+}
+
+.zdaj-na-mizah__povzetek {
+  font: 400 var(--tip-telo) / 1.3 var(--pisava-telo);
+  letter-spacing: normal;
+  color: var(--barva-crnilo-3);
+}
+
+.zdaj-na-mizah__puscica {
+  flex: none;
+  transition: transform 200ms;
+}
+
+.zdaj-na-mizah--odprt .zdaj-na-mizah__puscica {
+  transform: rotate(180deg);
+}
+
+/* --- Iskanje igralca --- */
+.zdaj-na-mizah__iskanje {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--r1) var(--r4);
+  padding: 4px 0 20px;
+}
+
+.zdaj-na-mizah__polje {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 1 380px;
+  min-width: 260px;
+  border-bottom: 2px solid var(--barva-crnilo);
+  cursor: text;
+}
+
+.zdaj-na-mizah__polje:focus-within {
+  border-bottom-color: var(--barva-glavna);
+  box-shadow: 0 2px 0 0 var(--barva-glavna);
+}
+
+.zdaj-na-mizah__polje svg {
+  flex: none;
+}
+
+.zdaj-na-mizah__polje input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--barva-crnilo);
+  font: 500 20px / 1 var(--pisava-telo);
+}
+
+.zdaj-na-mizah__polje input:focus,
+.zdaj-na-mizah__polje input:focus-visible {
+  outline: none;
+}
+
+.zdaj-na-mizah__polje input::placeholder {
+  color: var(--barva-crnilo-4);
+  font-weight: 400;
+}
+
+.zdaj-na-mizah__zadetek {
+  margin: 0;
+  font-size: 18px;
+  color: var(--barva-crnilo-2);
+}
+
+/* --- Dvorana --- */
+.dvorana {
+  position: relative;
+  overflow: hidden;
+  border: 3px solid var(--barva-crnilo);
+  border-radius: 12px;
+  background: var(--barva-polnilo);
+}
+
+/* Povečana miza rabi prostor tudi v dvorani z eno samo vrsto miz. */
+.dvorana--odprta {
+  min-height: 640px;
+}
+
+.dvorana__mize {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 32px 28px;
+  margin: 0;
+  padding: 28px 32px 36px;
+  list-style: none;
+}
+
+/* Skrita šele, ko povečana miza prekrije dvorano; ob zapiranju takoj spet vidna. */
+.dvorana--odprta .dvorana__mize {
+  visibility: hidden;
+  transition: visibility 0s 380ms;
+}
+
+.dvorana--zapira .dvorana__mize {
+  visibility: visible;
+  transition: none;
+}
+
+.dvorana__mesto--zatemnjeno {
+  opacity: 0.2;
+}
+
+.dvorana__gumb,
+.dvorana__prazno {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--barva-crnilo);
+  font: 400 15px / 1.2 var(--pisava-telo);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.dvorana__gumb {
+  text-align: center;
+  cursor: pointer;
+}
+
+.dvorana__glava {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--r1);
+  width: 100%;
+}
+
+.dvorana__stevilka {
+  font: 800 22px / 1 var(--pisava-display);
+}
+
+.dvorana__opomba {
+  color: var(--barva-crnilo-3);
+  text-align: right;
+}
+
+.dvorana__gumb--poklicana .dvorana__opomba {
+  color: var(--barva-crnilo);
+  font-weight: 700;
+}
+
+.dvorana__miza {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 55% 45%;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  padding: 6px;
+  border-radius: 4px;
+  background: var(--barva-glavna-polna);
+  color: var(--barva-na-glavni);
+}
+
+/* Bela črta mize. */
+.dvorana__miza::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid currentColor;
+  pointer-events: none;
+}
+
+/* Mreža. */
+.dvorana__miza::after {
+  content: '';
+  position: absolute;
+  inset: -6px auto -6px calc(50% - 1.5px);
+  width: 3px;
+  background: var(--barva-crnilo);
+}
+
+.dvorana__igralec {
+  padding: 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.dvorana__tocke {
+  font: 600 18px / 1 var(--pisava-mono);
+}
+
+/* Miza brez točk: imeni čez vso višino. */
+.dvorana__gumb--brez-tock .dvorana__miza {
+  grid-template-rows: 100%;
+}
+
+.dvorana__gumb--poklicana .dvorana__miza {
+  background: var(--barva-poudarek-srednje);
+  color: var(--barva-crnilo);
+}
+
+.dvorana__gumb--poklicana .dvorana__miza::before {
+  border-color: var(--barva-poudarek-tekst);
+}
+
+.dvorana__prazno .dvorana__stevilka {
+  color: var(--barva-crnilo-3);
+}
+
+.dvorana__obris {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  border: 1px solid var(--barva-crnilo-5);
+  border-radius: 4px;
+}
+
+.dvorana__prazno--drugje .dvorana__obris {
+  background: var(--barva-crnilo-5);
+}
+
+.dvorana__prazno--izklopljena .dvorana__obris {
+  border-style: dashed;
+}
+
+/* --- Povečana miza (semafor čez celo dvorano) --- */
+.velika-miza {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--barva-glavna-polna);
+  color: var(--barva-na-glavni);
+}
+
+.velika-miza--poklicana {
+  background: var(--barva-poudarek-srednje);
+  color: var(--barva-crnilo);
+}
+
+/* Bela črta mize. */
+.velika-miza::before {
+  content: '';
+  position: absolute;
+  inset: 16px;
+  border: 3px solid currentColor;
+  pointer-events: none;
+}
+
+.velika-miza--poklicana::before {
+  border-color: var(--barva-poudarek-tekst);
+}
+
+/* Mreža. */
+.velika-miza::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(50% - 4px);
+  width: 8px;
+  background: var(--barva-crnilo);
+}
+
+.velika-miza__glava {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 36px 40px 0;
+}
+
+.velika-miza__naslov {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.velika-miza__stevilka {
+  font: 800 36px / 1 var(--pisava-display);
+  letter-spacing: -0.03em;
+}
+
+.velika-miza__del {
+  color: inherit;
+  font-size: 16px;
+  line-height: 1.25;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.velika-miza__gumbi {
+  display: flex;
+  flex: none;
+  gap: var(--r1);
+}
+
+.velika-miza__gumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 48px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  background: var(--barva-glavna-polna);
+  color: var(--barva-na-glavni);
+  font: 700 17px / 1 var(--pisava-telo);
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.velika-miza--poklicana .velika-miza__gumb {
+  background: var(--barva-poudarek-srednje);
+  color: var(--barva-crnilo);
+}
+
+.velika-miza .velika-miza__gumb--zapri {
+  width: auto;
+  padding: 0 18px;
+  border-color: var(--barva-crnilo);
+  background: var(--barva-crnilo);
+  color: var(--barva-bela);
+}
+
+/* Modra obroba fokusa se na modri mizi ne vidi. */
+.velika-miza :focus-visible {
+  outline: 3px solid var(--barva-bela);
+  outline-offset: 2px;
+}
+
+.velika-miza--poklicana :focus-visible {
+  outline-color: var(--barva-crnilo);
+}
+
+.velika-miza__telo {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px minmax(0, 1fr);
+  padding: 0 19px 19px;
+}
+
+.velika-miza__stran {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: center;
+}
+
+.velika-miza__igralec {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 150px;
+  padding: 8px 20px;
+  border-bottom: 2px solid var(--barva-glavna-svetla);
+}
+
+.velika-miza__ime {
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+.velika-miza__priimek {
+  font: 800 60px / 1 var(--pisava-display);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+/* Dvojice in ekipe: v eni polovici je več besedila. */
+.velika-miza__priimek--dolg {
+  font-size: 44px;
+}
+
+.velika-miza--brez-izida .velika-miza__igralec {
+  flex: 1;
+  border-bottom: 0;
+}
+
+.velika-miza__izid {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.velika-miza__stevilo {
+  font: 800 270px / 0.82 var(--pisava-display);
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.velika-miza__servis {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+}
+
+.velika-miza__servis--ja::before {
+  content: '';
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* --- Listek na mreži --- */
+.velika-miza__listek {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-sizing: border-box;
+  padding: 24px 22px;
+  background: var(--barva-papir);
+  color: var(--barva-crnilo);
+}
+
+.velika-miza__povzetek {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+
+.velika-miza__oznaka {
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--barva-crnilo-3);
+}
+
+.velika-miza__nizi {
+  font: 800 56px / 1 var(--pisava-display);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.velika-miza__opomba {
+  font-size: 17px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.velika-miza__potek {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r1);
+  margin: 0;
+  padding: 16px 0 0;
+  border-top: 3px solid var(--barva-crnilo);
+  list-style: none;
+}
+
+.velika-miza__potek:only-child {
+  flex: 1;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.velika-miza__potek li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.velika-miza__niz {
+  display: grid;
+  grid-template-columns: 28px 16px 28px;
+  font: 400 20px / 1.2 var(--pisava-mono);
+  text-align: center;
+}
+
+.velika-miza__niz b {
+  font-weight: 600;
+}
+
+.velika-miza__igre {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.velika-miza__igre li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.velika-miza__igre li + li {
+  padding-top: 12px;
+  border-top: 1px solid var(--barva-crnilo);
+}
+
+.velika-miza__igre strong {
+  font-size: 19px;
+  line-height: 1.2;
+}
+
+/* --- Tablica: štiri mize v vrsti --- */
+@media (max-width: 1100px) {
+  .dvorana__mize {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px 20px;
+    padding: 24px;
+  }
+
+  .dvorana__igralec {
+    padding: 0 1px;
+    font-size: 14px;
+  }
+
+  .velika-miza__telo {
+    grid-template-columns: minmax(0, 1fr) 208px minmax(0, 1fr);
+  }
+
+  .velika-miza__listek {
+    padding: 20px 16px;
+  }
+
+  .velika-miza__priimek {
+    font-size: 40px;
+  }
+
+  .velika-miza__priimek--dolg {
+    font-size: 32px;
+  }
+
+  .velika-miza__stevilo {
+    font-size: 180px;
+  }
+}
+
+/* --- Ozka tablica in ležeč telefon: tri mize v vrsti --- */
+@media (max-width: 767px) {
+  .dvorana__mize {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* --- Telefon: tri mize v vrsti, imeni ena pod drugo, brez točk --- */
+@media (max-width: 640px) {
+  /* scroll-padding-top glave telefona ne pozna (--visina-glave je samo namizna). */
+  .zdaj-na-mizah,
+  .dvorana {
+    scroll-margin-top: var(--visina-glave-telefon, 0px);
+  }
+
+  .zdaj-na-mizah__ime {
+    font-size: var(--tip-h3);
+  }
+
+  .zdaj-na-mizah__polje {
+    flex-basis: 100%;
+  }
+
+  .dvorana--odprta {
+    min-height: 600px;
+  }
+
+  .dvorana__mize {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .dvorana__gumb,
+  .dvorana__prazno {
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    height: 76px;
+    padding: 0 7px;
+    font-size: 14px;
+    text-align: left;
+    overflow: hidden;
+  }
+
+  .dvorana__gumb {
+    background: var(--barva-glavna-polna);
+    color: var(--barva-na-glavni);
+  }
+
+  .dvorana__gumb--poklicana {
+    background: var(--barva-poudarek-srednje);
+    color: var(--barva-crnilo);
+  }
+
+  .dvorana__stevilka {
+    font-size: 17px;
+  }
+
+  .dvorana__gumb .dvorana__opomba,
+  .dvorana__tocke,
+  .dvorana__obris,
+  .dvorana__miza::before,
+  .dvorana__miza::after {
+    display: none;
+  }
+
+  .dvorana__gumb .dvorana__miza {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    aspect-ratio: auto;
+    padding: 0;
+    background: none;
+    color: inherit;
+  }
+
+  .dvorana__igralec {
+    padding: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dvorana__prazno {
+    border: 1px solid var(--barva-crnilo-5);
+  }
+
+  .dvorana__prazno .dvorana__glava {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .dvorana__prazno .dvorana__opomba {
+    text-align: left;
+  }
+
+  .dvorana__prazno--drugje {
+    background: var(--barva-crnilo-5);
+  }
+
+  .dvorana__prazno--drugje .dvorana__stevilka,
+  .dvorana__prazno--drugje .dvorana__opomba {
+    color: var(--barva-crnilo);
+  }
+
+  .dvorana__prazno--izklopljena {
+    border-style: dashed;
+  }
+
+  .velika-miza::before {
+    inset: 8px;
+  }
+
+  .velika-miza::after {
+    top: 96px;
+    bottom: 24px;
+  }
+
+  .velika-miza__glava {
+    padding: 20px 20px 0;
+  }
+
+  .velika-miza__stevilka {
+    font-size: 26px;
+  }
+
+  .velika-miza .velika-miza__gumb--zapri {
+    width: 48px;
+    padding: 0;
+  }
+
+  .velika-miza__gumb-napis {
+    display: none;
+  }
+
+  .velika-miza__telo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding: 0 11px 11px;
+  }
+
+  .velika-miza__listek {
+    grid-column: 1 / -1;
+    order: 3;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--r2);
+    padding: 14px 16px;
+  }
+
+  .velika-miza__listek--igre {
+    display: block;
+  }
+
+  .velika-miza__povzetek,
+  .velika-miza__opomba {
+    text-align: left;
+  }
+
+  .velika-miza__nizi {
+    font-size: 36px;
+  }
+
+  .velika-miza__potek {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .velika-miza__igralec {
+    min-height: 104px;
+    padding: 6px 12px;
+  }
+
+  .velika-miza__ime {
+    font-size: 18px;
+  }
+
+  .velika-miza__priimek {
+    font-size: 27px;
+  }
+
+  .velika-miza__priimek--dolg {
+    font-size: 21px;
+  }
+
+  .velika-miza__izid {
+    gap: 14px;
+    font-size: 16px;
+  }
+
+  .velika-miza__stevilo {
+    font-size: 104px;
   }
 }

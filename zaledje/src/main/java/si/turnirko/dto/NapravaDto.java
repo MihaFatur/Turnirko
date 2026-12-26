@@ -109,12 +109,22 @@ public final class NapravaDto {
 
     /* Tekma v igri za gledalce (javno): miza, imena, nizi in tocke iz poteka. Pri
        ekipnem srecanju (V82) sta imeni ekipi, dobljene1/2 dobljene tekme in igre tekme
-       srecanja, ki se zdaj igrajo (nizi pri tekmi turnirja so tedaj prazni). */
+       srecanja, ki se zdaj igrajo (nizi pri tekmi turnirja so tedaj prazni).
+       miza2 = druga miza ekipnega srecanja (sicer null): brez nje bi bila v dvorani
+       videti prosta. priimek1/2 je kratko ime za mizo v dvorani (»Kokalj/Logar«, ime
+       ekipe). minutOdKlica = cele minute od klica (null = klica ni): steje jih streznik,
+       ker tece v UTC in brskalnik iz poklicanaOb ure klica ne more zanesljivo prebrati. */
     public record VZivo(Long idTekme, Long idDogodka, String kategorija, String del, Integer miza,
-                        String ime1, String ime2, List<NizVnos> nizi, NizVnos tocke, Integer servis,
-                        boolean igraSe, LocalDateTime poklicanaOb, Integer dobljene1, Integer dobljene2,
-                        List<IgraVZivo> igre) {}
+                        Integer miza2, String ime1, String ime2, String priimek1, String priimek2,
+                        List<NizVnos> nizi, NizVnos tocke, Integer servis,
+                        boolean igraSe, LocalDateTime poklicanaOb, Integer minutOdKlica,
+                        Integer dobljene1, Integer dobljene2, List<IgraVZivo> igre) {}
 
     public record IgraVZivo(int miza, String oznaka, String ime1, String ime2, List<NizVnos> nizi,
                             NizVnos tocke, Integer servis) {}
+
+    /* Mize dvorane za gledalce (javno): brez imen in podatkov drugih turnirjev. steviloMiz
+       (null = mize niso nastavljene) in izklopljeneMize sta nastavitvi skupnih miz (V78),
+       zasedeneDrugje so mize, na katerih zdaj igra drug turnir istih miz. */
+    public record Dvorana(Integer steviloMiz, List<Integer> izklopljeneMize, List<Integer> zasedeneDrugje) {}
 }

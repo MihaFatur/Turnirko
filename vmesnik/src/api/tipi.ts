@@ -4148,9 +4148,14 @@ export interface TekmaVZivoDto {
   idDogodka: number
   kategorija: string
   del: string
+  /* ekipno srečanje se igra na dveh mizah (miza2), sicer je druga null */
   miza: number | null
+  miza2: number | null
   ime1: string | null
   ime2: string | null
+  /* na mizi: »Novak«, pri dvojicah »Kokalj/Logar«, pri ekipi njeno ime */
+  priimek1: string | null
+  priimek2: string | null
   nizi: NizVnos[]
   tocke: NizVnos | null
   /* kdo servira zdaj (samo pri štetju točk) */
@@ -4158,6 +4163,8 @@ export interface TekmaVZivoDto {
   /* sodnik je začel (ogrevanje ali prvi vpis) */
   igraSe: boolean
   poklicanaOb: string | null
+  /* cele minute od klica po uri strežnika; null = tekma ni bila poklicana */
+  minutOdKlica: number | null
   /* ekipno srečanje (V82): dobljene tekme in tekme, ki se zdaj igrajo (sicer null) */
   dobljene1: number | null
   dobljene2: number | null
@@ -4172,6 +4179,15 @@ export interface IgraVZivoDto {
   nizi: NizVnos[]
   tocke: NizVnos | null
   servis: 1 | 2 | null
+}
+
+/* Mize dvorane za gledalce (javno): brez imen in podatkov drugih turnirjev. */
+export interface DvoranaDto {
+  /* null = organizator števila miz ni vpisal */
+  steviloMiz: number | null
+  izklopljeneMize: number[]
+  /* mize, na katerih zdaj igra drug turnir istih miz (V78) */
+  zasedeneDrugje: number[]
 }
 
 export interface KlicTekmeVnos {

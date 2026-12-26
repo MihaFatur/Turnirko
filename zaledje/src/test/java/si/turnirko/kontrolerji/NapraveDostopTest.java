@@ -2,15 +2,20 @@
 
    Naprava ni prijavljena: POST na /naprava/{povezi,stanje,potek,konec} je odprt, pravico
    da koda oz. zeton v telesu (NapraveStoritev). Druge metode in poti pod /naprava so
-   zaprte. Kodo naprave zahteva samo organizator (pot pod /mize/**). Tekme v zivo so javne.
-   Test ne pise v bazo (neveljavni zetoni, neobstojec turnir). */
+   zaprte. Kodo naprave zahteva samo organizator (pot pod /mize/**). Tekme v zivo in mize
+   dvorane so javne, stran Mize istega turnirja ni. Test v bazo ne zapise nicesar trajnega
+   (neveljavni zetoni, neobstojec turnir; edini turnir je v razveljavljeni transakciji). */
 package si.turnirko.kontrolerji;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
+import java.util.List;
 
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
@@ -18,7 +23,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import si.turnirko.modeli.RavenTekmovanja;
+import si.turnirko.modeli.Turnir;
+import si.turnirko.repozitoriji.TurnirRepozitorij;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -26,6 +37,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class NapraveDostopTest {
 
     @Autowired MockMvc mockMvc;
+    @Autowired TurnirRepozitorij turnirRepozitorij;
 
     @Test
     void napravaBrezPrijaveSamoSZetonom() throws Exception {
@@ -79,5 +91,25 @@ class NapraveDostopTest {
     void tekmeVZivoSoJavne() throws Exception {
         // neobstojec turnir: 404 (pot je javna), ne 401
         mockMvc.perform(get("/api/v1/turnirji/999999999/v-zivo")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/turnirji/999999999/dvorana")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @Transactional
+    void gostDobiMizeDvoraneStraniMizePaNe() throws Exception {
+        Turnir turnir = new Turnir();
+        turnir.setIme("Turnir z dvorano");
+        turnir.setDatumZacetka(LocalDate.now());
+        turnir.setRaven(RavenTekmovanja.URADNO);
+        turnir.setSteviloMiz(12);
+        turnir.setIzklopljeneMize(List.of(10));
+        Long id = turnirRepozitorij.saveAndFlush(turnir).getId();
+
+        mockMvc.perform(get("/api/v1/turnirji/" + id + "/dvorana"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", Matchers.containsString("max-age=3")))
+                .andExpect(content().json("{\"steviloMiz\":12,\"izklopljeneMize\":[10],\"zasedeneDrugje\":[]}",
+                        JsonCompareMode.STRICT));
+        mockMvc.perform(get("/api/v1/turnirji/" + id + "/mize")).andExpect(status().isUnauthorized());
     }
 }

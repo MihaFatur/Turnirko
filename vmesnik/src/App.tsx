@@ -187,6 +187,7 @@ const DiagnozaBranjaPosnetek = import.meta.env.DEV ? lazy(() => import('./dev/Di
 const NapravaListekPosnetki = import.meta.env.DEV ? lazy(() => import('./dev/NapravaListekPosnetki')) : null
 const SkupinePosnetki = import.meta.env.DEV ? lazy(() => import('./dev/SkupinePosnetki')) : null
 const GlavaTurnirjaPosnetki = import.meta.env.DEV ? lazy(() => import('./dev/GlavaTurnirjaPosnetki')) : null
+const ZdajNaMizahPosnetki = import.meta.env.DEV ? lazy(() => import('./dev/ZdajNaMizahPosnetki')) : null
 
 export function App() {
   useDrsenjeNaVrh()
@@ -306,6 +307,7 @@ export function App() {
         {MizePosnetki && <Route path="/dev/mize/:id" element={<Suspense fallback={null}><MizePosnetki /></Suspense>} />}
         {SkupinePosnetki && <Route path="/dev/skupine" element={<Suspense fallback={null}><SkupinePosnetki /></Suspense>} />}
         {GlavaTurnirjaPosnetki && <Route path="/dev/glava-turnirja/*" element={<Suspense fallback={null}><GlavaTurnirjaPosnetki /></Suspense>} />}
+        {ZdajNaMizahPosnetki && <Route path="/dev/zdaj-na-mizah/*" element={<Suspense fallback={null}><ZdajNaMizahPosnetki /></Suspense>} />}
         <Route index element={<DomacaStran />} />
         <Route path="/turnirji" element={<TurnirjiStran />} />
         <Route path="/turnirji/:id" element={<TurnirStran />} />

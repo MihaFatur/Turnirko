@@ -55,6 +55,7 @@ import type {
   DomovTurnirDto,
   ObvestilaDto,
   DvobojDto,
+  DvoranaDto,
   EkipaDto,
   EkipaImeVnos,
   EkipaVnos,
@@ -359,6 +360,8 @@ export const mizeApi = {
     api.objavi<void>(`/turnirji/${idTurnir}/mize/${miza}/naprava/ni-prisel`, { idTekme, odlocitev }),
   /* Tekme v igri z nizi in točkami z naprav (javno, za gledalce). */
   vZivo: (idTurnir: number) => api.vrni<TekmaVZivoDto[]>(`/turnirji/${idTurnir}/v-zivo`),
+  /* Mize dvorane (javno): koliko jih je in na katerih ta hip ne more igrati ta turnir. */
+  dvorana: (idTurnir: number) => api.vrni<DvoranaDto>(`/turnirji/${idTurnir}/dvorana`),
 }
 
 /* Časovna meja zahtev naprave: na slabem Wi-Fi zahteva brez meje visi več minut in medtem

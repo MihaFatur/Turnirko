@@ -726,7 +726,7 @@ public class MizeStoritev {
         return osebe;
     }
 
-    private static List<Integer> mizeTekme(Tekma t) {
+    static List<Integer> mizeTekme(Tekma t) {
         List<Integer> mize = new ArrayList<>(2);
         if (t.getMiza() != null) mize.add(t.getMiza());
         if (t.getMiza2() != null) mize.add(t.getMiza2());

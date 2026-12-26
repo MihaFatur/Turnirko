@@ -439,6 +439,7 @@ Trdo prepovedano; nič od tega ne sme priti v vmesnik.
    ozkem stolpcu, vsebina listka za tisk.
 4. **Zaobljeni vogali.** `border-radius` je `0` povsod. Brez izjem — tudi
    gumbi, polja, značke in modalna okna so pravokotni.
+   *Izjema: dvorana in povečana miza »Zdaj na mizah«, razdelek 5n.*
 5. **Vijolični ali indigo gradient na belem** (in gradienti kot podlaga nasploh).
 6. **Generične pisave** iz seznama v razdelku 1.
 7. **Pilulasti gumbi in značke** (`border-radius: 999px`).
@@ -459,7 +460,8 @@ Trdo prepovedano; nič od tega ne sme priti v vmesnik.
    tretja: risbe v oglasu »Igralec Premium«, razdelek 5c; četrta: isti lik s
    tablo na strani »Kako deluje« (`/o-ratingu`), razdelek 5d.*
    *Peta izjema (ikona): okrogel gumb »?« pomoči za organizatorje, razdelek 5j.
-   Šesta: lupa in puščica na strani Lestvica, razdelek 5m.*
+   Šesta: lupa in puščica na strani Lestvica, razdelek 5m. Sedma: lupa, puščice in križec
+   v »Zdaj na mizah«, razdelek 5n.*
 10. **`color: inherit` na obarvani podlagi** — barvo besedila zapiši izrecno.
 11. **Novi razredi za obstoječ vzorec.** Najprej poglej razdelek 4.
 12. **Animacije stanja »zaradi lepšega«.** Dovoljen je samo `transition` barve
@@ -473,7 +475,8 @@ Trdo prepovedano; nič od tega ne sme priti v vmesnik.
     oglas »Igralec Premium«, razdelek 5c. Četrta: animirani grafi in lik na
     strani »Kako deluje«, razdelek 5d. Peta: uvodna animacija ob prvem
     nalaganju, razdelek 5e. Šesta: izkaznica »Moji igralci«, razdelek 5g.
-    Sedma: stopničke končne razvrstitve, razdelek 5h.*
+    Sedma: stopničke končne razvrstitve, razdelek 5h. Osma: povečana miza in puščica
+    zavihka »Zdaj na mizah«, razdelek 5n.*
 
 ### 5b. Izjema: maskota »Igralec Premium«
 
@@ -979,6 +982,18 @@ razredi `.enanaena*` in `.vrv*`. Izjema velja samo tu:
    Ploščica izida v sklopu je povezava na stran para (ob prehodu podčrtana).
 
 Drugih izjem ni: brez zaobljenih robov, senc in animacij. Pod 1101 px velja telefonska oblika vrvi.
+
+### 5n. Izjema: Zdaj na mizah (december 2026)
+
+Odločitev lastnika (predaja `design_handoff_zdaj_na_mizah`). Velja samo za ta blok na strani turnirja:
+
+1. **Risba mize**: modra ploskev, bela črta, mreža. Okvir dvorane ima polmer 12 px, mize in gumbi na povečani mizi 4 px, žogica servisa je krog.
+2. **Gibanje**: samo povečanje (380 ms) in pomanjšanje (240 ms) mize ter zasuk puščice zavihka (200 ms). **Nova točka se nikoli ne animira.**
+3. **Ikone**: lupa, puščica zavihka, puščici in križec na povečani mizi, vse z `aria-label` ali ob besedi.
+4. **Sredinska poravnava** na mizi, ker igralca stojita vsak na svoji strani mreže.
+5. **Povzetek ob naslovu je Karla 17 px**, ne mono verzalke.
+
+Zelena miza pomeni poklicano tekmo, modra tekmo v igri. Organizatorjeve mize na strani Mize ostanejo črne.
 
 ---
 

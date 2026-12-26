@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { branjeListkovApi, dogodkiApi, stupaApi, turnirjiApi } from '../api/zahteve'
+import { branjeListkovApi, dogodkiApi, mizeApi, stupaApi, turnirjiApi } from '../api/zahteve'
 import {
   ID_TURNIRJA,
   STANJA,
@@ -15,6 +15,7 @@ import {
   uporabnikStanja,
   type StanjeGlave,
 } from '../dev/glavaTurnirjaPodatki'
+import { TEKME } from '../dev/zdajNaMizahPodatki'
 import { GlavaTelefonaKontekst } from '../komponente/GlavaTelefona'
 import { TurnirStran } from './TurnirStran'
 
@@ -37,12 +38,14 @@ vi.mock('../avtentikacija/AvtentikacijaKontekst', () => ({
 
 let vsebnik: HTMLDivElement
 let glavaTelefona: HTMLDivElement
+let zavihkiTelefona: HTMLDivElement
 let koren: Root
 
 beforeEach(() => {
   vsebnik = document.createElement('div')
   glavaTelefona = document.createElement('div')
-  document.body.append(glavaTelefona, vsebnik)
+  zavihkiTelefona = document.createElement('div')
+  document.body.append(glavaTelefona, zavihkiTelefona, vsebnik)
   koren = createRoot(vsebnik)
   /* Kar ni nadomeščeno (knjižnica logotipov, mize v živo), obvisi v nalaganju. */
   vi.stubGlobal('fetch', () => new Promise(() => {}))
@@ -65,6 +68,7 @@ afterEach(() => {
   act(() => koren.unmount())
   vsebnik.remove()
   glavaTelefona.remove()
+  zavihkiTelefona.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -85,7 +89,7 @@ async function izrisi(kljuc: string, telefon = false) {
             nastaviNazaj: () => {},
             ciljDejanj: glavaTelefona,
             ciljNaslova: null,
-            ciljZavihkov: null,
+            ciljZavihkov: zavihkiTelefona,
           }}
         >
           <MemoryRouter initialEntries={[`/turnirji/${ID_TURNIRJA}`]}>
@@ -100,12 +104,12 @@ async function izrisi(kljuc: string, telefon = false) {
   })
   /* TanStack Query obvešča z odlogom (setTimeout 0); mreže kandidatov in prepis
      pridejo šele po turnirju in dogodkih, zato več krogov. */
-  for (let i = 0; i < 5; i++) {
-    await act(async () => {
-      await new Promise((naprej) => setTimeout(naprej, 0))
-    })
-  }
+  for (let i = 0; i < 5; i++) await krog()
 }
+const krog = () =>
+  act(async () => {
+    await new Promise((naprej) => setTimeout(naprej, 0))
+  })
 
 const besedila = (izbirnik: string, kje: ParentNode = document) =>
   [...kje.querySelectorAll(izbirnik)].map((e) => e.textContent)
@@ -271,5 +275,25 @@ describe('predal »Uredi turnir«', () => {
     await escape()
     expect(okno()).toBeNull()
     expect(document.activeElement).toBe(sprozilec)
+  })
+})
+
+describe('blok »Zdaj na mizah«', () => {
+  it.each([
+    ['namizje', false],
+    ['telefon', true],
+  ])('stoji za dogodki, v »Zanimivostih« ga ni (%s)', async (_ime, telefon) => {
+    vi.spyOn(mizeApi, 'vZivo').mockResolvedValue(TEKME)
+    vi.spyOn(turnirjiApi, 'statistika').mockImplementation(() => new Promise(() => {}))
+    await izrisi('gledalec', telefon)
+    const blok = () => document.querySelector('.zdaj-na-mizah')
+    /* Tekme v živo se vprašajo šele, ko je znano, da turnir teče. */
+    for (let i = 0; i < 50 && !blok(); i++) await krog()
+    const dogodek = document.querySelector('a[href="/dogodki/1"]')!
+    expect(dogodek.compareDocumentPosition(blok()!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    await klikni(gumb('Zanimivosti'))
+    expect(blok()).toBeNull()
+    await klikni(gumb('Kategorije'))
+    expect(blok()).not.toBeNull()
   })
 })

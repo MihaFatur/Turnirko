@@ -220,6 +220,11 @@ export function TurnirStran() {
     </>
   )
 
+  /* Pod dogodki in samo ob njih: zanimivosti so svoj pogled turnirja. */
+  const zdajNaMizah = pogled === 'DOGODKI' && (
+    <ZdajNaMizah idTurnirja={idTurnirja} vTeku={podatki.dejanskiStatus === 'V_TEKU'} />
+  )
+
   /* Logotip je prikaz, ne pravilo: lastnik ga sme tudi po zaključku in pri
      uvoženem turnirju (kot skrite razdelke Zanimivosti). */
   const smemLogotip = smemUrejati(podatki.idLastnik, podatki.idKlubLastnik, dostopTurnirja)
@@ -519,9 +524,6 @@ export function TurnirStran() {
         {pogled === 'ZANIMIVOSTI' && zanimivostiVsebina}
 
         {pogled === 'DOGODKI' && (
-          <ZdajNaMizah idTurnirja={idTurnirja} vTeku={podatki.dejanskiStatus === 'V_TEKU'} />
-        )}
-        {pogled === 'DOGODKI' && (
           <div>
             <div className="naslovna-mobi">
               <h2>
@@ -547,6 +549,7 @@ export function TurnirStran() {
             )}
           </div>
         )}
+        {zdajNaMizah}
 
         <PokroviteljiTrak vrsta="turnir" id={idTurnirja} />
 
@@ -586,8 +589,6 @@ export function TurnirStran() {
       <SporociloNapake napaka={zakljucevanje.error} />
 
       {pogled === 'ZANIMIVOSTI' && zanimivostiVsebina}
-
-      <ZdajNaMizah idTurnirja={idTurnirja} vTeku={podatki.dejanskiStatus === 'V_TEKU'} />
 
       <div hidden={pogled !== 'DOGODKI'}>
         <div className="naslovna-vrstica">
@@ -651,6 +652,8 @@ export function TurnirStran() {
           </>
         )}
       </div>
+
+      {zdajNaMizah}
 
       <PokroviteljiTrak vrsta="turnir" id={idTurnirja} />
 

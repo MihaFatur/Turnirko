@@ -523,27 +523,28 @@ public class NapraveStoritev {
         tekme.sort(Comparator.comparing((Tekma t) -> t.getMiza() == null ? 999 : t.getMiza()).thenComparing(Tekma::getId));
         Map<Long, PotekTekme> poteki = poteki(tekme);
         Map<Long, String> skupine = oznakeSkupin(tekme);
+        LocalDateTime zdaj = zdaj();
         List<NapravaDto.VZivo> rezultat = new ArrayList<>();
         for (Tekma t : tekme) {
             if (t.getDogodek().jeEkipno()) {
-                rezultat.add(vZivoEkipno(t, skupine.get(t.getIdSkupina())));
+                rezultat.add(vZivoEkipno(t, skupine.get(t.getIdSkupina()), zdaj));
                 continue;
             }
             PotekTekme z = poteki.get(t.getId());
             PotekDto p = z == null ? null : izJson(z.getStanje());
             rezultat.add(new NapravaDto.VZivo(t.getId(), t.getDogodek().getId(), t.getDogodek().getIme(),
-                    del(t, skupine.get(t.getIdSkupina())), t.getMiza(),
-                    ime(t.getPrijava1()), ime(t.getPrijava2()),
+                    del(t, skupine.get(t.getIdSkupina())), t.getMiza(), t.getMiza2(),
+                    ime(t.getPrijava1()), ime(t.getPrijava2()), priimek(t.getPrijava1()), priimek(t.getPrijava2()),
                     p == null ? List.of() : p.nizi(), p == null ? null : p.tocke(),
                     p == null ? null : kdoServira(p), z != null && z.getZacetekOb() != null, t.getPoklicanaOb(),
-                    null, null, null));
+                    minutOdKlica(t.getPoklicanaOb(), zdaj), null, null, null));
         }
         return rezultat;
     }
 
     /* Ekipna tekma za gledalce: dobljene tekme srecanja in tekme, ki se zdaj igrajo na
        napravah miz (imena igralcev so javna kot v zapisniku srecanja). */
-    private NapravaDto.VZivo vZivoEkipno(Tekma t, String oznakaSkupine) {
+    private NapravaDto.VZivo vZivoEkipno(Tekma t, String oznakaSkupine, LocalDateTime zdaj) {
         Srecanje s = srecanjeRepozitorij.najdiZaTekmo(t.getId()).orElse(null);
         List<NapravaDto.IgraVZivo> igre = new ArrayList<>();
         if (s != null) {
@@ -556,9 +557,33 @@ public class NapraveStoritev {
             }
         }
         return new NapravaDto.VZivo(t.getId(), t.getDogodek().getId(), t.getDogodek().getIme(),
-                del(t, oznakaSkupine), t.getMiza(), ime(t.getPrijava1()), ime(t.getPrijava2()),
+                del(t, oznakaSkupine), t.getMiza(), t.getMiza2(), ime(t.getPrijava1()), ime(t.getPrijava2()),
+                priimek(t.getPrijava1()), priimek(t.getPrijava2()),
                 List.of(), null, null, s != null && postavaRepozitorij.countBySrecanjeId(s.getId()) > 0,
-                t.getPoklicanaOb(), s == null ? 0 : s.getDobljeneDomaci(), s == null ? 0 : s.getDobljeneGost(), igre);
+                t.getPoklicanaOb(), minutOdKlica(t.getPoklicanaOb(), zdaj),
+                s == null ? 0 : s.getDobljeneDomaci(), s == null ? 0 : s.getDobljeneGost(), igre);
+    }
+
+    /* Mize dvorane za gledalce (javno). Stevilo in izklopljene mize nastavi glavni turnir
+       skupnih miz (V78); o drugih turnirjih teh miz odgovor pove samo stevilke zasedenih,
+       da miza, na kateri igra drug turnir, ni videti prosta. Lastnistva ne preverja:
+       gledalec ni prijavljen. */
+    @Transactional(readOnly = true)
+    public NapravaDto.Dvorana dvorana(Long idTurnir) {
+        Skupina skupina = skupina(turnirRepozitorij.idGlavnegaZaMize(idTurnir)
+                .orElseThrow(() -> new NiNajdenoIzjema("Turnir z id " + idTurnir + " ne obstaja.")));
+        List<Long> drugi = skupina.idji().stream().filter(id -> !id.equals(idTurnir)).toList();
+        List<Integer> zasedene = drugi.isEmpty() ? List.of()
+                : tekmaRepozitorij.naMizahTurnirjev(drugi).stream()
+                        .flatMap(t -> MizeStoritev.mizeTekme(t).stream()).distinct().sorted().toList();
+        return new NapravaDto.Dvorana(skupina.glavni().getSteviloMiz(),
+                List.copyOf(skupina.glavni().getIzklopljeneMize()), zasedene);
+    }
+
+    /* Cele minute od klica na mizo; ura streznika, ki se vmes popravi nazaj, ne da
+       negativnih minut. */
+    static Integer minutOdKlica(LocalDateTime poklicanaOb, LocalDateTime zdaj) {
+        return poklicanaOb == null ? null : (int) Math.max(0, ChronoUnit.MINUTES.between(poklicanaOb, zdaj));
     }
 
     // ---------- pravila poteka ----------
@@ -1046,6 +1071,10 @@ public class NapraveStoritev {
 
     private static String ime(Prijava p) {
         return p == null ? null : p.prikazanoIme();
+    }
+
+    private static String priimek(Prijava p) {
+        return p == null ? null : p.prikazaniPriimek();
     }
 
     private static String imeTurnirja(Skupina skupina, Long idTurnir) {

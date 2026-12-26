@@ -12,6 +12,9 @@
    - konec: izid velja takoj (tocke nizov, miza se sprosti), ponovljen konec iste naprave
      uspe, neodlocena tekma ne gre; predaja zapise delni izid;
    - gledalci vidijo nize in tocke tekme v igri, servis se izracuna po pravilih;
+   - dvorana za gledalce: stevilo in izklopljene mize da glavni turnir skupnih miz, od
+     drugih turnirjev istih miz pridejo samo stevilke zasedenih miz; minute od klica
+     steje streznik;
    - tuj organizator kode ne dobi;
    - igralec ni prisel (V84): prvo javljanje sodnika = organizator ga poklice znova;
      ko ga tudi po klicu ni, odloci organizator (klic se enkrat ali brez boja za
@@ -54,6 +57,7 @@ import si.turnirko.dto.NapravaVnosi;
 import si.turnirko.dto.NastavitveMizVnos;
 import si.turnirko.dto.NizVnos;
 import si.turnirko.dto.PotekDto;
+import si.turnirko.dto.PovezavaMizVnos;
 import si.turnirko.dto.VnosRezultata;
 import si.turnirko.izjeme.DomenskaIzjema;
 import si.turnirko.izjeme.NeveljavenVnosIzjema;
@@ -611,7 +615,12 @@ class NapraveStoritevTest extends IntegracijskiTest {
         String zeton = povezi(idTurnir, 1);
         Tekma prvi = pripravljene(dogodek).get(0);
         mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
-        assertFalse(naprave.vZivo(idTurnir).getFirst().igraSe());
+        NapravaDto.VZivo poklicana = naprave.vZivo(idTurnir).getFirst();
+        assertFalse(poklicana.igraSe());
+        assertEquals(0, poklicana.minutOdKlica());
+        assertNull(poklicana.miza2());
+        assertEquals(prvi.getPrijava1().getIgralec().getPriimek(), poklicana.priimek1());
+        assertEquals(prvi.getPrijava2().getIgralec().getPriimek(), poklicana.priimek2());
 
         PotekDto p = new PotekDto(PotekDto.Nacin.TOCKE, nizi(11, 7), new NizVnos(6, 4), 1,
                 false, false, false, false, 0, 0, null, null, System.currentTimeMillis(), null, null);
@@ -624,6 +633,78 @@ class NapraveStoritevTest extends IntegracijskiTest {
         assertTrue(v.igraSe());
         // drugi niz zacne drugi serviser (2); po 10 tockah je menjav 5 -> spet 1
         assertEquals(1, v.servis());
+    }
+
+    @Test
+    void minuteOdKlicaStejeStreznik() {
+        LocalDateTime klic = LocalDateTime.of(2026, 12, 26, 10, 0, 30);
+        assertNull(NapraveStoritev.minutOdKlica(null, klic));
+        assertEquals(0, NapraveStoritev.minutOdKlica(klic, klic.plusSeconds(59)));
+        assertEquals(4, NapraveStoritev.minutOdKlica(klic, klic.plusSeconds(299)));
+        assertEquals(5, NapraveStoritev.minutOdKlica(klic, klic.plusSeconds(300)));
+        // popravljena ura streznika ne da negativnih minut
+        assertEquals(0, NapraveStoritev.minutOdKlica(klic, klic.minusMinutes(3)));
+    }
+
+    @Test
+    void dvoranaPoveMizeZaGledalca() {
+        Dogodek dogodek = izlocilni(4);
+        Long idTurnir = dogodek.getTurnir().getId();
+        NapravaDto.Dvorana prazna = naprave.dvorana(idTurnir);
+        assertNull(prazna.steviloMiz());
+        assertTrue(prazna.izklopljeneMize().isEmpty());
+
+        mize.nastavi(idTurnir, new NastavitveMizVnos(6, List.of(5, 3), false, 3));
+        mize.poklici(pripravljene(dogodek).get(0).getId(), new KlicTekmeVnos(2, null, null));
+        NapravaDto.Dvorana d = naprave.dvorana(idTurnir);
+        assertEquals(6, d.steviloMiz());
+        assertEquals(List.of(3, 5), d.izklopljeneMize());
+        // lastna tekma pride z v-zivo, ne kot »drug turnir«
+        assertTrue(d.zasedeneDrugje().isEmpty());
+
+        assertThrows(NiNajdenoIzjema.class, () -> naprave.dvorana(999_999_999L));
+    }
+
+    /* Skupne mize (V78): oba turnirja imata mize glavnega, vsak vidi kot zasedeno drugje
+       samo mizo drugega. Turnir brez skupnih miz ne vidi nicesar tujega. */
+    @Test
+    void dvoranaSkupnihMizLociDrugTurnir() {
+        Dogodek d1 = izlocilni(4);
+        Dogodek d2 = izlocilni(4);
+        Dogodek tuj = izlocilni(4);
+        Long t1 = d1.getTurnir().getId();
+        Long t2 = d2.getTurnir().getId();
+        Long t3 = tuj.getTurnir().getId();
+        mize.nastavi(t1, new NastavitveMizVnos(8, List.of(7), false, 3));
+        mize.nastavi(t3, new NastavitveMizVnos(8, List.of(), false, 3));
+        mize.povezi(t2, new PovezavaMizVnos(t1));
+        mize.poklici(pripravljene(d1).get(0).getId(), new KlicTekmeVnos(1, null, null));
+        List<Tekma> tekmeDrugega = pripravljene(d2);
+        mize.poklici(tekmeDrugega.get(0).getId(), new KlicTekmeVnos(4, null, null));
+        mize.poklici(tekmeDrugega.get(1).getId(), new KlicTekmeVnos(2, null, null));
+        mize.poklici(pripravljene(tuj).get(0).getId(), new KlicTekmeVnos(5, null, null));
+
+        assertEquals(new NapravaDto.Dvorana(8, List.of(7), List.of(2, 4)), naprave.dvorana(t1));
+        assertEquals(new NapravaDto.Dvorana(8, List.of(7), List.of(1)), naprave.dvorana(t2));
+        assertEquals(new NapravaDto.Dvorana(8, List.of(), List.of()), naprave.dvorana(t3));
+        // tekme drugega turnirja ne pridejo med tekme v zivo
+        assertEquals(List.of(1), naprave.vZivo(t1).stream().map(NapravaDto.VZivo::miza).toList());
+    }
+
+    /* Dvojica ima na mizi oba priimka, osebni imeni pa samo v polnem imenu. */
+    @Test
+    void priimkaDvojiceVZivo() {
+        Dogodek dogodek = pripraviDogodekDvojic(8);
+        poveziVsePare(dogodek.getId());
+        zrebStoritev.izvediZreb(dogodek.getId());
+        Long idTurnir = vklopi(dogodek);
+        Tekma prvi = pripravljene(dogodek).get(0);
+        mize.poklici(prvi.getId(), new KlicTekmeVnos(1, null, null));
+
+        NapravaDto.VZivo v = naprave.vZivo(idTurnir).getFirst();
+        assertEquals(prvi.getPrijava1().getIgralec().getPriimek() + "/"
+                + prvi.getPrijava1().getIgralec2().getPriimek(), v.priimek1());
+        assertEquals(prvi.getPrijava1().prikazanoIme(), v.ime1());
     }
 
     @Test
