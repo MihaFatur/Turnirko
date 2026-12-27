@@ -36,7 +36,9 @@ STEVILO="$KOPIJA.stevilo"
 SLIKA=$(grep -E '^[[:space:]]+image: postgres:18' "$MAPA/compose.yaml" | head -n 1 | awk '{ print $2 }')
 [ -n "$SLIKA" ] || napaka "slike baze ni v $MAPA/compose.yaml"
 
-pocisti() { docker rm -f "$IME" > /dev/null 2>&1 || true; }
+# -v: slika postgres si za podatke naredi zvezek brez imena; brez -v je po vsaki vaji
+# ostala na disku cela kopija baze (do 26. 12. 2026 trije, 1,3 GB).
+pocisti() { docker rm -f -v "$IME" > /dev/null 2>&1 || true; }
 trap pocisti EXIT
 
 zapis "obnavljam $KOPIJA v zacasnem vsebniku ($SLIKA)"
