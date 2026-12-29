@@ -257,6 +257,22 @@
   odjavljeni zapis **aktivira** (nazaj na `PRIJAVLJEN`, klub posname znova),
   ne ustvari dvojnika; za druge statuse ostane napaka »je že prijavljen«.
   Vmesnik zato v seznamu »Dodaj igralce« izloči le **ne-odjavljene** prijave.
+- **Izbris kategorije** (`TurnirjiStoritev.izbrisiDogodek`, `DELETE /dogodki/{id}`;
+  29. 12. 2026) je dovoljen **samo v dejanskem stanju `PRIPRAVA`**. Turnir se zaključi
+  šele, ko so zaključene vse kategorije, odvečna pa se brez tekem ne zaključi nikoli.
+  Po žrebu izbrisa ni: s tekmami bi šli tudi izidi in rating.
+  - Pred žrebom se na dogodek sklicujeta samo `prijava` (tudi `ODJAVLJEN`, ker je
+    odjava mehak izbris) in `ekipa` s kadrom; vezi s Stupo (V85) pobriše baza
+    (`ON DELETE CASCADE`). **Nova tabela s tujim ključem na dogodek, prijavo ali
+    ekipo, v katero se piše že pred žrebom, potrebuje kaskado ali brisanje v tej
+    metodi**, sicer izbris pade.
+  - **Zavrnjen zaključek turnirja poimenuje kategorije** in pove, kaj z njimi (»Brez
+    žreba: …«, »Ni še odigrano: …«). Ista navodila so na dveh mestih, popravi obe:
+    strežnik jih vrne ob kliku (`TurnirjiStoritev.zaporaZakljucka`), predal »Uredi
+    turnir« jih kaže pred njim (`pomozno/zakljucekTurnirja.ts`).
+  - Vprašanje pred izbrisom (`pomozno/izbrisKategorije.ts`) pove, koliko prijavljenih
+    gre s kategorijo: par šteje dva, pri ekipah še igralce v kadrih.
+  Testi: `IzbrisKategorijeTest`, `IzbrisKategorijeDostopTest`, `DogodekStran.test.tsx`.
 - **Ekipni dogodek turnirja** (V28, disciplina `EKIPNO`): **tekmovalna enota je
   prijava z ekipo** (`prijava.id_ekipa`, isto kot par pri dvojicah), zato žreb,
   mreža, skupine, napredovanje in končna mesta tečejo po nespremenjeni kodi.

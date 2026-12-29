@@ -848,8 +848,10 @@ ikona ob besedilu v vsebini; ne uporabljaj je za nič drugega.
   meniju z imenom). Gledalec ga nikoli ne vidi — zaslon uporabnika št. 1 ostane
   nespremenjen.
 - **Oblaček, predal in stran so oglati** po ostalih pravilih: 1 px obroba, 3 px
-  črta na vrhu (predal: na levem robu), brez sence in radija. Oblaček je na
-  telefonu spodnji list; predal je na namizju 460 px ob desnem robu in NI
+  črta na vrhu (predal: na levem robu), brez sence in radija. Oblaček stoji pod
+  gumbom, nad njim ali ob njem, kjer je cel; če v okno ne gre, drsi samo sredina,
+  glava in »Preberi več« pa stojita za črto 1 px. Na telefonu je spodnji list;
+  predal je na namizju 460 px ob desnem robu in NI
   modalen (stran pod njim ostane uporabna), na telefonu pokrije zaslon.
 - **Gumb ne sme stati v `<label>`** (bil bi krmilo, ki ga oznaka poimenuje).
   Polje obrazca z gumbom zgradi `pomoc/OznakaZNamigom` (`<div class="obrazec__polje">`
@@ -886,7 +888,7 @@ pogled za ekipne zapisnike), razredi `.rocne-skupine__*`, `.rocna-mreza__*`, `.l
   mesto izbere, drugo mesto ga zamenja; na telefonu tap odpre spodnji list z iskanjem.
 - **Šrafura** `repeating-linear-gradient(135deg, …)` je edini gradient razen 8 % polnila grafa:
   rumenkasta za prosto mesto mreže (prosti prehod) in modra za listke, ki čakajo na potrditev tiska.
-  Pomen nosi tudi besedilo (»prosto«, »Si natisnil …?«), šrafura je samo podlaga.
+  Pomen nosi tudi besedilo (»prosto«, »Je natisnjenih …?«), šrafura je samo podlaga.
 - **Tipografija zunaj lestvice**: 104 px številka listkov za tisk (Bricolage 800, `-.05em`,
   vrstica .85), 11–13 px mono oznake, 13–15 px imena v ploščicah; mere so iz prototipa.
 - **Stanje listka** nosi barva ploščice: bela = še ni natisnjen, `--barva-glavna-polna` = za tisk,
@@ -1033,3 +1035,6 @@ vzorec v `DomacaStran.tsx`.
 
 Ton: kratek, zapisniški, brez marketinga. »Igra 12 od 14 prijavljenih«, ne
 »Odlična novica! Pripravili smo …«.
+
+Vmesnik tika in ne predpostavlja spola: »Vrstni red je urejen ročno«, ne »Vrstni
+red si uredil ročno«.

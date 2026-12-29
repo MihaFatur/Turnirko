@@ -161,7 +161,7 @@ public class DomovStoritev {
        v katerih res nastopa, in ne izlozba. */
     private List<Liga> ligeIgralcevihEkip() {
         Uporabnik racun = lastnistvo.trenutni();
-        Long jaz = racun != null && racun.jePotrjenIgralec() ? racun.getIgralec().getId() : null;
+        Long jaz = racun != null && racun.jePovezanIgralec() ? racun.getIgralec().getId() : null;
         if (jaz == null) {
             return List.of();
         }
@@ -254,7 +254,7 @@ public class DomovStoritev {
        null. Domaca stran mu prilagodi lige (ekipa namesto vrha). */
     private Long premiumIgralec() {
         Uporabnik jaz = lastnistvo.trenutni();
-        if (jaz == null || !jaz.jePotrjenIgralec() || !narocnina.imaPremium(jaz)) {
+        if (jaz == null || !jaz.jePovezanIgralec() || !narocnina.imaPremium(jaz)) {
             return null;
         }
         return jaz.getIgralec().getId();

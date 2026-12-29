@@ -42,6 +42,7 @@ import {
   imeNarocnine,
   imeRacuna,
   jeCakajoca,
+  jeZacasnoPovezan,
   narocninaZahtevaPozornost,
   oznakaVloge,
   pregledStanja,
@@ -76,7 +77,8 @@ function Dostopi({ vsi }: { vsi: RacunIgralcaDto[] }) {
 
   const cakajoci = useMemo(() => vsi.filter(jeCakajoca), [vsi])
   const igralciZRacunom = useMemo(
-    () => new Set(vsi.flatMap((r) => (r.idIgralec !== null ? [r.idIgralec] : []))),
+    // začasna povezava čakajočega računa igralca ne zasede: pravega izbere admin
+    () => new Set(vsi.flatMap((r) => (r.idIgralec !== null && !jeZacasnoPovezan(r) ? [r.idIgralec] : []))),
     [vsi],
   )
 

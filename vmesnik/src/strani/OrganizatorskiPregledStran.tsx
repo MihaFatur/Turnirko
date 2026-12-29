@@ -394,7 +394,7 @@ function ObvestiloONadgradnji({
     const kvota = vrsta === 'polna-liga' ? pregled.lige : pregled.turnirji
     const kaj = vrsta === 'polna-liga' ? 'lig' : 'turnirjev'
     sporocilo =
-      `Dosegel si mejo ${kvota?.meja} ustvarjenih ${kaj} na sezono za paket ` +
+      `Dosežena je meja ${kvota?.meja} ustvarjenih ${kaj} na sezono za paket ` +
       `${paket ? OZNAKE_PAKET[paket] : ''}. ` +
       (visji
         ? `Z nadgradnjo v ${KRATKO_IME_PAKETA[visji]} jih lahko ustvariš več, sicer se meja ponastavi ${datum}.`

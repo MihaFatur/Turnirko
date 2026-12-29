@@ -194,9 +194,10 @@
   - **Preizkus je status naročnine `PREIZKUS`** (V49; prezidava tabele zaradi CHECK):
     Premium brez Stripa, velja do `trenutno_obdobje_do` (`Narocnina.jeVeljavna`), potek
     ne potrebuje opravila. **Začne se ob POVEZAVI računa z igralcem**
-    (`RegistracijaStoritev.poskusiSamodejnoPovezavo` in `RacuniStoritev.potrdi` →
+    (`RegistracijaStoritev.poPotrditvi` in `RacuniStoritev.potrdi` →
     `PreizkusPremiumStoritev.zacni`), ne ob registraciji: brez igralca Premium nima česa
-    pokazati in mesec bi tekel med čakanjem na admina. **Enkrat na račun** — kdor vrstico
+    pokazati in mesec bi tekel med čakanjem na admina. Od 29. 12. 2026 je povezava tudi
+    **začasna** (račun čaka, a že deluje): mesec teče od nje in se ob potrditvi ne začne znova. **Enkrat na račun** — kdor vrstico
     v `narocnina` že ima (tudi potekel preizkus ali plačilo), ga ne dobi, tudi po
     razvezavi. Nakup med preizkusom je dovoljen (zavora `zavrniCeJeNarocninaZiva` gleda
     samo Stripove naročnine) in vrstico prepiše v AKTIVNA; plačano obdobje teče takoj.

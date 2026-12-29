@@ -228,6 +228,13 @@ export function sklonZapisnikov(n: number): string {
   return sklon(n, 'zapisnik', 'zapisnika', 'zapisniki', 'zapisnikov')
 }
 
+/* Vprasanje po tisku: »Je natisnjen 1 listek?«, »Je natisnjenih 24 listkov?«.
+   Brezosebno, ker vmesnik organizatorja nagovarja brez spola (ne »si natisnil«);
+   velja za listke in zapisnike. */
+export function povedekNatisnjen(n: number): string {
+  return sklon(n, 'Je natisnjen', 'Sta natisnjena', 'So natisnjeni', 'Je natisnjenih')
+}
+
 /* Slovnicno pravilno sklanjanje besede "tekma" ob stevilu (1 tekma,
    2 tekmi, 3/4 tekme, 5+ tekem; pravilo glej pri sklon). */
 export function sklonTekem(n: number): string {

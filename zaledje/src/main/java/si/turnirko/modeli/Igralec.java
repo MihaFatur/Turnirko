@@ -27,6 +27,9 @@ import si.turnirko.pomozno.SlovenskaAbeceda;
 @Table(name = "igralec")
 public class Igralec {
 
+    /* Datum, ki ga uvoz zapise, kadar rojstva ne pozna (stolpec ne sme biti prazen). */
+    public static final LocalDate NEZNANO_ROJSTVO = LocalDate.of(1900, 1, 1);
+
     /* Vrstni red seznamov igralcev: priimek, nato ime, po slovenski abecedi.
        Nadomesca ORDER BY i.priimek, i.ime - SQLite besedilo primerja po kodnih
        tockah in bi Č, Š, Ž postavil za Z. */
@@ -141,6 +144,26 @@ public class Igralec {
 
     public LocalDate getDatumRojstva() { return datumRojstva; }
     public void setDatumRojstva(LocalDate datumRojstva) { this.datumRojstva = datumRojstva; }
+
+    /* Datum rojstva ni znan: uvoz takrat zapise 1. 1. 1900. */
+    public boolean jeRojstvoNeznano() {
+        return datumRojstva == null || NEZNANO_ROJSTVO.equals(datumRojstva);
+    }
+
+    /* Znan je samo LETNIK: uvoz s stare strani NTZS je namesto datuma zapisal
+       1. januar (1041 igralcev, dec 2026). To ni isto kot ugiban datum (V64), pri
+       katerem je priblizek tudi letnik, zato znacke ugiban taki zapisi nimajo -
+       uvoz iz Stupe se na njihov letnik zanese (IdentitetaStupe.datumSeUjema).
+       Kdor je res rojen 1. januarja, se od njih ne loci in velja za enakega. */
+    public boolean jeZnanSamoLetnik() {
+        return !jeRojstvoNeznano() && !datumRojstvaUgiban && datumRojstva.getDayOfYear() == 1;
+    }
+
+    /* Ali datum rojstva dokazuje, da gre za isto osebo. Letnik, ugiban in neznan
+       datum ne: 1. januar pravega letnika vpise vsak, ki pozna ime in letnik. */
+    public boolean imaTocenDatumRojstva() {
+        return !jeRojstvoNeznano() && !datumRojstvaUgiban && !jeZnanSamoLetnik();
+    }
 
     public boolean isDatumRojstvaUgiban() { return datumRojstvaUgiban; }
     public void setDatumRojstvaUgiban(boolean datumRojstvaUgiban) { this.datumRojstvaUgiban = datumRojstvaUgiban; }

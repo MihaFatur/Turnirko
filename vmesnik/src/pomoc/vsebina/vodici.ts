@@ -35,7 +35,7 @@ export const VODICI: Clanek[] = [
         tip: 'koraki',
         postavke: [
           'Vpisuj rezultate s klikom na tekmo — z listka, kot pride od mize. [Vnos rezultata](vnos-rezultata)',
-          'Ko so skupine odigrane, izberi izločilni del: računalniški žreb ali ročna mreža. [Izločilni del](izlocilni-del)',
+          'Ko so skupine odigrane, izberi izločilni del: računalniški žreb ali ročna razporeditev. [Izločilni del](izlocilni-del)',
           'Napako na listku popravi s klikom na odigrano tekmo. [Popravek](popravek-rezultata)',
         ],
       },

@@ -43,7 +43,7 @@ export function UporabniskiMeni() {
   }, [odprt])
 
   /* Povezavo do profila vidi vsak prijavljen igralec (tudi tak, ki se caka na
-     potrditev); tam mu stran pojasni, zakaj profila se ni. */
+     potrditev); brez povezave z igralcem mu stran pojasni, zakaj profila se ni. */
   const jePrijavljenIgralec = uporabnik?.vloga === 'IGRALEC'
   /* Organizator ima namesto profila »Nadzorno ploščo« (organizatorski
      pregled na isti poti). */
@@ -55,6 +55,10 @@ export function UporabniskiMeni() {
     uporabnik !== null
     && uporabnik.vloga !== 'ADMIN'
     && (!uporabnik.emailPotrjen || uporabnik.potrebnaKodaSkrbnika)
+
+  /* Začasna povezava ima vse pravice, vendar mora lastnik vedeti, da ni dokončna. */
+  const cakaPotrditev =
+    uporabnik?.vloga === 'IGRALEC' && uporabnik.status === 'CAKA' && uporabnik.idIgralec !== null
 
   /* Oznaka konteksta je IME osebe, ne njena vloga: v kotu zapisnika stoji,
      kdo ga vodi (»NEJC VRHOVNIK«). Vloga in klub sta v glavi spustnega
@@ -101,7 +105,9 @@ export function UporabniskiMeni() {
                   ? uporabnik.emailPotrjen
                     ? 'čaka kodo skrbnika'
                     : 'e-pošta ni potrjena'
-                  : null,
+                  : cakaPotrditev
+                    ? 'čaka potrditev'
+                    : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}

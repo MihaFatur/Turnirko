@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +37,8 @@ import si.turnirko.modeli.Uporabnik;
 import si.turnirko.modeli.VirPovezave;
 import si.turnirko.modeli.Vloga;
 import si.turnirko.pomozno.SlovenskaAbeceda;
+import si.turnirko.posta.PostaStoritev;
+import si.turnirko.posta.SporocilaPoste;
 import si.turnirko.repozitoriji.DostopOrganizatorjaRepozitorij;
 import si.turnirko.repozitoriji.IgralecRepozitorij;
 import si.turnirko.repozitoriji.KlubRepozitorij;
@@ -58,6 +61,9 @@ public class RacuniStoritev {
     private final PreizkusPremiumStoritev preizkus;
     private final KodePopustaStoritev kodePopusta;
     private final UpravljanjeNarocnineStoritev upravljanjeNarocnine;
+    private final PovezavaRacunaStoritev povezava;
+    private final PostaStoritev posta;
+    private final String koren;
 
     public RacuniStoritev(UporabnikRepozitorij uporabnikRepozitorij,
                           IgralecRepozitorij igralecRepozitorij,
@@ -71,7 +77,10 @@ public class RacuniStoritev {
                           NarocninaStoritev narocninaStoritev,
                           PreizkusPremiumStoritev preizkus,
                           KodePopustaStoritev kodePopusta,
-                          UpravljanjeNarocnineStoritev upravljanjeNarocnine) {
+                          UpravljanjeNarocnineStoritev upravljanjeNarocnine,
+                          PovezavaRacunaStoritev povezava,
+                          PostaStoritev posta,
+                          @Value("${turnirko.stripe.vrni-na}") String koren) {
         this.uporabnikRepozitorij = uporabnikRepozitorij;
         this.igralecRepozitorij = igralecRepozitorij;
         this.klubRepozitorij = klubRepozitorij;
@@ -85,6 +94,9 @@ public class RacuniStoritev {
         this.preizkus = preizkus;
         this.kodePopusta = kodePopusta;
         this.upravljanjeNarocnine = upravljanjeNarocnine;
+        this.povezava = povezava;
+        this.posta = posta;
+        this.koren = koren;
     }
 
     // ---------- Lastni racun ----------
@@ -137,12 +149,24 @@ public class RacuniStoritev {
         Map<Long, List<RacunIgralcaDto.Dogodek>> dnevniki = dnevnik.dnevnikVsehRacunov();
         LocalDate danes = LocalDate.now();
         List<RacunIgralcaDto> seznam = new ArrayList<>();
-        for (Uporabnik u : uporabnikRepozitorij.najdiRacuneOseb()) {
+        List<Uporabnik> vsi = uporabnikRepozitorij.najdiRacuneOseb();
+        // sifrant samo, ce kdo caka, in enkrat za vse cakajoce
+        List<Igralec> aktivni = vsi.stream().anyMatch(RacuniStoritev::cakaPovezavo)
+                ? igralecRepozitorij.najdiAktivne() : List.of();
+        // igralci z racunom: tudi tisti, na katere racun sele caka (zacasna povezava)
+        Map<Long, Uporabnik> poIgralcu = new HashMap<>();
+        for (Uporabnik u : vsi) {
+            if (u.getIgralec() != null) {
+                poIgralcu.put(u.getIgralec().getId(), u);
+            }
+        }
+        for (Uporabnik u : vsi) {
             // predlogi za povezavo veljajo le pri cakajocem racunu IGRALCA
             // (organizatorja ne povezujemo z zapisom v sifrantu igralcev)
-            boolean predlagaj = u.getVloga() == Vloga.IGRALEC && u.getStatus() == StatusRacuna.CAKA;
+            boolean predlagaj = cakaPovezavo(u);
             Narocnina n = narocnine.get(u.getId());
-            seznam.add(RacunIgralcaDto.iz(u, predlagaj ? predlogi(u) : List.of(),
+            seznam.add(RacunIgralcaDto.iz(u, predlagaj ? predlogi(u, aktivni, poIgralcu) : List.of(),
+                    predlagaj ? povezava.razlogCakanja(u, aktivni) : null,
                     narocnina(u, n), prijave.get(u.getId()), poraba(u, n, danes),
                     dnevniki.getOrDefault(u.getId(), List.of())));
         }
@@ -157,8 +181,10 @@ public class RacuniStoritev {
     }
 
     /* Potrditev igralca: racun se poveze z igralcem in s tem dobi dostop do
-       svoje statistike. Igralec, ki racun ze ima, se ne sme povezati se enkrat.
-       Prva povezava zacne preizkus Premium (PreizkusPremiumStoritev). */
+       svoje statistike (zacasno povezan ga ze ima in ga tu obdrzi). Igralec, ki
+       potrjen racun ze ima, se ne sme povezati se enkrat; zacasno povezavo
+       drugega racuna potrditev izrine. Prva povezava zacne preizkus Premium
+       (PreizkusPremiumStoritev), igralec pa o potrditvi dobi e-posto. */
     @Transactional
     public RacunIgralcaDto potrdi(Long idRacuna, PotrditevRacunaVnos v) {
         Uporabnik u = najdiRacun(idRacuna);
@@ -170,10 +196,10 @@ public class RacuniStoritev {
         if (igralec.isArhiviran()) {
             throw new DomenskaIzjema("Arhiviranemu igralcu ni mogoce dodeliti dostopa.");
         }
-        Uporabnik obstojeci = najdiRacunIgralca(igralec.getId());
-        if (obstojeci != null && !obstojeci.getId().equals(u.getId())) {
+        if (!povezava.sprosti(igralec.getId(), u)) {
             throw new DomenskaIzjema("Igralec " + igralec.polnoIme() + " ima dostop ze dodeljen.");
         }
+        boolean jeCakal = u.getStatus() == StatusRacuna.CAKA;
         u.setIgralec(igralec);
         u.setStatus(StatusRacuna.POTRJEN);
         u.setAktiven(true);
@@ -181,8 +207,37 @@ public class RacuniStoritev {
         u.setPovezanOb(LocalDateTime.now());
         uporabnikRepozitorij.save(u);
         dnevnik.zabelezi(u.getId(), "Administrator povezal z igralcem " + igralec.polnoIme());
+        dopolniDatumRojstva(igralec, u);
         preizkus.zacni(u, LocalDateTime.now());
+        // naslov brez vpisane kode ni dokazano njegov, zato nanj ne gre nic o igralcu
+        if (jeCakal && u.jeEmailPotrjen()) {
+            posta.poslji(u.getUporabniskoIme(), SporocilaPoste.racunPotrjen(igralec.polnoIme(), koren + "/moj-profil"));
+        }
         return racunDto(u, List.of());
+    }
+
+    /* Igralcu, ki mu cel datum rojstva ni znan (samo letnik, ugiban ali neznan),
+       ga potrditev zapise iz registracije: admin je s povezavo potrdil, da gre
+       za isto osebo. Tocnega datuma nikoli ne prepise. Datum, ki je letniku v
+       nasprotju, ostane neuporabljen - vpisal bi ga npr. stars, ki je ob
+       registraciji otroka navedel svoj datum. */
+    private void dopolniDatumRojstva(Igralec igralec, Uporabnik u) {
+        LocalDate navedeni = u.getPrijavljeniDatumRojstva();
+        if (navedeni == null || igralec.isAnonimiziran() || igralec.imaTocenDatumRojstva()
+                || !PovezavaRacunaStoritev.datumDopusca(igralec, navedeni)
+                || (navedeni.equals(igralec.getDatumRojstva()) && !igralec.isDatumRojstvaUgiban())) {
+            return;
+        }
+        igralec.setDatumRojstva(navedeni);
+        igralec.setDatumRojstvaUgiban(false);
+        igralecRepozitorij.save(igralec);
+        // datuma v dnevniku racuna ni: anonimizacija iz njega brise samo ime
+        dnevnik.zabelezi(u.getId(), "Igralcu zapisan datum rojstva iz registracije");
+    }
+
+    /* Racun igralca, ki ga mora povezati admin: samo zanj so predlogi in razlog. */
+    private static boolean cakaPovezavo(Uporabnik u) {
+        return u.getVloga() == Vloga.IGRALEC && u.getStatus() == StatusRacuna.CAKA;
     }
 
     /* Razvezava: racun ostane (z e-posto in geslom), a brez igralca in spet v
@@ -234,7 +289,8 @@ public class RacuniStoritev {
     }
 
     /* Zavrnitev: racun ostane (da se ista e-posta ne registrira znova),
-       a nima ne povezave ne dostopa. */
+       a nima ne povezave ne dostopa. Zacasno povezan racun tu izgubi pravice, ki
+       jih je imel med cakanjem. */
     @Transactional
     public RacunIgralcaDto zavrni(Long idRacuna) {
         Uporabnik u = najdiRacun(idRacuna);
@@ -306,7 +362,7 @@ public class RacuniStoritev {
        administrator za trenutek videl drug paket kot v seznamu. */
     private RacunIgralcaDto racunDto(Uporabnik u, List<RacunIgralcaDto.PredlogIgralcaDto> predlogi) {
         Narocnina n = narocninaRepozitorij.findByUporabnikId(u.getId()).orElse(null);
-        return RacunIgralcaDto.iz(u, predlogi, narocnina(u, n),
+        return RacunIgralcaDto.iz(u, predlogi, null, narocnina(u, n),
                 dnevnik.prijave(u.getId()).orElse(null), poraba(u, n, LocalDate.now()),
                 dnevnik.dnevnik(u.getId()));
     }
@@ -346,13 +402,14 @@ public class RacuniStoritev {
 
     /* Kandidati za povezavo: ujemanje po priimku in imenu, sicer po priimku.
        Namen je prihraniti iskanje - administrator lahko izbere kogarkoli. */
-    private List<RacunIgralcaDto.PredlogIgralcaDto> predlogi(Uporabnik u) {
+    private static List<RacunIgralcaDto.PredlogIgralcaDto> predlogi(Uporabnik u, List<Igralec> aktivni,
+                                                                    Map<Long, Uporabnik> poIgralcu) {
         String ime = normaliziraj(u.getPrijavljenoIme());
         String priimek = normaliziraj(u.getPrijavljeniPriimek());
         if (priimek.isEmpty()) {
             return List.of();
         }
-        List<Igralec> ujemajoci = new ArrayList<>(igralecRepozitorij.najdiAktivne().stream()
+        List<Igralec> ujemajoci = new ArrayList<>(aktivni.stream()
                 .filter(i -> normaliziraj(i.getPriimek()).equals(priimek))
                 .toList());
         // ujemanje priimka je pogoj; kdor se ujema tudi po imenu, gre na vrh
@@ -361,10 +418,14 @@ public class RacuniStoritev {
                 .thenComparing(Igralec::abecedno, SlovenskaAbeceda.RED));
 
         return ujemajoci.stream()
-                .map(i -> new RacunIgralcaDto.PredlogIgralcaDto(
-                        i.getId(), i.polnoIme(),
-                        i.getKlub() != null ? i.getKlub().getIme() : null,
-                        uporabnikRepozitorij.existsByIgralecId(i.getId())))
+                .map(i -> {
+                    Uporabnik drugi = poIgralcu.get(i.getId());
+                    boolean drug = drugi != null && !drugi.getId().equals(u.getId());
+                    return RacunIgralcaDto.PredlogIgralcaDto.iz(i,
+                            drug && !drugi.jeZacasnoPovezan(), drug && drugi.jeZacasnoPovezan(),
+                            u.getPrijavljeniDatumRojstva() != null
+                                    && PovezavaRacunaStoritev.datumDopusca(i, u.getPrijavljeniDatumRojstva()));
+                })
                 .toList();
     }
 
@@ -403,11 +464,5 @@ public class RacuniStoritev {
             throw new DomenskaIzjema("Administratorskega racuna ta pot ne ureja.");
         }
         return u;
-    }
-
-    private Uporabnik najdiRacunIgralca(Long idIgralec) {
-        return uporabnikRepozitorij.najdiRacuneOseb().stream()
-                .filter(r -> r.getIgralec() != null && r.getIgralec().getId().equals(idIgralec))
-                .findFirst().orElse(null);
     }
 }

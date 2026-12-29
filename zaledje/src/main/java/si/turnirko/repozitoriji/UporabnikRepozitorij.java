@@ -21,7 +21,10 @@ public interface UporabnikRepozitorij extends JpaRepository<Uporabnik, Long> {
 
     boolean existsByUporabniskoImeIgnoreCase(String uporabniskoIme);
 
+    /* Tudi racun, ki je z igralcem povezan le zacasno (caka na admina). */
     boolean existsByIgralecId(Long idIgralec);
+
+    Optional<Uporabnik> findByIgralecId(Long idIgralec);
 
     /* Prijavljeni uporabnik skupaj z igralcem, njegovim klubom in lastnim
        klubom (organizatorjeva pripadnost) - profil in preverba lastnistva jih

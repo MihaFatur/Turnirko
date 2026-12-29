@@ -88,7 +88,7 @@ public class NarocninaStoritev {
        sicer paket ni nikomur placan, zato tudi Premium ne. Vrstice ne ustvarja - igralec
        ne dobi lastne narocnine, Premium samo velja. */
     public boolean imaDruzinskiPremium(Uporabnik u) {
-        if (u == null || u.getVloga() != Vloga.IGRALEC || !u.jePotrjenIgralec()) {
+        if (u == null || u.getVloga() != Vloga.IGRALEC || !u.jePovezanIgralec()) {
             return false;
         }
         LocalDateTime zdaj = LocalDateTime.now();
@@ -141,8 +141,8 @@ public class NarocninaStoritev {
         Omejitev omejitev = omejitevAliZavrni(organizator);
         long steviloVSezoni = steviloTurnirjevVSezoni(organizator.getId(), LocalDate.now());
         if (steviloVSezoni >= omejitev.turnirjev()) {
-            throw new DomenskaIzjema("Dosegel si mejo " + omejitev.turnirjev()
-                    + " ustvarjenih turnirjev na sezono za svoj paket. Nadgradi paket za vec.");
+            throw new DomenskaIzjema("Dosežena je meja " + omejitev.turnirjev()
+                    + " ustvarjenih turnirjev na sezono za tvoj paket. Nadgradi paket za več.");
         }
     }
 
@@ -153,8 +153,8 @@ public class NarocninaStoritev {
         Omejitev omejitev = omejitevAliZavrni(organizator);
         long steviloVSezoni = steviloLigVSezoni(organizator.getId(), LocalDate.now());
         if (steviloVSezoni >= omejitev.lig()) {
-            throw new DomenskaIzjema("Dosegel si mejo " + omejitev.lig()
-                    + " ustvarjenih lig na sezono za svoj paket. Nadgradi paket za vec.");
+            throw new DomenskaIzjema("Dosežena je meja " + omejitev.lig()
+                    + " ustvarjenih lig na sezono za tvoj paket. Nadgradi paket za več.");
         }
     }
 

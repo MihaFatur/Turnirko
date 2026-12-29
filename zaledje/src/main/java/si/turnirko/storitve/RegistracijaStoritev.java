@@ -58,7 +58,6 @@ import si.turnirko.modeli.VirPovezave;
 import si.turnirko.modeli.Vloga;
 import si.turnirko.posta.PostaStoritev;
 import si.turnirko.posta.SporocilaPoste;
-import si.turnirko.repozitoriji.IgralecRepozitorij;
 import si.turnirko.repozitoriji.KlubRepozitorij;
 import si.turnirko.repozitoriji.UporabnikRepozitorij;
 
@@ -89,7 +88,6 @@ public class RegistracijaStoritev {
     private static final Duration URA = Duration.ofHours(1);
 
     private final UporabnikRepozitorij uporabnikRepozitorij;
-    private final IgralecRepozitorij igralecRepozitorij;
     private final KlubRepozitorij klubRepozitorij;
     private final PasswordEncoder kodirnik;
     private final KodeStoritev kode;
@@ -100,9 +98,9 @@ public class RegistracijaStoritev {
     private final PreizkusPremiumStoritev preizkus;
     private final ObvestiloAdminuStoritev obvestiloAdminu;
     private final KodePopustaStoritev kodePopusta;
+    private final PovezavaRacunaStoritev povezava;
 
     public RegistracijaStoritev(UporabnikRepozitorij uporabnikRepozitorij,
-                                IgralecRepozitorij igralecRepozitorij,
                                 KlubRepozitorij klubRepozitorij,
                                 PasswordEncoder kodirnik,
                                 KodeStoritev kode,
@@ -112,9 +110,9 @@ public class RegistracijaStoritev {
                                 RacunDnevnikStoritev racunDnevnik,
                                 PreizkusPremiumStoritev preizkus,
                                 ObvestiloAdminuStoritev obvestiloAdminu,
-                                KodePopustaStoritev kodePopusta) {
+                                KodePopustaStoritev kodePopusta,
+                                PovezavaRacunaStoritev povezava) {
         this.uporabnikRepozitorij = uporabnikRepozitorij;
-        this.igralecRepozitorij = igralecRepozitorij;
         this.klubRepozitorij = klubRepozitorij;
         this.kodirnik = kodirnik;
         this.kode = kode;
@@ -125,6 +123,7 @@ public class RegistracijaStoritev {
         this.preizkus = preizkus;
         this.obvestiloAdminu = obvestiloAdminu;
         this.kodePopusta = kodePopusta;
+        this.povezava = povezava;
     }
 
     // ---------- Registracija ----------
@@ -282,12 +281,7 @@ public class RegistracijaStoritev {
         }
         u.setEmailPotrjenOb(LocalDateTime.now());
         racunDnevnik.zabelezi(u.getId(), "E-pošta potrjena s kodo");
-        boolean povezan = poskusiSamodejnoPovezavo(u);
-        if (!povezan && !potrdiNavijaca(u)) {
-            obvestiAdminaCeCaka(u);
-        }
-        uporabnikRepozitorij.save(u);
-        return odgovor(u, povezan);
+        return poPotrditvi(u);
     }
 
     /* Vpis kode, ki jo je dobil skrbnik (otrok jo prepise). */
@@ -306,8 +300,19 @@ public class RegistracijaStoritev {
         }
         u.setSkrbnikPotrjenOb(LocalDateTime.now());
         racunDnevnik.zabelezi(u.getId(), "Skrbnik potrdil soglasje s kodo");
+        return poPotrditvi(u);
+    }
+
+    /* Korak po vsaki pravilni kodi (naslov, skrbnik): samodejna povezava, sicer
+       zacasna z obvestilom adminu. Navijac povezave nima in admina ne caka. */
+    private PotrditevOdgovorDto poPotrditvi(Uporabnik u) {
         boolean povezan = poskusiSamodejnoPovezavo(u);
         if (!povezan && !potrdiNavijaca(u)) {
+            if (povezava.poveziZacasno(u)) {
+                dnevnik.info("Racun {} zacasno povezan z igralcem {}.", u.getId(), u.getIgralec().getId());
+                // racun ze deluje kot povezan, zato preizkus tece od zdaj in ne od adminove potrditve
+                preizkus.zacni(u, LocalDateTime.now());
+            }
             obvestiAdminaCeCaka(u);
         }
         uporabnikRepozitorij.save(u);
@@ -376,20 +381,13 @@ public class RegistracijaStoritev {
        brez racuna in e-poste, da gost vidi, kateri zapis se bo povezal, se
        preden vpise geslo. Odgovor samo NAPOVE ujemanje; dejansko povezavo
        naredi sele poskusiSamodejnoPovezavo ob potrditvi e-poste (isti
-       pogoji, plus da racun med tem ni bil ze povezan drugam). */
+       pogoji, plus da racun med tem ni bil ze povezan drugam). Zacasne povezave
+       ne napove: gost brez racuna ne izve, da igralca poznamo le po letniku. */
     @Transactional(readOnly = true)
     public PredogledZapisaDto predogledZapisa(PredogledZapisaVnos v, String naslovIp) {
         preveriOmejitevPredogleda(naslovIp);
-        LocalDate datum = preverjenDatumRojstva(v.datumRojstva());
-        String ime = RacuniStoritev.normaliziraj(v.ime());
-        String priimek = RacuniStoritev.normaliziraj(v.priimek());
-        List<Igralec> kandidati = igralecRepozitorij.najdiPoDatumihRojstva(List.of(datum)).stream()
-                .filter(i -> !i.isArhiviran())
-                .filter(i -> !i.isDatumRojstvaUgiban())
-                .filter(i -> RacuniStoritev.normaliziraj(i.getIme()).equals(ime)
-                        && RacuniStoritev.normaliziraj(i.getPriimek()).equals(priimek))
-                .toList();
-        if (kandidati.size() != 1 || uporabnikRepozitorij.existsByIgralecId(kandidati.get(0).getId())) {
+        List<Igralec> kandidati = povezava.natancni(v.ime(), v.priimek(), preverjenDatumRojstva(v.datumRojstva()));
+        if (kandidati.size() != 1 || povezava.imaPotrjenRacun(kandidati.get(0).getId())) {
             return PredogledZapisaDto.BREZ_ZADETKA;
         }
         return PredogledZapisaDto.iz(igralci.najdi(kandidati.get(0).getId()));
@@ -407,8 +405,8 @@ public class RegistracijaStoritev {
 
     /* Racun igralca se povezze z zapisom v sifrantu, ce so pogoji izpolnjeni
        (potrjen naslov, soglasje skrbnika, ce je potrebno) in ce se ime,
-       priimek in datum rojstva ujemajo z NATANKO ENIM igralcem brez racuna.
-       Vrne true, ce je povezava nastala. */
+       priimek in TOCEN datum rojstva ujemajo z NATANKO ENIM igralcem brez
+       potrjenega racuna. Vrne true, ce je povezava nastala. */
     boolean poskusiSamodejnoPovezavo(Uporabnik u) {
         if (u.getVloga() != Vloga.IGRALEC || u.getIgralec() != null
                 || u.getStatus() != StatusRacuna.CAKA
@@ -416,12 +414,13 @@ public class RegistracijaStoritev {
                 || u.getPrijavljeniDatumRojstva() == null) {
             return false;
         }
-        List<Igralec> kandidati = kandidatiZaRacun(u);
+        List<Igralec> kandidati = povezava.natancni(u.getPrijavljenoIme(), u.getPrijavljeniPriimek(),
+                u.getPrijavljeniDatumRojstva());
         if (kandidati.size() != 1) {
             return false;
         }
         Igralec igralec = kandidati.get(0);
-        if (uporabnikRepozitorij.existsByIgralecId(igralec.getId())) {
+        if (!povezava.sprosti(igralec.getId(), u)) {
             return false;
         }
         u.setIgralec(igralec);
@@ -452,43 +451,22 @@ public class RegistracijaStoritev {
         return true;
     }
 
-    /* Aktivni igralci, ki jim ime, priimek in datum rojstva z racuna (brez
-       sumnikov in velikih crk) ustrezajo; datum rojstva mora biti znan.
-       Igralec z UGIBANIM datumom (V64) se ne ujame: datum je lahko 1. 1.
-       letnika, ki ga kdo pozna ali ugane, zato bi bil »dokaz« za prevzem
-       profila prelahek - tak zapis poveze samo admin. */
-    private List<Igralec> kandidatiZaRacun(Uporabnik u) {
-        String ime = RacuniStoritev.normaliziraj(u.getPrijavljenoIme());
-        String priimek = RacuniStoritev.normaliziraj(u.getPrijavljeniPriimek());
-        return igralecRepozitorij.najdiPoDatumihRojstva(List.of(u.getPrijavljeniDatumRojstva())).stream()
-                .filter(i -> !i.isArhiviran())
-                .filter(i -> !i.isDatumRojstvaUgiban())
-                .filter(i -> RacuniStoritev.normaliziraj(i.getIme()).equals(ime)
-                        && RacuniStoritev.normaliziraj(i.getPriimek()).equals(priimek))
-                .toList();
-    }
-
     /* Racun, ki po potrditvi naslova (in skrbnika) caka na admina - igralec brez
        samodejne povezave ali organizator, ki ga potrdi vedno admin -, mu to
        javi z e-posto. Ravno takrat in ne ze ob registraciji (nepotrjen naslov
        je le rezervacija). Klic je na obeh mestih, kjer racun lahko pride do
        tega stanja (koda naslova, koda skrbnika): pogoj postane resnicen
-       natanko enkrat, zato obvestilo ne gre dvakrat. Admin je vedno POTRJEN,
-       zato ga pogoj statusa izloci. */
+       natanko enkrat, zato obvestilo ne gre dvakrat. Zacasno povezan racun se
+       vedno caka na odlocitev in obvestilo dobi; samodejno povezan je ze
+       POTRJEN, kot admin, zato ju pogoj statusa izloci. */
     private void obvestiAdminaCeCaka(Uporabnik u) {
         // navijac admina ne caka nikoli (potrdiNavijaca)
-        if (u.getIgralec() != null || u.getStatus() != StatusRacuna.CAKA
+        if (u.getStatus() != StatusRacuna.CAKA
                 || !u.jeEmailPotrjen() || u.cakaSkrbnika() || u.getVloga() == Vloga.NAVIJAC) {
             return;
         }
-        if (u.getVloga() == Vloga.ORGANIZATOR) {
-            obvestiloAdminu.zahtevaCaka(u, ObvestiloAdminuStoritev.Razlog.ORGANIZATOR);
-            return;
-        }
-        List<Igralec> kandidati = u.getPrijavljeniDatumRojstva() == null ? List.of() : kandidatiZaRacun(u);
-        obvestiloAdminu.zahtevaCaka(u, kandidati.isEmpty() ? ObvestiloAdminuStoritev.Razlog.NI_ZAPISA
-                : kandidati.size() > 1 ? ObvestiloAdminuStoritev.Razlog.VEC_ZAPISOV
-                : ObvestiloAdminuStoritev.Razlog.ZAPIS_ZE_IMA_RACUN);
+        obvestiloAdminu.zahtevaCaka(u, u.getVloga() == Vloga.ORGANIZATOR
+                ? ObvestiloAdminuStoritev.RAZLOG_ORGANIZATOR : povezava.razlogCakanja(u));
     }
 
     // ---------- Pomozno ----------
@@ -507,7 +485,8 @@ public class RegistracijaStoritev {
 
     private PotrditevOdgovorDto odgovor(Uporabnik u, boolean povezan) {
         return new PotrditevOdgovorDto(povezan, u.cakaSkrbnika(), u.getVloga() == Vloga.ORGANIZATOR,
-                povezan ? preizkus.veljaDo(u, LocalDateTime.now()) : null, u.jePotrjenNavijac());
+                u.jePovezanIgralec() ? preizkus.veljaDo(u, LocalDateTime.now()) : null, u.jePotrjenNavijac(),
+                u.jeZacasnoPovezan());
     }
 
     private void posljiKodo(Uporabnik u, NamenKode namen) {

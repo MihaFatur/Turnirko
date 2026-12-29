@@ -64,12 +64,19 @@
   vpisani datum PRIBLIŽEK (npr. 1. 1. letnika, da igralec spada v kategorijo, v
   kateri igra, ker pravega datuma ni). Pravila, ki jih ne razbij:
   - **Ugiban datum ni dokaz o osebi.** Račun se z zapisom NE poveže samodejno in
-    predogled zapisa ga ne ponudi (`RegistracijaStoritev.kandidatiZaRacun`,
+    predogled zapisa ga ne ponudi (`PovezavaRacunaStoritev.natancni`,
     `predogledZapisa`): datum 1. 1. letnika kdo uganè ali pozna, zato bi bil
-    prevzem profila prelahek; tak zapis poveže samo admin. Primerjava dvojnikov
+    prevzem profila prelahek; tak zapis poveže samo admin (račun do njegove
+    odločitve deluje začasno, `racuni-in-registracija.md`). Primerjava dvojnikov
     (`DvojnikiIgralcevStoritev.primerjajDatum`) in opozorilo ob vpisu
     (`najdiPodobnePodrobno`) ga obravnavata kot neznan datum (ne »enak«). Obrazec
     ob ugibanem datumu podobnih igralcev išče brez datuma.
+  - **1. januar brez značke = znan je samo letnik** (`Igralec.jeZnanSamoLetnik`,
+    29. 12. 2026): uvoz s stare strani NTZS je poznal le letnik, takih zapisov je
+    bilo 7. 12. 2026 1041 od 2107. Za povezavo računa velja kot ugiban. To je
+    pravilo v kodi in ne značka v bazi, ker »ugiban« pove, da je približek tudi
+    letnik: z njo bi uvoz iz Stupe in primerjava dvojnikov letniku nehala
+    verjeti. Kdor je res rojen 1. 1., zato vedno čaka na admina.
   - **Starostni pas in sidro ratinga se izpeljeta iz ugibanega datuma kot iz
     pravega** — zato obstaja: ocenjen datum uvrsti igralca v kategorijo, v kateri
     igra. Od 1. 1. 1900 (= »datum ni znan«, igralec velja za odraslega) se loči
@@ -80,7 +87,8 @@
     gre z datumom (`IgralciZdruzitevStoritev`). Značka je samo v podrobnem
     zapisu (admin), nikoli v javnem; organizator je ne vidi po vpisu.
   - Obstoječi igralci so `false`. Admin popravi datum v oknu »Uredi igralca« in
-    odkljuka značko, ko pravi datum izve. Testi: `DatumRojstvaUgibanTest`,
+    odkljuka značko, ko pravi datum izve; samo se to zgodi ob potrditvi računa
+    in ob dopolnitvi datuma iz Stupe (`IdentitetaStupe.osvezi`). Testi: `DatumRojstvaUgibanTest`,
     `RegistracijaTest` (ugibanDatumRojstvaNePovezeSamodejnoInNiVPredogledu),
     `IgralciZdruzitevTest`.
 - **Anonimizacija na zahtevo osebe** (GDPR čl. 17 in 21; V83, dec 2026;

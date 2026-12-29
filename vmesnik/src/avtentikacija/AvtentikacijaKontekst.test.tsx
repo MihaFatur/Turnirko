@@ -12,6 +12,8 @@ import { AvtentikacijaPonudnik, useAvtentikacija } from './AvtentikacijaKontekst
 const KLJUC = 'turnirko-poverilnice'
 const PROFIL = { id: 7, uporabniskoIme: 'organizator', vloga: 'ORGANIZATOR', status: 'POTRJEN', idIgralec: null }
 
+let profil: Record<string, unknown>
+
 /* Lažni strežnik: /auth/me in vse ostalo odgovori po tem, ali poverilnice (še)
    veljajo. Zapiše si glavo Authorization vsake zahteve. */
 let veljavne: string | null
@@ -29,7 +31,7 @@ function namestiStreznik() {
       if (zavrnjen || (zasciteno && avtorizacija === undefined)) {
         return { ok: false, status: 401, json: async () => ({ title: 'Potrebna je prijava' }) } as Response
       }
-      return { ok: true, status: 200, json: async () => (zasciteno ? PROFIL : [])} as Response
+      return { ok: true, status: 200, json: async () => (zasciteno ? profil : [])} as Response
     }),
   )
 }
@@ -58,6 +60,7 @@ async function zazeni() {
 
 beforeEach(() => {
   veljavne = 'dmVsamF2bmU='
+  profil = PROFIL
   namestiStreznik()
   sessionStorage.clear()
   poizvedbe = new QueryClient()
@@ -71,6 +74,36 @@ afterEach(() => {
   vsebnik.remove()
   nastaviPoverilnice(null)
   vi.unstubAllGlobals()
+})
+
+/* Odločitev lastnika (29. 12. 2026): igralec, ki čaka na administratorja, ima
+   pravice povezanega, dokler ga ta ne zavrne. */
+describe('račun igralca, ki čaka na administratorja', () => {
+  const igralec = { id: 9, uporabniskoIme: 'tine@primer.test', vloga: 'IGRALEC', status: 'CAKA', idIgralec: 4 }
+
+  async function prijavi(p: Record<string, unknown>) {
+    profil = p
+    sessionStorage.setItem(KLJUC, 'dmVsamF2bmU=')
+    await zazeni()
+  }
+
+  it('začasno povezan ima svoj profil', async () => {
+    await prijavi(igralec)
+    expect(stanje.jeIgralec).toBe(true)
+    expect(stanje.mojIdIgralec).toBe(4)
+  })
+
+  it('brez povezanega igralca svojega profila nima', async () => {
+    await prijavi({ ...igralec, idIgralec: null })
+    expect(stanje.jeIgralec).toBe(false)
+    expect(stanje.mojIdIgralec).toBeNull()
+  })
+
+  it('zavrnjen pravice izgubi', async () => {
+    await prijavi({ ...igralec, status: 'ZAVRNJEN' })
+    expect(stanje.jeIgralec).toBe(false)
+    expect(stanje.mojIdIgralec).toBeNull()
+  })
 })
 
 describe('potek prijave v odprtem zavihku', () => {

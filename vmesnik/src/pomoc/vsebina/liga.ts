@@ -379,7 +379,7 @@ export const LIGA: Clanek[] = [
       {
         tip: 'pazi',
         besedilo:
-          'Postave po prvem izidu ni več mogoče spremeniti. Če si v postavo vpisal napačna igralca, zapisnik razveljavi in ga vpiši znova. [Razveljavitev](razveljavitev-zapisnika)',
+          'Postave po prvem izidu ni več mogoče spremeniti. Če je v postavi napačen igralec, zapisnik razveljavi in ga vpiši znova. [Razveljavitev](razveljavitev-zapisnika)',
       },
     ],
     povezani: ['format-srecanja', 'razveljavitev-zapisnika', 'lestvica-lige', 'branje-zapisnikov'],

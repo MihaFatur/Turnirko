@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { NapakaStreznika } from '../api/odjemalec'
 import { branjeListkovApi, dogodkiApi, mizeApi, stupaApi, turnirjiApi } from '../api/zahteve'
 import {
   ID_TURNIRJA,
@@ -191,6 +192,11 @@ describe('predal »Uredi turnir«', () => {
     await klikni(gumb('Uredi turnir'))
   }
   const postavke = () => besedila('.predal-turnirja__postavka > span:first-child')
+  const opisZaklenjene = (napis: string) => {
+    const g = gumb(napis, okno()!) as HTMLButtonElement
+    expect(g.disabled).toBe(true)
+    return document.getElementById(g.getAttribute('aria-describedby')!)?.textContent
+  }
 
   it('admin med igro dobi vse skupine', async () => {
     await odpri('predal-admin')
@@ -226,15 +232,22 @@ describe('predal »Uredi turnir«', () => {
 
   it('zaklenjeno ostane vidno in pove razlog', async () => {
     await odpri('predal')
-    const opis = (napis: string) => {
-      const g = gumb(napis, okno()!) as HTMLButtonElement
-      expect(g.disabled).toBe(true)
-      return document.getElementById(g.getAttribute('aria-describedby')!)?.textContent
-    }
-    expect(opis('Osnovni podatki')).toBe(
+    expect(opisZaklenjene('Osnovni podatki')).toBe(
       'Zaklenjeno, ker je žreb narejen. Uradno tekmovanje (NTZS).',
     )
-    expect(opis('Zaključi turnir')).toBe('Mogoče šele, ko so zaključeni vsi dogodki.')
+    expect(opisZaklenjene('Zaključi turnir')).toBe(
+      'Mogoče šele, ko so zaključene vse kategorije.'
+        + ' Ni še odigrano: TOP U-19. Vpiši manjkajoče izide.',
+    )
+  })
+
+  it('odvečna kategorija: razlog jo poimenuje in pove, kje jo izbrisati', async () => {
+    await odpri('predal-odvecna')
+    expect(opisZaklenjene('Zaključi turnir')).toBe(
+      'Mogoče šele, ko so zaključene vse kategorije.'
+        + ' Brez žreba: Ženske U-15. Če je kategorija odveč, jo odpri in pod »Uredi dogodek«'
+        + ' izbriši, sicer izvedi žreb in jo odigraj.',
+    )
   })
 
   it('žreb pred datumom že zaklene osnovne podatke', async () => {
@@ -275,6 +288,29 @@ describe('predal »Uredi turnir«', () => {
     await escape()
     expect(okno()).toBeNull()
     expect(document.activeElement).toBe(sprozilec)
+  })
+})
+
+describe('zaključek turnirja', () => {
+  /* Kategorijo je med tem dodal kdo drug: seznam na zaslonu je še brez nje. */
+  it('po zavrnitvi pove razlog strežnika in osveži kategorije', async () => {
+    const razlog = 'Turnirja še ni mogoče zaključiti. Brez žreba: Ženske U-15.'
+    const zakljuci = vi.spyOn(turnirjiApi, 'zakljuci').mockImplementation(async () => {
+      stanje = STANJA['predal-odvecna']
+      throw new NapakaStreznika(409, 'Conflict', razlog)
+    })
+    await izrisi('vse-odigrano')
+    expect(vsebnik.textContent).not.toContain('Ženske U-15')
+
+    await klikni(gumb('Zaključi turnir'))
+    await klikni(gumb('Zaključi turnir', okno()!))
+    for (let i = 0; i < 5; i++) await krog()
+
+    expect(zakljuci).toHaveBeenCalledExactlyOnceWith(ID_TURNIRJA)
+    expect(besedila('.napaka')).toEqual([razlog])
+    expect(besedila('a[href="/dogodki/2"]').join()).toContain('Ženske U-15')
+    /* Odvečna kategorija vrne turnir v pripravo: glavni gumb ni več zaključek. */
+    expect(dejanja()).not.toContain('Zaključi turnir')
   })
 })
 

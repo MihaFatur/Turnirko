@@ -33,23 +33,10 @@ import si.turnirko.repozitoriji.NarocninaRepozitorij;
 @Service
 public class ObvestiloAdminuStoritev {
 
-    /* Zakaj racun caka - admin po tem vidi, kaj ga caka. Pri igralcu je to
-       razlog, da ga ujemanje po imenu in datumu rojstva ni povezalo samo. */
-    public enum Razlog {
-        NI_ZAPISA("V šifrantu ni igralca z istim imenom, priimkom in datumom rojstva. Igralec je morda vpisan"
-                + " drugače (tipkarska napaka, drugo ime) ali pa ga v šifrantu še ni."),
-        VEC_ZAPISOV("V šifrantu je več igralcev z istim imenom, priimkom in datumom rojstva - pravega mora"
-                + " izbrati admin."),
-        ZAPIS_ZE_IMA_RACUN("Igralec z istim imenom, priimkom in datumom rojstva že ima drug račun."),
-        ORGANIZATOR("Organizatorja vedno potrdi admin: s potrditvijo račun dobi pravico ustvarjati tekmovanja,"
-                + " po želji tudi pripadnost klubu.");
-
-        private final String besedilo;
-
-        Razlog(String besedilo) {
-            this.besedilo = besedilo;
-        }
-    }
+    /* Zakaj organizator caka; pri igralcu razlog pove PovezavaRacunaStoritev
+       (isto besedilo kot v kartonu zahteve v Dostopih). */
+    static final String RAZLOG_ORGANIZATOR = "Organizatorja vedno potrdi admin: s potrditvijo račun dobi pravico"
+            + " ustvarjati tekmovanja, po želji tudi pripadnost klubu.";
 
     private final PostaStoritev posta;
     private final NarocninaRepozitorij narocninaRepozitorij;
@@ -70,7 +57,7 @@ public class ObvestiloAdminuStoritev {
        Basic/Plus/Pro organizatorja) racun ustvari sele webhook po placilu,
        torej je vrstica ob potrditvi naslova ze tam; brez nje racun nima
        placanega paketa. */
-    public void zahtevaCaka(Uporabnik u, Razlog razlog) {
+    public void zahtevaCaka(Uporabnik u, String razlog) {
         if (prejemnik.isEmpty()) {
             return;
         }
@@ -85,7 +72,8 @@ public class ObvestiloAdminuStoritev {
                 narocnina.map(n -> n.getCiklus() == CiklusPlacila.LETNO ? "letno" : "mesečno").orElse(null),
                 narocnina.map(Narocnina::getCenaObSklenitvi).orElse(null),
                 u.getEmailSkrbnika() != null,
-                razlog.besedilo,
+                razlog,
+                u.jeZacasnoPovezan() ? u.getIgralec().polnoIme() : null,
                 u.getUstvarjenOb() == null ? LocalDate.now() : u.getUstvarjenOb().toLocalDate(),
                 koren + "/racuni")));
     }

@@ -544,6 +544,8 @@ public class IdentitetaStupe {
         if (o.rojstvo() != null && i.getDatumRojstva() != null && !i.getDatumRojstva().equals(o.rojstvo())
                 && i.getDatumRojstva().getDayOfYear() == 1 && i.getDatumRojstva().getYear() == o.rojstvo().getYear()) {
             i.setDatumRojstva(o.rojstvo());
+            // datum je zdaj podatek vira in ne vec priblizek (V64): racun se nanj sme opreti
+            i.setDatumRojstvaUgiban(false);
             spremenjen = true;
         }
         if (i.getNtzsLicenca() == null && o.licenca() != null && !igralecRepozitorij.existsByNtzsLicenca(o.licenca())) {

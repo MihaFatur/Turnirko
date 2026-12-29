@@ -4,27 +4,20 @@
    Oblaček gre prek portala v body, da ga ne poreže `overflow` ali
    `content-visibility` prednika; zato ustavi širjenje klikov po drevesu Reacta
    — sicer bi klik v oblaček sprožil še vrstico ali okno, v katerem gumb stoji.
-   Na telefonu je oblaček spodnji list. */
+   Na telefonu je oblaček spodnji list.
+
+   Glava z »Zapri« in noga s »Preberi več« stojita, drsi samo telo med njima:
+   gumb, prilepljen na dno drseče vsebine, je prekril narisani prikaz. */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useTelefon } from '../pomozno/telefon'
 import { Besedilo, SkokPomociKontekst } from './Besedilo'
 import { IkonaPomoci, type LastnostiNamiga } from './Namig'
+import { ROB, SIRINA, legaNamiga, type Lega } from './legaNamiga'
 import { usePomocNeobvezno } from './PomocKontekst'
 import { Shema } from './sheme'
 import { najdiClanek, vsebinaNamiga } from './vsebina'
-
-const ROB = 16
-const SIRINA = 340
-
-interface Lega {
-  levo: number
-  zgoraj: number
-  /* Omejitev višine, kadar oblaček ne gre cel ob gumb (vsebina se pomika). */
-  najvisje?: number
-  vidno: boolean
-}
 
 function ustavi(dogodek: SyntheticEvent) {
   dogodek.stopPropagation()
@@ -36,37 +29,34 @@ export function NamigVsebina({ clanek, razdelek, className }: LastnostiNamiga) {
   const jeTelefon = useTelefon()
   const gumb = useRef<HTMLButtonElement>(null)
   const oblacek = useRef<HTMLDivElement>(null)
-  const [lega, nastaviLego] = useState<Lega>({ levo: ROB, zgoraj: 0, vidno: false })
+  const telo = useRef<HTMLDivElement>(null)
+  /* Znana šele po izrisu (višina oblačka); do takrat je nevidno. */
+  const [lega, nastaviLego] = useState<Lega | null>(null)
+  const [drsi, nastaviDrsi] = useState(false)
 
   const odprt = pomoc?.odprtNamig === kljuc
   const zapri = () => pomoc?.nastaviOdprtNamig(null)
 
-  /* Lega pod gumbom, poravnana z njegovim levim robom in stisnjena v okno; če
-     spodaj ni prostora, gre nad gumb. Kadar oblaček (s prikazom) ne gre cel ne
-     spodaj ne zgoraj, gre na stran z več prostora in se tam pomika — gumba, ob
-     katerem stoji, ne sme pokriti. Višina je znana šele po izrisu, zato prvi
-     izris teče nevidno. */
+  /* Lego izbere legaNamiga; spodnji list na telefonu je ne potrebuje, oba pa
+     povesta, ali vsebina drsi (takrat nogo loči črta). */
   useLayoutEffect(() => {
-    if (!odprt || jeTelefon) return
+    if (!odprt) return
     function postavi() {
       const g = gumb.current?.getBoundingClientRect()
       const o = oblacek.current
-      if (!g || !o) return
-      const sirina = o.offsetWidth
+      const t = telo.current
+      if (!g || !o || !t) return
+      if (jeTelefon) {
+        nastaviDrsi(t.scrollHeight > t.clientHeight + 1)
+        return
+      }
       /* Naravna višina, tudi ko jo prejšnja lega že omejuje. */
-      const visina = o.scrollHeight + (o.offsetHeight - o.clientHeight)
-      const levo = Math.min(Math.max(ROB, g.left - 12), window.innerWidth - sirina - ROB)
-      const spodaj = window.innerHeight - ROB - (g.bottom + 8)
-      const zgoraj = g.top - 8 - ROB
-      let lega: Lega
-      if (visina <= spodaj) lega = { levo, zgoraj: g.bottom + 8, vidno: true }
-      else if (visina <= zgoraj) lega = { levo, zgoraj: g.top - 8 - visina, vidno: true }
-      else if (Math.max(spodaj, zgoraj) < 200) {
-        /* Gumb tik ob robu nizkega okna: raje cel oblaček čez gumb kot drobna reža. */
-        lega = { levo, zgoraj: Math.max(ROB, window.innerHeight - visina - ROB), vidno: true }
-      } else if (spodaj >= zgoraj) lega = { levo, zgoraj: g.bottom + 8, najvisje: spodaj, vidno: true }
-      else lega = { levo, zgoraj: ROB, najvisje: zgoraj, vidno: true }
-      nastaviLego(lega)
+      const visina = o.offsetHeight - t.clientHeight + t.scrollHeight
+      /* Brez drsnika strani: fiksna lega se meri od njegovega roba. */
+      const { clientWidth, clientHeight } = document.documentElement
+      const nova = legaNamiga(g, { sirina: o.offsetWidth, visina }, { sirina: clientWidth, visina: clientHeight })
+      nastaviLego(nova)
+      nastaviDrsi(nova.najvisje !== undefined)
     }
     postavi()
     window.addEventListener('resize', postavi)
@@ -74,6 +64,9 @@ export function NamigVsebina({ clanek, razdelek, className }: LastnostiNamiga) {
     return () => {
       window.removeEventListener('resize', postavi)
       window.removeEventListener('scroll', postavi, true)
+      /* Naslednje odprtje meri na novo, brez omejitve iz prejšnjega. */
+      nastaviLego(null)
+      nastaviDrsi(false)
     }
   }, [odprt, jeTelefon])
 
@@ -89,16 +82,19 @@ export function NamigVsebina({ clanek, razdelek, className }: LastnostiNamiga) {
     return () => document.removeEventListener('pointerdown', obKliku)
   }, [odprt, pomoc])
 
-  /* Fokus v oblaček ob odprtju; ob zaprtju nazaj na gumb, če je bil v njem. */
+  /* Fokus ob odprtju v telo, ki drsi: puščici in PageDown tako premikata navodilo,
+     ne okna pod njim. Šele ko je oblaček viden, ker skrit element fokusa ne
+     sprejme. Ob zaprtju oblačka ni več v drevesu in fokus v njem pade na stran;
+     takrat gre nazaj na gumb. */
+  const viden = odprt && (jeTelefon || lega !== null)
   useEffect(() => {
-    if (!odprt) return
-    const o = oblacek.current
-    o?.focus({ preventScroll: true })
+    if (!viden) return
+    telo.current?.focus({ preventScroll: true })
     const g = gumb.current
     return () => {
-      if (o && o.contains(document.activeElement) && g?.isConnected) g.focus({ preventScroll: true })
+      if (document.activeElement === document.body && g?.isConnected) g.focus({ preventScroll: true })
     }
-  }, [odprt])
+  }, [viden])
 
   if (!pomoc || !pomoc.vidna || !pomoc.namigiVklopljeni) return null
   const podatki = najdiClanek(clanek)
@@ -140,21 +136,24 @@ export function NamigVsebina({ clanek, razdelek, className }: LastnostiNamiga) {
             )}
             <div
               ref={oblacek}
-              className={'namig-oblacek' + (jeTelefon ? ' namig-oblacek--telefon' : '')}
+              className={
+                'namig-oblacek' +
+                (jeTelefon ? ' namig-oblacek--telefon' : '') +
+                (drsi ? ' namig-oblacek--drsi' : '')
+              }
               style={
                 jeTelefon
                   ? undefined
                   : {
-                      left: lega.levo,
-                      top: lega.zgoraj,
-                      maxHeight: lega.najvisje,
+                      left: lega?.levo ?? ROB,
+                      top: lega?.zgoraj ?? 0,
+                      maxHeight: lega?.najvisje,
                       width: Math.min(SIRINA, window.innerWidth - 2 * ROB),
-                      visibility: lega.vidno ? 'visible' : 'hidden',
+                      visibility: lega ? 'visible' : 'hidden',
                     }
               }
               role="dialog"
               aria-labelledby={idNaslova}
-              tabIndex={-1}
               onClick={ustavi}
               onPointerDown={ustavi}
               onMouseDown={ustavi}
@@ -166,26 +165,30 @@ export function NamigVsebina({ clanek, razdelek, className }: LastnostiNamiga) {
                   Zapri ×
                 </button>
               </div>
-              <h2 id={idNaslova} className="namig-oblacek__naslov">
-                {vsebina.naslov}
-              </h2>
-              <p className="namig-oblacek__besedilo">
-                <SkokPomociKontekst.Provider value={(mesto) => pomoc.odpriVPredalu(mesto)}>
-                  <Besedilo besedilo={vsebina.besedilo} />
-                </SkokPomociKontekst.Provider>
-              </p>
-              {vsebina.shema && (
-                <div className="namig-oblacek__shema">
-                  <Shema kljuc={vsebina.shema} />
-                </div>
-              )}
-              <button
-                type="button"
-                className="namig-oblacek__vec"
-                onClick={() => pomoc.odpriVPredalu({ clanek, razdelek })}
-              >
-                Preberi več <span aria-hidden="true">→</span>
-              </button>
+              <div ref={telo} className="namig-oblacek__telo" tabIndex={-1}>
+                <h2 id={idNaslova} className="namig-oblacek__naslov">
+                  {vsebina.naslov}
+                </h2>
+                <p className="namig-oblacek__besedilo">
+                  <SkokPomociKontekst.Provider value={(mesto) => pomoc.odpriVPredalu(mesto)}>
+                    <Besedilo besedilo={vsebina.besedilo} />
+                  </SkokPomociKontekst.Provider>
+                </p>
+                {vsebina.shema && (
+                  <div className="namig-oblacek__shema">
+                    <Shema kljuc={vsebina.shema} />
+                  </div>
+                )}
+              </div>
+              <div className="namig-oblacek__noga">
+                <button
+                  type="button"
+                  className="namig-oblacek__vec"
+                  onClick={() => pomoc.odpriVPredalu({ clanek, razdelek })}
+                >
+                  Preberi več <span aria-hidden="true">→</span>
+                </button>
+              </div>
             </div>
           </>,
           document.body,

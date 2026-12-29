@@ -364,7 +364,7 @@ class RegistracijaTest {
                 new PotrditevKodeVnos("ugiban@test.si", koda("ugiban@test.si")));
 
         assertFalse(odgovor.povezan(), "ugiban datum ne povezuje racuna z zapisom");
-        assertNull(racun("ugiban@test.si").getIgralec());
+        assertTrue(racun("ugiban@test.si").jeZacasnoPovezan(), "do odlocitve deluje kot povezan");
         assertEquals(StatusRacuna.CAKA, racun("ugiban@test.si").getStatus(), "racun caka na admina");
     }
 
@@ -690,7 +690,7 @@ class RegistracijaTest {
         ObvestiloAdminuStoritev brez = new ObvestiloAdminuStoritev(new PostaStoritev(posta),
                 narocninaRepozitorij, "  ", "https://turnirko.test");
 
-        brez.zahtevaCaka(racun("ana@test.si"), ObvestiloAdminuStoritev.Razlog.NI_ZAPISA);
+        brez.zahtevaCaka(racun("ana@test.si"), "razlog");
 
         assertEquals(poslanih, posta.vsa().size());
     }

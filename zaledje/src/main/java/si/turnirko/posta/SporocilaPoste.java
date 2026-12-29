@@ -54,6 +54,18 @@ public final class SporocilaPoste {
                 + "geslo«. Če nisi bil ti, sporočilo prezri - nič se ni spremenilo.");
     }
 
+    /* Administrator je potrdil racun igralca (RacuniStoritev.potrdi). Racun je med
+       cakanjem lahko ze deloval (zacasna povezava), lahko pa ne - besedilo zato
+       ne trdi, da se dostop zacne sele zdaj. */
+    public static Besedilo racunPotrjen(String imeIgralca, String naslovProfila) {
+        return new Besedilo(
+                "Turnirko: račun je potrjen",
+                "Tvoj račun v Turnirku je potrjen in povezan z igralcem " + imeIgralca + ".\n\n"
+                + "Rating, zgodovina tekem in statistika so na strani Moj profil:\n\n"
+                + "    " + naslovProfila + "\n\n"
+                + "Če to ni pravi igralec, piši na info@turnirko-nt.si.");
+    }
+
     /* Nekaj dni pred koncem preizkusa Premium (PreizkusPremiumStoritev).
        Obvestilo o stanju racuna, ne poziv: pove, kdaj se preizkus konca, kaj
        ostane in kje se Premium obdrzi. */

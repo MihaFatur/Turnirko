@@ -5,6 +5,7 @@ package si.turnirko.storitve;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import si.turnirko.izjeme.NeveljavenVnosIzjema;
 import si.turnirko.izjeme.NiNajdenoIzjema;
 import si.turnirko.modeli.Disciplina;
 import si.turnirko.modeli.Dogodek;
+import si.turnirko.modeli.Ekipa;
 import si.turnirko.modeli.Igralec;
 import si.turnirko.modeli.Prijava;
 import si.turnirko.modeli.SistemTekmovanja;
@@ -27,7 +29,9 @@ import si.turnirko.modeli.Turnir;
 import si.turnirko.modeli.Uporabnik;
 import si.turnirko.modeli.Vloga;
 import si.turnirko.repozitoriji.DogodekRepozitorij;
+import si.turnirko.repozitoriji.EkipaRepozitorij;
 import si.turnirko.repozitoriji.IgralecRepozitorij;
+import si.turnirko.repozitoriji.KaderEkipeRepozitorij;
 import si.turnirko.repozitoriji.KrajRepozitorij;
 import si.turnirko.repozitoriji.PrijavaRepozitorij;
 import si.turnirko.repozitoriji.TurnirRepozitorij;
@@ -40,6 +44,8 @@ public class TurnirjiStoritev {
     private final KrajRepozitorij krajRepozitorij;
     private final IgralecRepozitorij igralecRepozitorij;
     private final PrijavaRepozitorij prijavaRepozitorij;
+    private final EkipaRepozitorij ekipaRepozitorij;
+    private final KaderEkipeRepozitorij kaderRepozitorij;
     private final LastnistvoStoritev lastnistvo;
     private final NarocninaStoritev narocnina;
 
@@ -48,6 +54,8 @@ public class TurnirjiStoritev {
                             KrajRepozitorij krajRepozitorij,
                             IgralecRepozitorij igralecRepozitorij,
                             PrijavaRepozitorij prijavaRepozitorij,
+                            EkipaRepozitorij ekipaRepozitorij,
+                            KaderEkipeRepozitorij kaderRepozitorij,
                             LastnistvoStoritev lastnistvo,
                             NarocninaStoritev narocnina) {
         this.turnirRepozitorij = turnirRepozitorij;
@@ -55,6 +63,8 @@ public class TurnirjiStoritev {
         this.krajRepozitorij = krajRepozitorij;
         this.igralecRepozitorij = igralecRepozitorij;
         this.prijavaRepozitorij = prijavaRepozitorij;
+        this.ekipaRepozitorij = ekipaRepozitorij;
+        this.kaderRepozitorij = kaderRepozitorij;
         this.lastnistvo = lastnistvo;
         this.narocnina = narocnina;
     }
@@ -173,6 +183,32 @@ public class TurnirjiStoritev {
         }
         preveriPrijaveNaPravila(dogodek, prijave);
         return dogodek;
+    }
+
+    /* Izbris pomotoma ustvarjene ali prazne kategorije. Turnir se zakljuci sele, ko so
+       zakljucene vse, odvecna pa se brez tekem ne zakljuci nikoli - brez izbrisa bi
+       turnir ostal odprt za vedno.
+
+       Samo pred zrebom: z njim nastanejo tekme, iz njih izidi in rating. Dotlej se na
+       kategorijo sklicujejo le prijave (tudi odjavljene - odjava je mehak izbris) in
+       ekipe s kadrom, ki zunaj nje ne obstajajo. Vezi s Stupo (V85) pobrise baza sama. */
+    @Transactional
+    public void izbrisiDogodek(Long idDogodka) {
+        lastnistvo.preveriTurnirPoDogodku(idDogodka);
+        Dogodek dogodek = dogodekRepozitorij.najdiSTurnirjem(idDogodka)
+                .orElseThrow(() -> new NiNajdenoIzjema("Dogodek z id " + idDogodka + " ne obstaja."));
+        if (dogodek.getStatus() != StatusTekmovanja.PRIPRAVA) {
+            throw new DomenskaIzjema("Kategorije »" + dogodek.getIme()
+                    + "« ni mogoče izbrisati, ker je žreb že narejen.");
+        }
+        // prijava kaze na ekipo, zato gre prva
+        prijavaRepozitorij.deleteAll(prijavaRepozitorij.najdiZaDogodek(idDogodka));
+        List<Ekipa> ekipe = ekipaRepozitorij.najdiZaDogodek(idDogodka);
+        for (Ekipa ekipa : ekipe) {
+            kaderRepozitorij.deleteAll(kaderRepozitorij.najdiZaEkipo(ekipa.getId()));
+        }
+        ekipaRepozitorij.deleteAll(ekipe);
+        dogodekRepozitorij.delete(dogodek);
     }
 
     /* Pravila dogodka, ki se po zrebu zaklenejo. Dodajanje in popravek jih preverjata
@@ -338,16 +374,48 @@ public class TurnirjiStoritev {
     public Turnir zakljuci(Long idTurnirja) {
         lastnistvo.preveriTurnirPoId(idTurnirja);
         Turnir turnir = najdiTurnir(idTurnirja);
+        List<Dogodek> nezakljuceni = dogodekRepozitorij.findByTurnirIdOrderByIdAsc(idTurnirja).stream()
+                .filter(dogodek -> dogodek.getStatus() != StatusTekmovanja.ZAKLJUCEN)
+                .toList();
+        // pred statusom turnirja: »ni v teku« ne pove, katera kategorija ga drzi
+        if (!nezakljuceni.isEmpty()) {
+            throw new DomenskaIzjema(zaporaZakljucka(nezakljuceni));
+        }
         if (turnir.getStatus() != StatusTekmovanja.V_TEKU) {
             throw new DomenskaIzjema("Zakljuciti je mogoce samo turnir, ki je v teku.");
         }
-        boolean vsiZakljuceni = dogodekRepozitorij.findByTurnirIdOrderByIdAsc(idTurnirja).stream()
-                .allMatch(dogodek -> dogodek.getStatus() == StatusTekmovanja.ZAKLJUCEN);
-        if (!vsiZakljuceni) {
-            throw new DomenskaIzjema("Vsi dogodki turnirja se niso zakljuceni.");
-        }
         turnir.setStatus(StatusTekmovanja.ZAKLJUCEN);
         return turnir;
+    }
+
+    /* Katere kategorije drzijo turnir odprt in kaj organizator naredi z njimi. Ista
+       navodila pred klikom pokaze predal »Uredi turnir« (vmesnik, zakljucekTurnirja.ts). */
+    private static String zaporaZakljucka(List<Dogodek> nezakljuceni) {
+        List<Dogodek> brezZreba = nezakljuceni.stream()
+                .filter(dogodek -> dogodek.getStatus() == StatusTekmovanja.PRIPRAVA).toList();
+        List<Dogodek> neodigrani = nezakljuceni.stream()
+                .filter(dogodek -> dogodek.getStatus() == StatusTekmovanja.V_TEKU).toList();
+        StringBuilder sporocilo = new StringBuilder("Turnirja še ni mogoče zaključiti.");
+        if (!brezZreba.isEmpty()) {
+            sporocilo.append(" Brez žreba: ").append(imena(brezZreba)).append(brezZreba.size() == 1
+                    ? ". Če je kategorija odveč, jo odpri in pod »Uredi dogodek« izbriši, sicer izvedi"
+                            + " žreb in jo odigraj."
+                    : ". Odvečne odpri in pod »Uredi dogodek« izbriši, za druge izvedi žreb in jih"
+                            + " odigraj.");
+        }
+        if (!neodigrani.isEmpty()) {
+            // po odigranih skupinah izidi ne manjkajo: izlocilni del izbere organizator
+            boolean poSkupinah = neodigrani.stream()
+                    .anyMatch(dogodek -> dogodek.getSistemTekmovanja() == SistemTekmovanja.SKUPINE_IZLOCILNI);
+            sporocilo.append(" Ni še odigrano: ").append(imena(neodigrani))
+                    .append(". Vpiši manjkajoče izide")
+                    .append(poSkupinah ? ", po skupinah pa izberi izločilni del." : ".");
+        }
+        return sporocilo.toString();
+    }
+
+    private static String imena(List<Dogodek> dogodki) {
+        return dogodki.stream().map(Dogodek::getIme).collect(Collectors.joining(", "));
     }
 
     /* Prijavi igralce na dogodek - vse ali nic (transakcija). */

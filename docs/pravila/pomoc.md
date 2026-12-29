@@ -12,11 +12,23 @@
   kot ga organizator vidi) in `[besedilo](clanek#razdelek)`.
   **Ko spremeniš funkcijo organizatorja, popravi tudi njen članek** — ime gumba,
   korake in pravilo. Zastarela navodila so slabša od nobenih.
+- **Nagovor brez spola** (dogovor z lastnikom, zapisan 29. 12. 2026): vmesnik in
+  navodila organizatorja tikajo in ne predpostavljajo spola. Ne »si natisnil«,
+  »razvrstiš sam« ali »če še nisi vpisal«, ampak »je natisnjenih«, »razvrstiš
+  ročno«, »če še ni vpisana«. »Sam« ostane, kadar pomeni stvar (»izid se vpiše
+  sam«). Enako velja za sporočila zaledja, ki jih organizator vidi v vmesniku.
 - **Gumb »?«:** `<Namig clanek="…" razdelek="…" />`. Kratko besedilo oblačka je
   `kratko` razdelka (če ga ima), sicer članka; `shemaNamiga` doda majhen prikaz.
   »Preberi več« odpre predal na tistem razdelku. Gumb ne sme stati v `<label>`:
   za polje obrazca uporabi `OznakaZNamigom` (glej DESIGN.md 5j). Na strani za tisk
   ga nosi `ZrebOkvir` prek lastnosti `pomoc`.
+- **Oblaček** ima tri dele: glava (»Zapri«) in noga (»Preberi več«) stojita, drsi
+  samo `__telo` med njima. Noge ne vračaj v telo (`position: sticky` na dnu):
+  tam je gumb prekril prikaz. Lego na namizju izbere čista funkcija
+  `pomoc/legaNamiga.ts` (test): cel pod gumbom, cel nad njim, sicer **ob gumbu**,
+  kjer ima vso višino okna; pri 1280 × 720 je tako cel tudi v oknih »Nov dogodek«,
+  »Popravek rezultata« in »Potrditev popravka«. Vsebina drsi šele, ko je okno nižje
+  od oblačka, in na nizkem telefonu (spodnji list do 80 % višine).
 - **Escape lovi ponudnik v fazi zajema**, zato zapre najprej oblaček, nato predal,
   modalno okno pod njima pa ostane odprto. Oblaček in predal sta portala v `body`
   in ustavita širjenje klikov po drevesu Reacta (sicer bi klik v oblaček sprožil

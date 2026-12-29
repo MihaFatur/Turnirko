@@ -23,6 +23,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
+import si.turnirko.dto.DogodekVnos;
 import si.turnirko.dto.EkipaImeVnos;
 import si.turnirko.dto.EkipaVnos;
 import si.turnirko.dto.TurnirVnos;
@@ -31,6 +32,7 @@ import si.turnirko.modeli.Klub;
 import si.turnirko.modeli.Liga;
 import si.turnirko.modeli.Narocnina;
 import si.turnirko.modeli.Paket;
+import si.turnirko.modeli.SistemTekmovanja;
 import si.turnirko.modeli.SpolKategorija;
 import si.turnirko.modeli.StatusNarocnine;
 import si.turnirko.modeli.StatusRacuna;
@@ -131,6 +133,26 @@ class LastnistvoTest {
         Turnir turnir = turnirjiStoritev.ustvari(new TurnirVnos("Anonimni turnir", null, null, null, null, null, null));
         assertNull(turnir.getUstvaril());
         assertDoesNotThrow(() -> lastnistvo.preveriTurnirPoId(turnir.getId()));
+    }
+
+    /* Kategorijo izbrise samo, kdor turnir ureja: izbris odnese tudi prijave. */
+    @Test
+    void organizatorNeMoreBrisatiKategorijeTujegaTurnirja() {
+        Klub klubA = klub("Klub A");
+        Klub klubB = klub("Klub B");
+        Uporabnik orgA = organizator("kategorijaA@test", klubA);
+        organizator("kategorijaB@test", klubB);
+        Turnir turnir = turnir(orgA, klubA);
+
+        prijava("kategorijaA@test");
+        Long kategorija = turnirjiStoritev.dodajDogodek(turnir.getId(), new DogodekVnos("Moški",
+                SpolKategorija.MOSKI, null, 5, null, null, null, SistemTekmovanja.IZLOCILNI, null, null)).getId();
+
+        prijava("kategorijaB@test");
+        assertThrows(PrepovedanoIzjema.class, () -> turnirjiStoritev.izbrisiDogodek(kategorija));
+
+        prijava("kategorijaA@test"); // lastnik sme
+        assertDoesNotThrow(() -> turnirjiStoritev.izbrisiDogodek(kategorija));
     }
 
     /* Enak vzorec velja za lige: tuj organizator ne more izbrisati (403). */

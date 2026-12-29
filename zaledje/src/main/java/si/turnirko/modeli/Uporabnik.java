@@ -55,8 +55,9 @@ public class Uporabnik {
     @Column(name = "status", nullable = false)
     private StatusRacuna status = StatusRacuna.POTRJEN;
 
-    /* Igralec, ki mu racun pripada. Dokler ga administrator ne poveze, je
-       prazen in racun ne vidi nobene zasebne statistike. */
+    /* Igralec, ki mu racun pripada. Prazen, dokler racun ni povezan: samodejno,
+       zacasno (racun se caka na admina, glej jeZacasnoPovezan) ali po adminu.
+       Brez igralca racun ne vidi nobene zasebne statistike. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_igralec")
     private Igralec igralec;
@@ -142,9 +143,19 @@ public class Uporabnik {
         this.vloga = vloga;
     }
 
-    /* Ali racun sme videti zasebno statistiko svojega igralca. */
-    public boolean jePotrjenIgralec() {
-        return vloga == Vloga.IGRALEC && status == StatusRacuna.POTRJEN && igralec != null;
+    /* Ali racun velja za racun svojega igralca (zasebna statistika, Premium,
+       koledar, obvestila). Velja tudi za ZACASNO povezan racun, ki na admina se
+       caka (odlocitev lastnika, 29. 12. 2026): pravice izgubi sele z zavrnitvijo
+       ali razvezavo, ki igralca odvzameta. */
+    public boolean jePovezanIgralec() {
+        return vloga == Vloga.IGRALEC && status != StatusRacuna.ZAVRNJEN && igralec != null;
+    }
+
+    /* Ali racun igralca se caka na admina, vmes pa ze deluje kot povezan
+       (PovezavaRacunaStoritev). Drugih racunov v stanju CAKA z igralcem ni:
+       razvezava in zavrnitev ga odvzameta. */
+    public boolean jeZacasnoPovezan() {
+        return vloga == Vloga.IGRALEC && status == StatusRacuna.CAKA && igralec != null;
     }
 
     /* Ali je racun potrjen organizator (sme ustvarjati in upravljati svoja

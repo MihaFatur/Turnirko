@@ -125,7 +125,7 @@ export function OknoSkupnihMiz({
           {kandidati.isPending ? (
             <p className="mize-okno__namig">Nalaganje turnirjev …</p>
           ) : ponujeni.length === 0 ? (
-            <p className="mize-okno__namig">Na isti dan ni drugih tvojih turnirjev, s katerimi bi delil mize.</p>
+            <p className="mize-okno__namig">Na isti dan ni drugih tvojih turnirjev za skupne mize.</p>
           ) : (
             <form
               className="mize-skupne__povezi"
@@ -220,7 +220,7 @@ export function OknoSkupnihMiz({
           </p>
           {podatki.rocniVrstniRed && (
             <p className="mize-okno__namig mize-okno__namig--opozorilo">
-              Vrsto si uredil ročno, zato premaknjene tekme ostanejo na svojih mestih. Vrstni red kol in
+              Vrsta je urejena ročno, zato premaknjene tekme ostanejo na svojih mestih. Vrstni red kol in
               kategorij velja zanje, ko v vrsti »Na vrsti« izbereš »Samodejni vrstni red«.
             </p>
           )}

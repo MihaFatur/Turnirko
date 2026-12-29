@@ -1280,10 +1280,12 @@ export interface PotrditevOdgovorDto {
   potrebnaKodaSkrbnika: boolean
   organizator: boolean
   /* Zadnji dan preizkusa Premium, ki se je začel s povezavo (ISO); null, če
-     preizkusa ni (račun ni povezan ali je naročnino že imel). */
+     preizkusa ni (račun ni povezan niti začasno ali je naročnino že imel). */
   preizkusDo: string | null
   /* Račun navijača je potrjen in pripravljen (administratorja ne čaka). */
   navijac: boolean
+  /* Račun čaka na administratorja, do odločitve pa že deluje kot povezan. */
+  zacasno: boolean
 }
 
 export type NamenKode = 'EPOSTA' | 'SKRBNIK' | 'GESLO'
@@ -1323,6 +1325,7 @@ export interface RacunIgralcaDto {
   klub: string | null
   status: StatusRacuna
   aktiven: boolean
+  /* Povezani igralec; pri čakajočem računu je povezava začasna (do odločitve). */
   idIgralec: number | null
   imeIgralca: string | null
   /* Navedeni datum rojstva (pogled je samo administratorjev). */
@@ -1337,6 +1340,8 @@ export interface RacunIgralcaDto {
   /* Naročnina računa, vedno izpolnjena (RacunIgralcaDto.NarocninaRacuna). */
   narocnina: NarocninaRacuna
   predlogi: PredlogIgralcaDto[]
+  /* Zakaj račun igralca čaka na administratorja (isto kot v e-pošti); null, če ne čaka. */
+  razlogCakanja: string | null
   /* Zadnja prijava: prva overjena zahteva po vsaj 30 minutah mirovanja. */
   zadnjaPrijava: string | null
   prijavNaZadnjih30Dni: number
@@ -1373,11 +1378,21 @@ export interface PotrditevOrganizatorjaVnos {
   idKlub: number | null
 }
 
+/* Kako dobro šifrant pozna datum rojstva igralca. */
+export type NatancnostDatuma = 'TOCEN' | 'SAMO_LETNIK' | 'UGIBAN' | 'NEZNAN'
+
 export interface PredlogIgralcaDto {
   idIgralec: number
   polnoIme: string
   klub: string | null
   zeImaRacun: boolean
+  /* Na igralca čaka (začasno povezan) še en račun; potrditev tega ga izrine. */
+  cakaDrugRacun: boolean
+  /* Datum iz šifranta (pogled je samo administratorjev); null, če ni znan. */
+  datumRojstva: string | null
+  natancnostDatuma: NatancnostDatuma
+  /* Ali navedeni datum šifrantu ne nasprotuje (enak, isti letnik, ugiban ali neznan). */
+  datumSeUjema: boolean
 }
 
 /* Vrstica globalne lestvice igralcev (po Turnirko ratingu). */

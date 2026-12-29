@@ -81,7 +81,7 @@ public class DomaciTurnirjiStoritev {
     @Transactional(readOnly = true)
     public List<DomovTurnirDto> zaPrijavljenega() {
         Uporabnik jaz = lastnistvo.trenutni();
-        if (jaz == null || !jaz.jePotrjenIgralec() || !narocnina.imaPremium(jaz)) {
+        if (jaz == null || !jaz.jePovezanIgralec() || !narocnina.imaPremium(jaz)) {
             return List.of();
         }
         Igralec igralec = jaz.getIgralec();

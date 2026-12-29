@@ -13,9 +13,13 @@ public record PotrditevOdgovorDto(
         /* Organizatorja vedno potrdi administrator (vloga in klub). */
         boolean organizator,
         /* Zadnji dan preizkusa Premium, ki se je zacel s povezavo (koledarski
-           dan po slovenskem casu); null, ce preizkusa ni (racun ni povezan,
-           je organizator ali je narocnino ze imel). */
+           dan po slovenskem casu); null, ce preizkusa ni (racun ni povezan niti
+           zacasno, je organizator ali je narocnino ze imel). */
         LocalDate preizkusDo,
         /* Racun navijaca je potrjen in pripravljen (admina ne caka). */
-        boolean navijac
+        boolean navijac,
+        /* Racun caka na admina, a do odlocitve ze deluje kot povezan z igralcem
+           (natanko en mozen zapis - PovezavaRacunaStoritev). Racun brez moznega
+           zapisa caka kot gost. */
+        boolean zacasno
 ) {}

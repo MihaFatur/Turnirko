@@ -21,6 +21,12 @@ export function jeCakajoca(r: RacunIgralcaDto): boolean {
   return r.status === 'CAKA' && r.emailPotrjen && r.skrbnikPotrjen !== false
 }
 
+/* Čakajoč račun, ki do odločitve že deluje kot povezan z igralcem: zavrnitev mu
+   dostop odvzame, potrditev ga ohrani. */
+export function jeZacasnoPovezan(r: RacunIgralcaDto): boolean {
+  return r.status === 'CAKA' && r.idIgralec !== null
+}
+
 export function stanjeRacuna(r: RacunIgralcaDto): { kljuc: KljucStanja; besedilo: string } {
   if (r.status === 'CAKA') {
     if (jeCakajoca(r)) return { kljuc: 'caka', besedilo: 'Čaka' }
@@ -338,6 +344,7 @@ export function pregledStanja(vsi: RacunIgralcaDto[]): SkupinaPregleda[] {
       vrstice: [
         vrstica('Samodejno', (r) => r.virPovezave === 'SAMODEJNO' && r.idIgralec !== null),
         vrstica('Ročno (administrator)', (r) => r.virPovezave === 'ADMIN' && r.idIgralec !== null),
+        vrstica('Začasno (čaka)', jeZacasnoPovezan),
         vrstica('Brez povezave', (r) => r.vloga === 'IGRALEC' && r.idIgralec === null),
       ],
     },

@@ -2,7 +2,9 @@
    Isti obrazec za oba, ker so pravila ista - preverja jih strežnik, vmesnik le vodi
    vnos. Vrste dogodka (posamično, dvojice, ekipno) in kategorije ekipnega dogodka se
    pri popravku ne spreminjajo; vrsto zakleni tudi prijava, ker je prijava igralec,
-   par ali ekipa. */
+   par ali ekipa.
+
+   Pri popravku je v nogi tudi izbris: velja enako dolgo kot popravek, do žreba. */
 import { useState, type FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 
@@ -24,6 +26,7 @@ import {
   kategorijeZaDisciplino,
 } from '../api/tipi'
 import { ModalnoOkno } from './ModalnoOkno'
+import { PotrditvenoOkno } from './PotrditvenoOkno'
 import { SporociloNapake } from './SporociloNapake'
 import { StevilskoPolje } from './StevilskoPolje'
 import { OznakaZNamigom } from '../pomoc/OznakaZNamigom'
@@ -34,6 +37,10 @@ type Lastnosti = {
   dogodek?: DogodekDto
   /* Ali so na dogodku prijave (tudi odjavljene) - takrat se vrsta ne spremeni. */
   imaPrijave?: boolean
+  /* Izbris kategorije, samo ob popravku. Vprašanje sestavi stran, ker pozna prijave;
+     ob odprtju vprašanja jih osveži, da število v njem drži tudi, ko prijavlja še
+     kdo drug. Po izbrisu strani kategorije ni več, zato stran odpelje na turnir. */
+  izbris?: { vprasanje: string; osvezi: () => void; onIzbrisano: () => void }
   onZapri: () => void
   onShranjeno: () => void
 }
@@ -42,6 +49,7 @@ export function DogodekObrazecOkno({
   idTurnirja,
   dogodek,
   imaPrijave = false,
+  izbris,
   onZapri,
   onShranjeno,
 }: Lastnosti) {
@@ -131,6 +139,16 @@ export function DogodekObrazecOkno({
     },
   })
 
+  const [vprasanjeOdprto, nastaviVprasanjeOdprto] = useState(false)
+  const izbrisevanje = useMutation({
+    mutationFn: (id: number) => dogodkiApi.izbrisi(id),
+    onSuccess: () => {
+      onZapri()
+      izbris?.onIzbrisano()
+    },
+  })
+  const zaposleno = shranjevanje.isPending || izbrisevanje.isPending
+
   function obOddaji(dogodekObrazec: FormEvent) {
     dogodekObrazec.preventDefault()
     shranjevanje.mutate({
@@ -149,8 +167,24 @@ export function DogodekObrazecOkno({
     })
   }
 
+  const gumbi = (
+    <>
+      <button type="button" className="gumb" onClick={onZapri}>
+        Prekliči
+      </button>
+      <button type="submit" className="gumb gumb--glavni" disabled={zaposleno}>
+        {urejanje ? 'Shrani' : 'Dodaj dogodek'}
+      </button>
+    </>
+  )
+
   return (
-    <ModalnoOkno naslov={urejanje ? 'Uredi dogodek' : 'Nov dogodek'} onZapri={onZapri}>
+    /* Escape slišita obe odprti okni (ModalnoOkno posluša na window), zapre pa se samo
+       vprašanje: neshranjen popravek pod njim ostane. */
+    <ModalnoOkno
+      naslov={urejanje ? 'Uredi dogodek' : 'Nov dogodek'}
+      onZapri={vprasanjeOdprto ? () => {} : onZapri}
+    >
       <form className="obrazec" onSubmit={obOddaji}>
         <label className="obrazec__polje">
           <span>Ime dogodka *</span>
@@ -356,15 +390,36 @@ export function DogodekObrazecOkno({
         </label>
 
         <SporociloNapake napaka={shranjevanje.error} />
-        <div className="obrazec__gumbi">
-          <button type="button" className="gumb" onClick={onZapri}>
-            Prekliči
-          </button>
-          <button type="submit" className="gumb gumb--glavni" disabled={shranjevanje.isPending}>
-            {urejanje ? 'Shrani' : 'Dodaj dogodek'}
-          </button>
-        </div>
+        <SporociloNapake napaka={izbrisevanje.error} />
+        {izbris ? (
+          <div className="obrazec__noga">
+            <button
+              type="button"
+              className="gumb gumb--nevaren"
+              disabled={zaposleno}
+              onClick={() => {
+                izbris.osvezi()
+                nastaviVprasanjeOdprto(true)
+              }}
+            >
+              Izbriši kategorijo
+            </button>
+            <div className="obrazec__noga-gumbi">{gumbi}</div>
+          </div>
+        ) : (
+          <div className="obrazec__gumbi">{gumbi}</div>
+        )}
       </form>
+
+      {dogodek && izbris && vprasanjeOdprto && (
+        <PotrditvenoOkno
+          naslov="Izbris kategorije"
+          sporocilo={izbris.vprasanje}
+          besedaPotrditve="Izbriši kategorijo"
+          onPotrdi={() => izbrisevanje.mutate(dogodek.id)}
+          onZapri={() => nastaviVprasanjeOdprto(false)}
+        />
+      )}
     </ModalnoOkno>
   )
 }

@@ -35,6 +35,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { branjeListkovApi, dogodkiApi, igralciApi, turnirjiApi } from '../api/zahteve'
 import type {
+  DogodekDto,
   IgralecDto,
   IzborDto,
   MrezaDto,
@@ -103,6 +104,7 @@ import { Namig } from '../pomoc/Namig'
 import { ZnackaStatusa, ZnackaVNaslovu } from '../komponente/Znacka'
 import { besedeIskanja, ustrezaBesedam } from '../pomozno/iskanje'
 import { oviraPrijave } from '../pomozno/hitraPrijava'
+import { vprasanjeIzbrisaKategorije } from '../pomozno/izbrisKategorije'
 import {
   type Bilanca,
   bilancePrijav,
@@ -281,6 +283,18 @@ export function DogodekStran() {
   /* Izpis rezultatov: ko je kategorija zaključena. Tisk ničesar ne spremeni, zato ga
      admin dobi tudi pri uvoženem dogodku. */
   const zaIzpisRezultatov = dogodek.dejanskiStatus === 'ZAKLJUCEN' && (smem || jeAdmin)
+
+  /* Strani izbrisane kategorije ni več, zato tudi v zgodovini brskalnika ne ostane.
+     Iz predpomnjenega seznama turnirja gre takoj: do osvežitve bi jo še kazal in
+     izbris bi bil videti neuspel. */
+  function poIzbrisu() {
+    odjemalec.setQueryData<DogodekDto[]>(['turnir', dogodek.idTurnir, 'dogodki'], (seznam) =>
+      seznam?.filter((d) => d.id !== dogodek.id),
+    )
+    odjemalec.invalidateQueries({ queryKey: ['turnir', dogodek.idTurnir] })
+    odjemalec.invalidateQueries({ queryKey: ['turnirji'] })
+    navigiraj(`/turnirji/${dogodek.idTurnir}`, { replace: true })
+  }
 
   /* "Ženske · do 21 let · krožni · na 5 nizov" - lastnosti dogodka v enem
      stavku; enak vrstni red na obeh širinah. Disciplina stoji na začetku samo
@@ -622,6 +636,11 @@ export function DogodekStran() {
           idTurnirja={dogodek.idTurnir}
           dogodek={dogodek}
           imaPrijave={podatki.prijave.length > 0}
+          izbris={{
+            vprasanje: vprasanjeIzbrisaKategorije(dogodek, podatki.prijave),
+            osvezi,
+            onIzbrisano: poIzbrisu,
+          }}
           onZapri={() => nastaviUrejamDogodek(false)}
           onShranjeno={() => {
             osvezi()
@@ -1437,10 +1456,10 @@ function JakostniVrstniRed({
         <p className="namig">
           {ekipno
             ? 'Predlog je razvrščen po povprečnem ratingu najboljših igralcev kadra (toliko, kolikor' +
-              ' jih sede za mizo); ekipe brez igralca z ratingom so na vrhu, da jih uvrstiš sam.' +
+              ' jih sede za mizo); ekipe brez igralca z ratingom so na vrhu, da jih uvrstiš ročno.' +
               ' Dopolnjen kader predlog spremeni. Vrstni red določa tudi skupino.'
             : 'Predlog je razvrščen po Turnirko ratingu; igralci brez ratinga so na vrhu,' +
-              ' da jih uvrstiš sam. Vrstni red določa tudi skupino.'}
+              ' da jih uvrstiš ročno. Vrstni red določa tudi skupino.'}
         </p>
       )}
     </>
@@ -1750,7 +1769,7 @@ function DodajanjeIgralcev({
       {igralci.isPending && <p className="obvestilo">Nalaganje …</p>}
       {naVoljo.length === 0 && igralci.data && (
         <p className="obvestilo">
-          Ni več igralcev, ki bi jih lahko prijavil. Nove lahko dodaš na strani{' '}
+          Ni več igralcev za prijavo. Nove lahko dodaš na strani{' '}
           <Link to="/igralci">Igralci</Link>.
         </p>
       )}

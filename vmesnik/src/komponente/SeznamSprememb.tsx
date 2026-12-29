@@ -1,4 +1,4 @@
-/* »Kaj boš shranil«: vse, kar se od odprtja okna razlikuje, staro → novo.
+/* »Neshranjene spremembe«: vse, kar se od odprtja okna razlikuje, staro → novo.
 
    Seznam je izračunan iz stanja (pomozno/terminiVnos), ne zapisan ob klikih, zato
    se njegova dolžina vedno ujema s »Shrani (n)«. */
@@ -14,8 +14,8 @@ interface Lastnosti {
 
 export function SeznamSprememb({ spremembe, onemogoceno, naRazveljavi }: Lastnosti) {
   return (
-    <div className="termini__spremembe" id="termini-spremembe" role="region" aria-label="Kaj boš shranil">
-      <span className="termini__razdelek">Kaj boš shranil</span>
+    <div className="termini__spremembe" id="termini-spremembe" role="region" aria-label="Neshranjene spremembe">
+      <span className="termini__razdelek">Neshranjene spremembe</span>
       <ul>
         {spremembe.map((s) => (
           <li key={s.kljuc}>

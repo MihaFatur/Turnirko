@@ -367,6 +367,26 @@ class SinhronizacijaStupeTest extends IntegracijskiTest {
         assertTrue(izvedba.porocilo().vDto().noviIgralci().stream().noneMatch(n -> n.idOsebe() == 19204));
     }
 
+    /* Ugiban datum (V64), ki ga vir dopolni s pravim, ni vec priblizek: racun igralca se sme
+       povezati samodejno (PovezavaRacunaStoritev.natancni). */
+    @Test
+    void dopolnjenDatumNiVecUgiban() {
+        Igralec bine = noviIgralec("Bine", "Ugibanec", LocalDate.of(2011, 1, 1), Spol.MOSKI);
+        bine.setNtzsLicenca("005/23/24");
+        bine.setDatumRojstvaUgiban(true);
+        igralecRepozitorij.save(bine);
+        IdentitetaStupe.Oseba priViru = new IdentitetaStupe.Oseba(17877, "Ugibanec Bine",
+                LocalDate.of(2011, 4, 22), Spol.MOSKI, "005/23/24", "SLO", null);
+
+        Igralec povezan = new IdentitetaStupe(IdentitetaStupe.Nacin.SAMODEJNO, Map.of(), igralecRepozitorij,
+                klubRepozitorij, prijavaRepozitorij, kaderRepozitorij, povezave, new PorociloUvoza())
+                .igralec(priViru, LocalDate.of(2024, 12, 1));
+
+        assertEquals(bine.getId(), povezan.getId());
+        assertEquals(LocalDate.of(2011, 4, 22), povezan.getDatumRojstva());
+        assertFalse(povezan.isDatumRojstvaUgiban());
+    }
+
     /* Dvojcka z istim datumom rojstva in klubom: Stupa je v treh dogodkih
        zamenjala licenci dvojckov Adam (oseba "Adam Tilen" je nosila Domnovo
        licenco). Licenca, datum in spol se ujemajo z Domnom, ime pa natanko s

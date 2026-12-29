@@ -280,7 +280,7 @@ export function BranjeZapisnikovStran() {
                     </span>
                     <span className="branje-zakljuceno__izid">
                       {b.srecanje ? `${b.srecanje.dobljeneDomaci} : ${b.srecanje.dobljeneGost}` : ''}
-                      {b.zapisanoSamodejno ? ' · zapisal Turnirko sam' : ' · potrdil si'}
+                      {b.zapisanoSamodejno ? ' · zapisal Turnirko sam' : ' · potrjeno ročno'}
                       {b.slika && b.srecanje && (
                         <>
                           {' · '}

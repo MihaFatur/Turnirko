@@ -22,18 +22,18 @@ class SporociloAdminuTest {
     private static final LocalDate DAN = LocalDate.of(2026, 10, 26);
 
     private static Zahteva brezplacen() {
-        return new Zahteva(false, "Ana Novak", "ana@test.si", "NTK Žalec", null, null, null, false, RAZLOG,
+        return new Zahteva(false, "Ana Novak", "ana@test.si", "NTK Žalec", null, null, null, false, RAZLOG, null,
                 DAN, DOSTOPI);
     }
 
     private static Zahteva premium() {
-        return new Zahteva(false, "Ana Novak", "ana@test.si", null, "Premium", "letno", 9.99, false, RAZLOG,
+        return new Zahteva(false, "Ana Novak", "ana@test.si", null, "Premium", "letno", 9.99, false, RAZLOG, null,
                 DAN, DOSTOPI);
     }
 
     private static Zahteva organizator(String paket) {
         return new Zahteva(true, "Bor Kos", "bor@test.si", "NTK Žalec", paket, paket == null ? null : "letno",
-                paket == null ? null : 169.99, false, RAZLOG_ORGANIZATOR, DAN, DOSTOPI);
+                paket == null ? null : 169.99, false, RAZLOG_ORGANIZATOR, null, DAN, DOSTOPI);
     }
 
     @Test
@@ -74,6 +74,18 @@ class SporociloAdminuTest {
         assertTrue(b.html().contains("plačano"), b.html());
     }
 
+    /* Racun, ki med cakanjem ze deluje: admin mora vedeti, da zavrnitev nekomu odvzame dostop. */
+    @Test
+    void zacasnoPovezanRacunJeVPozivu() {
+        Zahteva z = new Zahteva(false, "Ana Novak", "ana@test.si", null, null, null, null, false, RAZLOG,
+                "Ana <b>Novak</b>", DAN, DOSTOPI);
+        SporocilaPoste.Besedilo b = SporociloAdminu.sestavi(z);
+        assertTrue(b.telo().contains("že deluje kot povezan z igralcem Ana"), b.telo());
+        assertTrue(b.html().contains("z zavrnitvijo dostop izgubi"), b.html());
+        assertFalse(b.html().contains("<b>Novak</b>"), b.html());
+        assertFalse(SporociloAdminu.sestavi(brezplacen()).telo().contains("že deluje"));
+    }
+
     @Test
     void organizatorJeOznacenKotTakInDobiSvojPoziv() {
         SporocilaPoste.Besedilo b = SporociloAdminu.sestavi(organizator("Plus"));
@@ -105,7 +117,7 @@ class SporociloAdminuTest {
 
     @Test
     void skrbnikJeVrsticaSamoKadarJeSoglasjeDano() {
-        Zahteva otrok = new Zahteva(false, "Tim Mali", "tim@test.si", null, null, null, null, true, RAZLOG,
+        Zahteva otrok = new Zahteva(false, "Tim Mali", "tim@test.si", null, null, null, null, true, RAZLOG, null,
                 DAN, DOSTOPI);
         assertTrue(SporociloAdminu.sestavi(otrok).telo().contains("Skrbnik:      soglasje potrjeno"));
         assertTrue(SporociloAdminu.sestavi(otrok).html().contains("mlajši od 15 let"));
@@ -116,7 +128,7 @@ class SporociloAdminuTest {
     @Test
     void vnosObiskovalcaJeUbezenInBrezNoveVrsticeVZadevi() {
         Zahteva zlonamerna = new Zahteva(false, "<b>Ana</b>\r\nBcc: tuj@test.si", "a\"@test.si", "<i>Klub</i>",
-                null, null, null, false, RAZLOG, DAN, DOSTOPI);
+                null, null, null, false, RAZLOG, null, DAN, DOSTOPI);
         SporocilaPoste.Besedilo b = SporociloAdminu.sestavi(zlonamerna);
 
         assertFalse(b.zadeva().contains("\n") || b.zadeva().contains("\r"), b.zadeva());

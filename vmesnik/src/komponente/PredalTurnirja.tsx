@@ -5,7 +5,7 @@
    Kaj je na voljo, odloči stran: postavka, ki je ne dobi (undefined), se ne
    izriše, skupina brez postavk prav tako ne. Kar je zaklenjeno, pa ostane vidno
    in pove razlog - gumb, ki izgine, organizatorju ne pove, zakaj ga ni. */
-import { useId, type ReactNode } from 'react'
+import { Fragment, useId, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { Namig } from '../pomoc/Namig'
@@ -24,7 +24,8 @@ interface Lastnosti {
   potBranjaListkov?: string
   prepisStupa?: { pot: string; preostalih: number }
   naPrenosZreba?: () => void
-  zakljucek?: { vsiDogodkiZakljuceni: boolean; onemogocen: boolean; odpri: () => void }
+  /* `zapora`: zakaj zaključek še ni mogoč, po vrsticah (zaporaZakljucka); prazno = mogoč. */
+  zakljucek?: { zapora: string[]; onemogocen: boolean; odpri: () => void }
 }
 
 export function PredalTurnirja({
@@ -93,12 +94,18 @@ export function PredalTurnirja({
         <Skupina naslov="Konec turnirja">
           <Postavka
             oznaka="Zaključi turnir"
-            onemogocena={!zakljucek.vsiDogodkiZakljuceni || zakljucek.onemogocen}
+            onemogocena={zakljucek.zapora.length > 0 || zakljucek.onemogocen}
             naKlik={zakljucek.odpri}
             pojasnilo={
-              zakljucek.vsiDogodkiZakljuceni
-                ? undefined
-                : 'Mogoče šele, ko so zaključeni vsi dogodki.'
+              zakljucek.zapora.length > 0
+                ? zakljucek.zapora.map((vrstica, i) => (
+                    <Fragment key={vrstica}>
+                      {/* Presledek loči povedi tudi v opisu za bralnik zaslona. */}
+                      {i > 0 && <> <br /></>}
+                      {vrstica}
+                    </Fragment>
+                  ))
+                : undefined
             }
             namig={<Namig clanek="zakljucek-turnirja" />}
           />
@@ -128,7 +135,7 @@ function Postavka({
   oznaka: string
   naKlik: () => void
   onemogocena?: boolean
-  pojasnilo?: string
+  pojasnilo?: ReactNode
   /* Gumb »?« stoji ob pojasnilu in ne v gumbu postavke: gumb v gumbu ni veljaven,
      ob onemogočenem pa ga ne bi bilo mogoče klikniti. */
   namig?: ReactNode

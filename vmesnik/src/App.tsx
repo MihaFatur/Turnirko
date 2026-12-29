@@ -77,9 +77,9 @@ function SamoUrejevalec({ children }: { children: ReactElement }) {
 }
 
 /* Bližnjica "Moj profil": prijavljenega igralca preusmeri na njegov profil,
-   organizatorju pokaže organizatorski pregled. Račun, ki čaka na potrditev,
-   še nima povezanega igralca (oz. potrjene vloge), zato mu razložimo, zakaj
-   strani (še) ni. */
+   organizatorju pokaže organizatorski pregled. Računu, ki čaka na potrditev
+   in (še) nima povezanega igralca oz. potrjene vloge, razložimo, zakaj strani
+   ni; začasno povezan igralec svoj profil že ima. */
 function MojProfil() {
   const { nalaganje, mojIdIgralec, uporabnik, jeOrganizator } = useAvtentikacija()
   if (nalaganje) return <p className="obvestilo">Preverjanje prijave …</p>
@@ -89,8 +89,8 @@ function MojProfil() {
     if (!uporabnik.emailPotrjen) {
       return (
         <p className="obvestilo">
-          Tvoja e-pošta še ni potrjena. Vpiši kodo, ki si jo dobil po pošti (v meniju v desnem
-          kotu: »Vpiši kodo«).
+          Tvoja e-pošta še ni potrjena. Vpiši kodo, ki smo ti jo poslali po e-pošti (v meniju v
+          desnem kotu: »Vpiši kodo«).
         </p>
       )
     }
@@ -113,7 +113,7 @@ function MojProfil() {
         <p className="obvestilo">
           {uporabnik.emailPotrjen
             ? 'Tvoj račun čaka na kodo, ki jo je po e-pošti dobil starš oz. skrbnik.'
-            : 'Tvoja e-pošta še ni potrjena. Vpiši kodo, ki si jo dobil po pošti.'}{' '}
+            : 'Tvoja e-pošta še ni potrjena. Vpiši kodo, ki smo ti jo poslali po e-pošti.'}{' '}
           Vpis kode najdeš v meniju v desnem kotu (»Vpiši kodo«).
         </p>
       )
@@ -121,8 +121,8 @@ function MojProfil() {
     return (
       <p className="obvestilo">
         Tvoj račun čaka na potrditev administratorja. Med igralci ni bilo natanko enega
-        zapisa s tvojim imenom in datumom rojstva, zato ga administrator poveže ročno; ko ga
-        poveže, se tu odpre tvoj profil s statistiko.
+        zapisa s tvojim imenom in datumom rojstva, zato ga administrator poveže ročno. Ko ga
+        poveže, pride obvestilo po e-pošti in tu se odpre tvoj profil s statistiko.
       </p>
     )
   }

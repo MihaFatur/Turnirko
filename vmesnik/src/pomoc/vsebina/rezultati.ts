@@ -104,8 +104,8 @@ export const REZULTATI: Clanek[] = [
           'Točke dajo drug izid, kot ga je sodnik zapisal v celico **Rezultat**.',
           'Na listku je zapisan izid brez boja, predaja ali diskvalifikacija.',
           'Tekma ima izid že vpisan (listek je bil fotografiran dvakrat).',
-          'Zapis je nepopoln: niz manjka, tekma nima zmagovalca (predaja, brez boja) — take izide vpišeš sam.',
-          'Naključna kontrola: približno vsak dvajseti listek, ki bi ga sicer potrdil z enim dotikom, pregledaš v celoti in primerjaš vse številke s fotografijo. Tako Turnirko izmeri, kako pogosto se zmoti, ne da bi to opazil.',
+          'Zapis je nepopoln: niz manjka, tekma nima zmagovalca (predaja, brez boja) — take izide vpišeš ročno.',
+          'Naključna kontrola: približno vsak dvajseti listek, ki bi bil sicer potrjen z enim dotikom, pregledaš v celoti in primerjaš vse številke s fotografijo. Tako Turnirko izmeri, kako pogosto se zmoti, ne da bi to opazil.',
         ],
       },
       {
@@ -113,7 +113,7 @@ export const REZULTATI: Clanek[] = [
         id: 'tekma',
         naslov: 'Kako Turnirko ve, katera tekma je na listku',
         kratko:
-          'Po QR kodi in številki tekme (T-…), ki sta na vsakem natisnjenem listku. Pri praznem listku (brez kode) tekmo izbereš sam s seznama tekem, ki čakajo na izid.',
+          'Po QR kodi in številki tekme (T-…), ki sta na vsakem natisnjenem listku. Pri praznem listku (brez kode) tekmo izbereš s seznama tekem, ki čakajo na izid.',
       },
       {
         tip: 'odstavek',
@@ -140,7 +140,7 @@ export const REZULTATI: Clanek[] = [
         id: 'sodniki',
         naslov: 'Sodniki slikajo listke sami',
         kratko:
-          'Na strani **Branje listkov** vklopi **Sodniki slikajo listke**. Sodnik po tekmi odpre stran za sodnike na svojem telefonu (brez prijave), fotografira listek, preveri točke in izid potrdi. Ti ne fotografiraš več vsakega listka sam.',
+          'Na strani **Branje listkov** vklopi **Sodniki slikajo listke**. Sodnik po tekmi odpre stran za sodnike na svojem telefonu (brez prijave), fotografira listek, preveri točke in izid potrdi. Tebi ni treba več fotografirati vsakega listka.',
       },
       {
         tip: 'seznam',
@@ -148,7 +148,7 @@ export const REZULTATI: Clanek[] = [
           '**Predpregled**: sodnikova potrditev počaka tebe – v vrsti piše »Sodnik je izid potrdil«, potrdiš z enim dotikom. Za prvi turnir izberi to.',
           '**Velja takoj**: izid se vpiše, ko ga sodnik potrdi, mreža napreduje. Ti ga vidiš med zaključenimi (»potrdil sodnik«) in ga po potrebi popraviš. Če sodnik spremeni številko, ki jo je Turnirko prebral zanesljivo, ali Turnirko na fotografiji ne prebere cele tekme, izid vseeno počaka tebe.',
           'Listke natisni **po vklopu** stikala in **obojestransko**: vsak list dobi hrbtno stran s kodo, ki sodniku odpre stran za sodnike. Kodo na hrbtu lahko pred tiskom izklopiš, če tiskalnik ne tiska obojestransko.',
-          'Sodnik lahko pošlje izid samo za listek, ki ga ima v roki: koda na listku nosi skrivnost tekme. Deluje samo z listki, natisnjenimi po 22. 11. 2026, in samo, dokler tekma nima izida. Listke natisni prijavljen.',
+          'Sodnik lahko pošlje izid samo za listek, ki ga ima v roki: koda na listku nosi skrivnost tekme. Deluje samo z listki, natisnjenimi po 22. 11. 2026, in samo, dokler tekma nima izida. Pred tiskom listkov se prijavi.',
           'Predajo, brez boja, diskvalifikacijo in ekipne zapisnike sodnik ne vpiše – taki listki pridejo na pult kot doslej. Tudi papirni listek po tekmi vedno oddajo na pultu.',
           'Številke, ki jih Turnirko ni prebral zanesljivo, so sodniku močno obarvane, nad tabelo pa piše, koliko jih je. Sodnik jih primerja z listkom in izid potrdi z enim gumbom **Obarvane sem preveril · Potrdi izid**; vsake posebej ne potrjuje.',
           'Če sodnik spremeni prebrano številko, je listek označen, da ga pogledaš.',
@@ -180,7 +180,7 @@ export const REZULTATI: Clanek[] = [
       {
         tip: 'odstavek',
         besedilo:
-          'Ob potrditvi se zabeleži tudi, ali si listek potrdil z enim dotikom ali v oknu in koliko časa si porabil zanj. Iz tega se meri, ali branje res prihrani delo.',
+          'Ob potrditvi se zabeleži tudi, ali je bil listek potrjen z enim dotikom ali v oknu in koliko časa je to trajalo. Iz tega se meri, ali branje res prihrani delo.',
       },
       {
         tip: 'nasvet',
@@ -209,6 +209,8 @@ export const REZULTATI: Clanek[] = [
       'tloris',
       'povleci',
       'uredi dvorano',
+      'preizkus sojenja',
+      'vaja za sodnike',
       'zaslon za igralce',
       'listek',
       'razveljavi',
@@ -282,14 +284,14 @@ export const REZULTATI: Clanek[] = [
           'Tekme gredo strogo po kolih: najprej celo 1. kolo vseh skupin vseh kategorij, nato 2. kolo … Tekma, ki je zaostala (na primer 1. kolo, ko ostali že igrajo 2. kolo), gre naprej, tudi če igralec še ni počival.',
           'Skupina po 5 igra v vsakem kolu skupaj z ostalimi in konča zadnja (4. in 5. kolo igra sama).',
           'Izločilni del šteje kot naslednje kolo za skupinami svoje kategorije: pri treh kolih skupin je prvi krog mreže »4. kolo«.',
-          'Kola skupin kategorije lahko razvrstiš sam, na primer 3., 1., 2. kolo, v **Uredi dvorano → Turnirji in kategorije → Vrstni red kol**. »Najprej 1. kolo« takrat pomeni prvo kolo po tvojem vrstnem redu (pri tej kategoriji 3. kolo), druge kategorije gredo po svojem. Po istem vrstnem redu so razvrščeni listki po kolih.',
+          'Kola skupin kategorije lahko razvrstiš po svoje, na primer 3., 1., 2. kolo, v **Uredi dvorano → Turnirji in kategorije → Vrstni red kol**. »Najprej 1. kolo« takrat pomeni prvo kolo po tvojem vrstnem redu (pri tej kategoriji 3. kolo), druge kategorije gredo po svojem. Po istem vrstnem redu so razvrščeni listki po kolih.',
           'V istem kolu ima prednost tekma, v kateri so vsi igralci počivali vsaj toliko minut, kot je nastavljeno pod **Počitek**. Nato gredo kategorije po vrstnem redu, ki ga nastaviš v **Uredi dvorano → Turnirji in kategorije**, v kategoriji pa skupine po vrsti (skupina 1, 2, 3 …).',
         ],
       },
       {
         tip: 'odstavek',
         besedilo:
-          'Predlog je samo predlog, odločiš vedno ti: na prosto mizo lahko povlečeš katero koli tekmo z vrste (tudi zasedeno, s sporočilom, kdo igra drugje). Razlogi predloga, na primer »2. kolo« ali »zadnja tekma pred 1 min«, so v oknu klica. Desni stolpec **Na vrsti** tekme našteje po vrstnem redu predloga; številka ob tekmi je predlagana miza. Ko vrsto urediš sam, velja tvoj vrstni red, dokler ne izbereš **Samodejni vrstni red** (tudi počitek takrat ne premakne tekme; zasedena tekma ostane na svojem mestu, a mize ne dobi).',
+          'Predlog je samo predlog, odločiš vedno ti: na prosto mizo lahko povlečeš katero koli tekmo z vrste (tudi zasedeno, s sporočilom, kdo igra drugje). Razlogi predloga, na primer »2. kolo« ali »zadnja tekma pred 1 min«, so v oknu klica. Desni stolpec **Na vrsti** tekme našteje po vrstnem redu predloga; številka ob tekmi je predlagana miza. Ko vrsto urediš ročno, velja tvoj vrstni red, dokler ne izbereš **Samodejni vrstni red** (tudi počitek takrat ne premakne tekme; zasedena tekma ostane na svojem mestu, a mize ne dobi).',
       },
       {
         tip: 'razdelek',
@@ -324,7 +326,7 @@ export const REZULTATI: Clanek[] = [
         postavke: [
           'Minute ob imenu so ocena po vrsti tekem, številu miz in trajanju današnjih tekem, zato stoji pred njimi znak ~.',
           'Ko klikneš ime, so modre mize, na katerih igralec lahko sodi. Tekma v igri dobi novega sodnika takoj, na prosti mizi se odpre okno klica. Ime lahko na mizo tudi povlečeš. Tipka Esc izbiro prekliče.',
-          'Če igralec noče ali ga ni, pritisni **×**: za 30 minut ga preskoči in pokaže naslednjega. Sodnika, ki si ga zamenjal, okence preskoči samo.',
+          'Če igralec noče ali ga ni, pritisni **×**: za 30 minut ga preskoči in pokaže naslednjega. Zamenjanega sodnika okence preskoči samo.',
           'Oznaka **končal** pomeni, da igralec nima več tekem in je morda že odšel. Taki se pokažejo šele, ko drugih ni.',
           'Okence je na računalniku, na telefonu ga ni.',
         ],
@@ -344,6 +346,22 @@ export const REZULTATI: Clanek[] = [
           'Tekmo pokliči kot sicer. Naprava mize zapiska in pokaže igralca, klub in kategorijo. Zaslon je narejen po papirnatem sodniškem listku. Sodnik začne z **Ogrevanje · 2:00** (to je začetek tekme) ali **Začni 1. niz**.',
           'Po vsakem nizu sodnik tapne **Konec N. niza** in natipka točke obeh igralcev; odmor 1 minuta teče med vpisom. Že vpisan niz popravi s tapom nanj. Namesto vpisa nizov lahko sodnik v meniju **Več** izbere štetje točk v živo; takrat naprava kaže tudi servis. Tablica si izbiro zapomni za naslednje tekme; ko je vklopljeno **Poraženec sodi**, vsaka tekma začne z vpisom nizov.',
           'Ob koncu sodnik pritisne **Podpiši in oddaj**. Izid je takoj vpisan, miza se sprosti in dobiš predlog naslednje tekme. Napako popraviš s popravkom rezultata kot sicer. Do naslednjega klica tablica kaže številko mize, listek zadnje tekme (nizi, kartoni, ura vpisa) in, ko je vklopljeno **Poraženec sodi**, kdo naj ostane pri mizi in sodi naslednjo tekmo.',
+        ],
+      },
+      {
+        tip: 'razdelek',
+        id: 'naprave-preizkus',
+        naslov: 'Preizkus sojenja: vaja pred prvo tekmo',
+        kratko:
+          'Sodnik na tablici odsodi izmišljeno tekmo od začetka do konca. Zasloni in časi so isti kot v pravi tekmi, nič se ne vpiše.',
+      },
+      {
+        tip: 'seznam',
+        postavke: [
+          'Na povezani tablici, ki danes še ni imela tekme, sodnik tapne **Preizkusi sojenje**. Preizkusi lahko vse: ogrevanje, žreb servisa, vpis nizov ali štetje točk, time-out, kartone, popravek niza, predajo in klic organizatorja.',
+          'Črn pas na vrhu ves čas pove, da je to preizkus. Na strani Mize ga ne vidiš in klicev iz njega ne dobiš; ko igralec v vaji ne pride, namesto tebe odgovori tablica.',
+          'Tekmo na to mizo lahko pokličeš kadarkoli: preizkus se zapre sam, tablica zapiska in pokaže pravo tekmo.',
+          'Preizkus sodnik konča z **Končaj preizkus** ali ga po oddaji izida ponovi s **Preizkusi še enkrat**. Po prvi pravi tekmi na mizi gumba tisti dan ni več. Vaje za ekipno srečanje ni.',
         ],
       },
       {
@@ -372,7 +390,7 @@ export const REZULTATI: Clanek[] = [
       {
         tip: 'seznam',
         postavke: [
-          'Če postave še nisi vpisal, jo sodnik vpiše na napravi z vodjema ekip (mesta A, B, C in X, Y, Z ter par za dvojice). Potem je ne more več spremeniti; to lahko samo ti v zapisniku.',
+          'Če postava še ni vpisana, jo sodnik vpiše na napravi z vodjema ekip (mesta A, B, C in X, Y, Z ter par za dvojice). Potem je ne more več spremeniti; to lahko samo ti v zapisniku.',
           'Med tekmama naprava pokaže izid srečanja in gumb za naslednjo tekmo. Izid vsake tekme velja takoj; ko ekipa doseže potrebne zmage, se srečanje konča in miza se sprosti.',
           'Pri srečanju na dveh mizah vsaka naprava vzame naslednjo prosto tekmo. Tekme, ki jo vodi druga miza, ne more prevzeti.',
           'Kartoni veljajo za celo srečanje: pred tekmo naprava pokaže kartone, ki so jih igralci te tekme že dobili.',
@@ -449,7 +467,7 @@ export const REZULTATI: Clanek[] = [
         id: 'zaslon',
         naslov: 'Zaslon za igralce',
         kratko:
-          'Gumb **Zaslon za igralce ↗** odpre celozaslonsko stran za TV v dvorani: zadnji klici, naslednje tekme in zemljevid dvorane. Odpri jo na drugem zaslonu v istem brskalniku, kjer si prijavljen; osvežuje se sama.',
+          'Gumb **Zaslon za igralce ↗** odpre celozaslonsko stran za TV v dvorani: zadnji klici, naslednje tekme in zemljevid dvorane. Odpri jo na drugem zaslonu v istem brskalniku, da velja tvoja prijava; osvežuje se sama.',
       },
       {
         tip: 'odstavek',

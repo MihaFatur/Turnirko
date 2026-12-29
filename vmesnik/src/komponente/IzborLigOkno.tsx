@@ -48,7 +48,7 @@ export function IzborLigOkno({ onZapri }: { onZapri: () => void }) {
       nadnaslov="Sledi ligi"
       podnaslov="Označene lige so na tvoji domači strani, po vsakem kolu pa dobiš njihove izide po e-pošti. Izbor se shrani sproti."
       imeSkupine="Spremljam"
-      prazno="Lig še ni. Ko bo prva ustvarjena, jo boš lahko spremljal."
+      prazno="Lig še ni. Ko bo prva ustvarjena, jo lahko spremljaš."
       izbrane={spremljane}
       nalaganje={nalaganje}
       napaka={napaka}
@@ -71,7 +71,7 @@ export function DomaceLigeOkno({ onZapri }: { onZapri: () => void }) {
         'Vidijo ju gostje in vsi, ki si svojega izbora niso sestavili sami.'
       }
       imeSkupine="Na domači strani"
-      prazno="Lig še ni. Ko bo prva ustvarjena, jo boš lahko postavil na domačo stran."
+      prazno="Lig še ni. Ko bo prva ustvarjena, jo lahko postaviš na domačo stran."
       izbrane={izbrane}
       najvec={LIG_NA_DOMACI}
       nalaganje={nalaganje}

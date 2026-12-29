@@ -100,6 +100,19 @@ const vTeku = [
 const odigran = [
   dogodek(1, { status: 'ZAKLJUCEN', dejanskiStatus: 'ZAKLJUCEN', odigranihTekem: 84, vsehTekem: 84 }),
 ]
+/* Odigran turnir z eno prazno kategorijo: odprtega ga drži samo ta. */
+const zOdvecno = [
+  ...odigran,
+  dogodek(2, {
+    ime: 'Ženske U-15',
+    spolKategorija: 'ZENSKE',
+    starostnaKategorija: 'U15',
+    sistemTekmovanja: 'IZLOCILNI',
+    steviloSkupin: null,
+    velikostSkupine: null,
+    steviloPrijav: 0,
+  }),
+]
 const kategorije = [
   dogodek(1, {
     ime: 'Mlajše kadetinje',
@@ -199,6 +212,13 @@ export const STANJA: Record<string, StanjeGlave> = {
     vloga: 'ORGANIZATOR',
     turnir: turnir('PRIPRAVA', neizzreban),
     dogodki: neizzreban,
+    prepis: brezStupe,
+    predal: true,
+  },
+  'predal-odvecna': {
+    vloga: 'ORGANIZATOR',
+    turnir: turnir('V_TEKU', zOdvecno),
+    dogodki: zOdvecno,
     prepis: brezStupe,
     predal: true,
   },

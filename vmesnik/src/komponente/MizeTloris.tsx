@@ -852,7 +852,7 @@ export function VrstaTekem({
       </p>
       {rocniRed && (
         <p className="mize__vrsta-rocno">
-          <span>Vrstni red si uredil ročno.</span>
+          <span>Vrstni red je urejen ročno.</span>
           <button type="button" className="mize__vrsta-samodejno" onClick={naSamodejno}>
             Samodejni vrstni red
           </button>

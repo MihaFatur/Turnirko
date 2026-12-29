@@ -16,18 +16,20 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { igralciApi, klubiApi, racuniApi } from '../api/zahteve'
-import type { RacunIgralcaDto } from '../api/tipi'
+import type { IgralecPodrobenDto, RacunIgralcaDto } from '../api/tipi'
 import {
   datum,
   dniDo,
   imeNarocnine,
   imeRacuna,
   jeCakajoca,
+  jeZacasnoPovezan,
   oznakaVloge,
   rel,
   stanjeRacuna,
   ura,
 } from '../pomozno/dostopi'
+import { natancnostDatuma, opisDatumaRojstva } from '../pomozno/datumRojstva'
 import { besedeIskanja, ustrezaBesedam, zadetihZacetkov } from '../pomozno/iskanje'
 import { IzbirnikKluba } from './IzbirnikKluba'
 import { SporociloNapake } from './SporociloNapake'
@@ -37,6 +39,19 @@ const NAJVEC_ZADETKOV = 5
 const NAJMANJ_ZNAKOV_GESLA = 8
 
 type Potrditev = 'zavrni' | 'razvezi' | 'izbrisi'
+
+/* Igralec iz iskanja: strežnik ga z navedenim datumom ni primerjal, zato karton
+   ne ve, ali ga bo potrditev dopolnila (letnik se mora ujemati). */
+function rojstvoIzSeznama(
+  i: IgralecPodrobenDto,
+  navedeniDatum: string | null,
+): { rojstvo: string; dopolniDatum?: 'morda' } {
+  const natancnost = natancnostDatuma(i.datumRojstva, i.datumRojstvaUgiban)
+  return {
+    rojstvo: opisDatumaRojstva(i.datumRojstva, natancnost),
+    dopolniDatum: navedeniDatum !== null && natancnost !== 'TOCEN' ? 'morda' : undefined,
+  }
+}
 
 interface VrsticaPodatka {
   oznaka: string
@@ -64,6 +79,7 @@ export function DostopiKarton({
 }) {
   const odjemalec = useQueryClient()
   const zahteva = jeCakajoca(racun)
+  const zacasno = jeZacasnoPovezan(racun)
   const jeOrganizator = racun.vloga === 'ORGANIZATOR'
   const jeIgralec = racun.vloga === 'IGRALEC'
   const jeAdmin = racun.vloga === 'ADMIN'
@@ -80,17 +96,25 @@ export function DostopiKarton({
   const [gesloVnos, nastaviGesloVnos] = useState('')
   const [novoGeslo, nastaviNovoGeslo] = useState<string | null>(null)
 
-  /* Predizbran je prvi predlog brez računa; igralec, ki ga admin najde z
-     iskanjem, stoji potem na vrhu seznama kot izbrani. */
+  /* Predizbran je začasno povezani igralec, sicer prvi predlog brez računa.
+     Igralca z drugim datumom rojstva admin izbere sam: potrditev v enem kliku
+     bi ga sicer povezala s soimenjakom. Igralec, ki ga admin najde z iskanjem,
+     stoji potem na vrhu seznama kot izbrani. */
   const [izbraniIgralec, nastaviIzbranegaIgralca] = useState<number | null>(
-    () => racun.predlogi.find((p) => !p.zeImaRacun)?.idIgralec ?? null,
+    () =>
+      racun.idIgralec ??
+      racun.predlogi.find((p) => !p.zeImaRacun && (racun.prijavljeniDatumRojstva === null || p.datumSeUjema))
+        ?.idIgralec ??
+      null,
   )
   const [iskanjeIgralca, nastaviIskanjeIgralca] = useState('')
   const [izbraniKlub, nastaviIzbranegaKluba] = useState<number | null>(null)
 
+  /* Seznam z datumi rojstva (pot je samo administratorjeva, kot vsa ta stran):
+     admin mora datum videti tudi pri igralcu, ki ga najde z iskanjem. */
   const igralci = useQuery({
-    queryKey: ['igralci'],
-    queryFn: igralciApi.seznam,
+    queryKey: ['igralci', 'podrobno'],
+    queryFn: igralciApi.seznamPodrobno,
     enabled: zahteva && jeIgralec,
   })
   const klubi = useQuery({
@@ -110,7 +134,11 @@ export function DostopiKarton({
     if (najden) nastaviIzbranegaKluba(najden.id)
   }, [klubi.data, racun.klubZelja])
 
-  const osvezi = () => odjemalec.invalidateQueries({ queryKey: ['racuni'] })
+  const osvezi = () => {
+    // potrditev igralcu lahko dopolni datum rojstva
+    void odjemalec.invalidateQueries({ queryKey: ['igralci'] })
+    return odjemalec.invalidateQueries({ queryKey: ['racuni'] })
+  }
 
   const potrdi = useMutation({
     mutationFn: () =>
@@ -118,7 +146,7 @@ export function DostopiKarton({
         ? racuniApi.potrdiOrganizatorja(racun.id, izbraniKlub)
         : racuniApi.potrdi(racun.id, izbraniIgralec as number),
     onSuccess: () => {
-      naObvestilo(`Dostop potrjen: ${ime}`)
+      naObvestilo(jeIgralec ? `Dostop potrjen: ${ime}. Obvestilo gre na e-pošto.` : `Dostop potrjen: ${ime}`)
       nastaviPotrditev(null)
       osvezi()
     },
@@ -179,18 +207,33 @@ export function DostopiKarton({
     ime: string
     podrobnost: string
     onemogocena: boolean
+    /* Datum rojstva iz šifranta z besedami; admin ga primerja z navedenim. */
+    rojstvo?: string
+    datumNasprotuje?: boolean
+    /* Potrditev igralcu dopolni datum: ga, morda (letnika še ni primerjal nihče) ali ne. */
+    dopolniDatum?: 'da' | 'morda'
   }
+
+  const navedeniDatum = racun.prijavljeniDatumRojstva
 
   const predlogi: Izbira[] = racun.predlogi.map((p) => ({
     id: p.idIgralec,
     ime: p.polnoIme,
-    podrobnost: [p.klub, p.zeImaRacun ? 'že ima dostop' : 'predlog po priimku'].filter(Boolean).join(' · '),
+    podrobnost: [
+      p.klub,
+      p.zeImaRacun ? 'že ima dostop' : p.cakaDrugRacun ? 'čaka še drug račun' : 'predlog po priimku',
+    ].filter(Boolean).join(' · '),
     onemogocena: p.zeImaRacun,
+    rojstvo: opisDatumaRojstva(p.datumRojstva, p.natancnostDatuma),
+    datumNasprotuje: navedeniDatum !== null && !p.datumSeUjema,
+    dopolniDatum:
+      navedeniDatum !== null && p.datumSeUjema && p.natancnostDatuma !== 'TOCEN' ? 'da' : undefined,
   }))
+
 
   const tuj = izbraniIgralec !== null && !idjiPredlogov.has(izbraniIgralec) ? poId.get(izbraniIgralec) : undefined
   const izbire: Izbira[] = tuj
-    ? [{ id: tuj.id, ime: `${tuj.ime} ${tuj.priimek}`, podrobnost: tuj.klub?.ime ?? '', onemogocena: false }, ...predlogi]
+    ? [{ id: tuj.id, ime: `${tuj.ime} ${tuj.priimek}`, podrobnost: tuj.klub?.ime ?? '', onemogocena: false, ...rojstvoIzSeznama(tuj, navedeniDatum) }, ...predlogi]
     : predlogi
 
   const besede = useMemo(() => besedeIskanja(iskanjeIgralca), [iskanjeIgralca])
@@ -210,8 +253,10 @@ export function DostopiKarton({
         ime: polno,
         podrobnost: [i.klub?.ime, igralciZRacunom.has(i.id) ? 'že ima dostop' : null].filter(Boolean).join(' · '),
         onemogocena: igralciZRacunom.has(i.id),
+        ...rojstvoIzSeznama(i, navedeniDatum),
       }))
-  }, [besede, igralci.data, idjiPredlogov, igralciZRacunom, zahteva, jeIgralec])
+  }, [besede, igralci.data, idjiPredlogov, igralciZRacunom, zahteva, jeIgralec, navedeniDatum])
+  const dopolniDatum = izbire.find((i) => i.id === izbraniIgralec)?.dopolniDatum
 
   const jeGotov = jeOrganizator || izbraniIgralec !== null
   const prekratkoGeslo = gesloVnos.trim().length < NAJMANJ_ZNAKOV_GESLA
@@ -224,13 +269,11 @@ export function DostopiKarton({
 
   const namig = jeOrganizator
     ? 'Brez kluba upravlja samo tekmovanja, ki jih ustvari sam.'
-    : racun.predlogi.length === 0
-      ? 'Ni ujemanja po priimku. Poišči igralca z imenom.'
-      : 'Samodejna povezava ni nastala. Izberi pravega.'
+    : (racun.razlogCakanja ?? 'Samodejna povezava ni nastala. Izberi pravega.')
 
   const opisPotrditve =
     potrditev === 'zavrni'
-      ? `Zavrnem zahtevo za ${racun.email}? Račun ostane (da se ista e-pošta ne registrira znova), a brez dostopa.`
+      ? `Zavrnem zahtevo za ${racun.email}? Račun ostane (da se ista e-pošta ne registrira znova), a brez dostopa.${zacasno ? ' Dostop, ki ga ima med čakanjem, izgubi takoj.' : ''}`
       : potrditev === 'razvezi'
         ? `Razvežem račun ${racun.email} od igralca ${racun.imeIgralca}? Račun se vrne med čakajoče.`
         : brezKode
@@ -272,6 +315,17 @@ export function DostopiKarton({
             {jeOrganizator ? 'Klub organizatorja' : 'Poveži z igralcem'}
           </div>
           <div className="dostopi-karton__namig">{namig}</div>
+          {zacasno && (
+            <div className="dostopi-karton__namig">
+              Do odločitve račun deluje kot povezan z igralcem <strong>{racun.imeIgralca}</strong>. Zavrnitev mu
+              dostop odvzame.
+            </div>
+          )}
+          {jeIgralec && navedeniDatum && (
+            <div className="dostopi-karton__namig">
+              Datum rojstva ob registraciji: <strong>{datum(navedeniDatum)}</strong>. V šifrantu:
+            </div>
+          )}
 
           {jeOrganizator && (
             <IzbirnikKluba
@@ -311,6 +365,14 @@ export function DostopiKarton({
                   onKlik={() => izberi(i, true)}
                 />
               ))}
+            </div>
+          )}
+
+          {jeIgralec && navedeniDatum && dopolniDatum && (
+            <div className="dostopi-karton__namig">
+              {dopolniDatum === 'da'
+                ? `Potrditev igralcu v šifrant zapiše datum rojstva ${datum(navedeniDatum)}.`
+                : `Potrditev igralcu v šifrant zapiše datum rojstva ${datum(navedeniDatum)}, če se letnik ujema.`}
             </div>
           )}
 
@@ -513,7 +575,7 @@ function IzbirnaVrstica({
   izbrana,
   onKlik,
 }: {
-  izbira: { ime: string; podrobnost: string; onemogocena: boolean }
+  izbira: { ime: string; podrobnost: string; onemogocena: boolean; rojstvo?: string; datumNasprotuje?: boolean }
   izbrana: boolean
   onKlik: () => void
 }) {
@@ -533,6 +595,16 @@ function IzbirnaVrstica({
       <span className="dostopi-izbira__besedilo">
         <span className="dostopi-izbira__ime">{izbira.ime}</span>
         <span className="dostopi-izbira__podrobnost">{izbira.podrobnost}</span>
+        {izbira.rojstvo && (
+          <span
+            className={
+              'dostopi-izbira__podrobnost' + (izbira.datumNasprotuje ? ' dostopi-izbira__podrobnost--nasprotuje' : '')
+            }
+          >
+            {izbira.rojstvo}
+            {izbira.datumNasprotuje ? ' · se ne ujema' : ''}
+          </span>
+        )}
       </span>
     </button>
   )
@@ -560,7 +632,9 @@ function skupinePodatkov(r: RacunIgralcaDto): SkupinaPodatkov[] {
   if (r.prijavljeniDatumRojstva && r.vloga === 'IGRALEC') {
     racun.push({ oznaka: 'Rojen', vrednost: datum(r.prijavljeniDatumRojstva) })
   }
-  if (r.klubZelja && !r.klub) racun.push({ oznaka: 'Navedeni klub', vrednost: r.klubZelja })
+  if (jeZacasnoPovezan(r)) racun.push({ oznaka: 'Začasno povezan', vrednost: r.imeIgralca ?? '—' })
+  // klub začasno povezanega je klub igralca iz šifranta; navedeni ostane za primerjavo
+  if (r.klubZelja && (!r.klub || jeZacasnoPovezan(r))) racun.push({ oznaka: 'Navedeni klub', vrednost: r.klubZelja })
   skupine.push({ naslov: 'Račun', vrstice: racun })
 
   if (r.vloga !== 'ADMIN') {

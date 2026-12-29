@@ -23,8 +23,8 @@
 
    Zaslon čakanja (14. 12. 2026): »caka« = po tekmi 3 : 1 s kartonom, poraženec sodi
    naslednjo; »caka-predaja« = predaja, brez sodnika; »caka-brez-boja«; »caka-ekipno« =
-   samo izid ekip; »caka-prazno« = tablica še ni vodila tekme; »caka-brskalnik« = kot
-   »caka«, Turnirko odprt v zavihku brskalnika.
+   samo izid ekip; »caka-prazno« = tablica še ni vodila tekme; »caka-brskalnik« in
+   »caka-prazno-brskalnik« = isto, Turnirko odprt v zavihku brskalnika.
 
    14. 12. 2026 (popravki lastnika): »nova« = tekma, ki jo je organizator pravkar poklical
    (brez poteka na napravi in strežniku): začne z zapomnjenim načinom tablice, z
@@ -38,6 +38,11 @@
    23. 12. 2026: &baterija=64 = odstotek baterije ob uri na zaslonu čakanja, &polni=1 = se
    polni; brez parametra brskalnik baterije ne pozna (kot Firefox).
 
+   27. 12. 2026: »preizkus« = sodnik je na zaslonu čakanja tapnil Preizkusi sojenje. Med
+   njim window.__klic = true postavi na mizo pravo tekmo (preizkus se mora zapreti sam),
+   window.__poslano šteje zapise na strežnik (med preizkusom mora ostati 0). &ura=1 pusti
+   uro teči (časovniki, odgovor organizatorja).
+
    Pozor: harness prepiše localStorage naprave mize na tem izvoru (razvojni strežnik). */
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -48,7 +53,7 @@ import { prazenPotek, zapisiNapravo, zapisiTekme, zmagovalecTekme } from '../pom
 import { NapravaVsebina } from '../strani/NapravaStran'
 
 const ZDAJ = Date.UTC(2026, 11, 8, 9, 0, 0)
-Date.now = () => ZDAJ
+if (!new URLSearchParams(location.search).has('ura')) Date.now = () => ZDAJ
 const pred = (sekund: number) => ZDAJ - sekund * 1000
 
 const RAZLICICA = 5
@@ -140,6 +145,7 @@ function vTocke(p: PotekDto, stanje: string): PotekDto {
 
 /* Kliki, ki pripravijo lokalno stanje zaslona (števke, popravek, meni). */
 const KLIKI: Record<string, [string, number][]> = {
+  preizkus: [['.np-cz__preizkus .np-gumb', 0]],
   odmor: [['.np-l__tipka', 0], ['.np-l__tipka', 0]],
   'odmor-veljaven': [['.np-l__tipka', 0], ['.np-l__tipka', 0], ['.np-l__tipka', 6]],
   'odmor-neveljaven': [['.np-l__tipka', 0], ['.np-l__tipka', 0], ['.np-l__tipka', 0], ['.np-l__tipka', 10]],
@@ -193,6 +199,7 @@ const ZADNJA: ZadnjaTekmaNapraveDto = {
 function zadnjaZa(stanje: string): Pick<NapravaStanjeDto, 'zadnja' | 'prostaOdMs' | 'sodnikNaslednje'> {
   switch (stanje) {
     case 'caka-prazno':
+    case 'caka-prazno-brskalnik':
       return { zadnja: null, prostaOdMs: null, sodnikNaslednje: null }
     case 'caka-predaja':
       return {
@@ -221,7 +228,7 @@ function zadnjaZa(stanje: string): Pick<NapravaStanjeDto, 'zadnja' | 'prostaOdMs
 const KLJUC_APLIKACIJE = 'turnirko-naprava-aplikacija'
 
 let pripravljeno: string | null = null
-const okno = window as unknown as { __pripravljeno?: boolean }
+const okno = window as unknown as { __pripravljeno?: boolean; __klic?: boolean; __poslano?: number }
 
 /* Tekma in potek na napravi pred prvim izrisom; napravaApi iz pomnilnika. */
 function pripravi(stanje: string, tocke: boolean, porazenec: boolean) {
@@ -262,17 +269,31 @@ function pripravi(stanje: string, tocke: boolean, porazenec: boolean) {
     zapisiTekme([])
     stanjeMize = () => ({ ...osnova(), tekma: null, srecanje: SRECANJE })
   }
-  if (stanje.startsWith('caka')) {
+  if (stanje.startsWith('caka') || stanje === 'preizkus') {
     zapisiTekme([])
-    stanjeMize = () => ({ ...osnova(), tekma: null, ...zadnjaZa(stanje) })
+    stanjeMize = () => ({
+      ...osnova(),
+      tekma: okno.__klic ? { ...TEKMA, potek: null, razlicica: 0, poklicanaOb: '2026-12-08T10:00:00' } : null,
+      ...zadnjaZa(stanje === 'preizkus' ? 'caka-prazno' : stanje),
+    })
     // brezglavi Chrome je vedno »brskalnik«; razen v caka-brskalnik je Turnirko kot nameščena aplikacija
-    if (stanje === 'caka-brskalnik') sessionStorage.removeItem(KLJUC_APLIKACIJE)
+    if (stanje.endsWith('-brskalnik')) sessionStorage.removeItem(KLJUC_APLIKACIJE)
     else sessionStorage.setItem(KLJUC_APLIKACIJE, '1')
   }
   const ni = () => Promise.reject(new TypeError('Failed to fetch'))
   napravaApi.stanje = async () => (brez ? ni() : stanjeMize())
-  napravaApi.potek = async (_z, _t, _i, razlicica) => (brez ? ni() : { razlicica })
-  napravaApi.konec = async () => (brez ? ni() : { ...stanjeMize(), tekma: null })
+  okno.__poslano = 0
+  const zapisano = () => {
+    okno.__poslano = (okno.__poslano ?? 0) + 1
+  }
+  napravaApi.potek = async (_z, _t, _i, razlicica) => {
+    zapisano()
+    return brez ? ni() : { razlicica }
+  }
+  napravaApi.konec = async () => {
+    zapisano()
+    return brez ? ni() : { ...stanjeMize(), tekma: null }
+  }
 }
 
 /* Baterija brskalnika, na katerem teče harness, ne sme v posnetek. */

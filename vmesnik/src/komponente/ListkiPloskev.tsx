@@ -27,6 +27,7 @@ import {
   type EnotaListkov,
   type PripravljenListek,
 } from '../pomozno/listki'
+import { povedekNatisnjen } from '../pomozno/oblikovanje'
 import { useKompakten } from '../pomozno/telefon'
 import { Namig } from '../pomoc/Namig'
 import { BESEDILA, type Izbira, type IzbiraRazvrstitve, type VrstaListka } from './IzbiraListkov'
@@ -179,7 +180,8 @@ export function ListkiPloskev({
 
   const [zavihek, nastaviZavihek] = useState<string | null>(null)
 
-  const vprasanje = izbira.caka ? `Si natisnil ${izbira.caka.length} ${sklonListkovBesede(vrsta, izbira.caka.length)}?` : ''
+  const caka = izbira.caka?.length ?? 0
+  const vprasanje = caka ? `${povedekNatisnjen(caka)} ${caka}\u00a0${sklonListkovBesede(vrsta, caka)}?` : ''
 
   const naTisk = (
     <button

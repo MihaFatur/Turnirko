@@ -212,7 +212,7 @@ public class ProfilneSlikeStoritev {
 
     /* Zakaj račun slike ne sme naložiti; null = sme. */
     String zakajNeSme(Uporabnik u) {
-        if (u.getVloga() != Vloga.IGRALEC || !u.jePotrjenIgralec()) {
+        if (u.getVloga() != Vloga.IGRALEC || !u.jePovezanIgralec()) {
             return "Profilno sliko doda igralec, katerega račun je povezan z njegovim zapisom igralca.";
         }
         if (u.getIgralec().isAnonimiziran()) {

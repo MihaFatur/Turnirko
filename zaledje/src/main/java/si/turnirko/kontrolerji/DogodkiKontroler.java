@@ -419,6 +419,13 @@ public class DogodkiKontroler {
         return DogodekDto.iz(turnirjiStoritev.urediDogodek(id, vnos));
     }
 
+    /* Izbris kategorije s prijavami vred; dovoljen samo, dokler zreb se ni narejen. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void izbrisi(@PathVariable Long id) {
+        turnirjiStoritev.izbrisiDogodek(id);
+    }
+
     /* Izvede zreb in vrne ustvarjene tekme. */
     @PostMapping("/{id}/zreb")
     @ResponseStatus(HttpStatus.CREATED)

@@ -173,7 +173,7 @@
       - **Oznaka se zapiše šele po potrditvi organizatorja**, ne ob kliku
         »Natisni«: brskalnik ne pove, ali je tisk stekel (okno za tisk se da
         preklicati). Po `window.print()` desni stolpec zamenja vprašanje
-        »Si natisnil N listkov?« (Da / Ne; na telefonu spodnji list); le »Da« kliče zaledje
+        »Je natisnjenih N listkov?« (Da / Ne; na telefonu spodnji list); le »Da« kliče zaledje
         (`useIzbiraListkov.potrdi`). Medtem so čakajoče ploščice črtaste in klik nanje ne dela.
         Po potrditvi se izbira vrne na privzetek (kolo na vrsti).
       - **Oznaka je samo opomnik**: ne spremeni statusa ne rezultata, listek se da

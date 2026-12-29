@@ -534,6 +534,25 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   zadnjega ne pobriše. Naprava, ki se ne oglaša, kaže »Baterija nazadnje N %« (najbrž se je
   izpraznila). Do 20 % brez polnilnika je izpis rdeč (`BATERIJA_NIZKA`: pri izmerjenih
   12 % na uro slaba ura in pol). Na tlorisu je ni. Harness: `&baterija=64&polni=1`.
+- **Preizkus sojenja (lastnik 27. 12. 2026)**: po videu za sodnike naj sodnik na sami tablici
+  odsodi izmišljeno tekmo. Gumb **Preizkusi sojenje** je na zaslonu čakanja samo, dokler
+  miza danes še ni imela tekme (isto pravilo kot Priprava tablice). Tekma teče na **istih
+  zaslonih kot prava** (Listek in štetje točk), brez vodenja in seznama nalog, s pravimi
+  časi; črn pas čez vrh ves čas pove »Preizkus · nič se ne vpiše« in nosi **Končaj preizkus**
+  (levo, ker je desno tik pod njim gumb Več). Preizkus živi **samo v pomnilniku strani**
+  (`pomozno/preizkusSojenja.ts`, zasloni `strani/NapravaPreizkus.tsx`): nikoli v
+  `localStorage`, nikoli na strežnik, organizator ga na Mizah ne vidi, in način vpisa,
+  izbran v njem, se ne zapomni. Prava tekma ima prednost: ob klicu na mizo se preizkus zapre
+  sam, tablica zapiska in pokaže pravo tekmo s sporočilom. Pri »ni prišel« organizatorja
+  nadomesti tablica (po 5 s: prvič ga »pokliče še enkrat«, drugič brez boja). Po oddaji
+  zaslon pove, da izid ni nikamor vpisan, in ponudi **Preizkusi še enkrat** ali **Končaj
+  preizkus**. Samo posamična tekma; ekipnega srečanja preizkus nima. Nova funkcija na zaslonih
+  tekme mora delovati tudi v preizkusu (`vPreizkusu` v `NapravaStran.tsx`), brez pošiljanja.
+  Harness: `stanje=preizkus`, z `&ura=1` teče ura.
+- **Nizek telefon** (vsebnik ≤ 640 × 800 px; brskalnik z naslovno vrstico ali pas preizkusa):
+  zaslon obdrži najmanjšo višino in se premakne s prstom, gumba Listka ostaneta na dnu
+  vidna, med vpisom niza se listek stisne ter skrije time-out in kartone, da je cela
+  tipkovnica dosegljiva (27. 12. 2026; prej so se deli prekrivali tudi v pravi tekmi).
 - **Stran Mize**: stikalo **Naprave na mizah** v Uredi dvorano, gumb **Naprave** (okno
   `OknoNaprav` s QR naslova `/n/<koda>` in kodo za ročni vpis), na tlorisu stanje naprave
   (»Brez naprave«, »Naprava brez povezave« po 30 s brez stika, »Koda čaka«) in potek

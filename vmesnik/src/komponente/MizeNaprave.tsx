@@ -450,6 +450,10 @@ export function OknoNaprav({
               <li>Na povezani tablici tapni <em>Priprava tablice</em> (spodaj na zaslonu čakanja).</li>
               <li>Namesti aplikacijo <em>Turnirko sodnik</em>.</li>
               <li>Tablico pripni s PIN-om. Tako sodnik po pomoti ne more zapreti Turnirka.</li>
+              <li>
+                Sodnik naj pred prvo tekmo tapne <em>Preizkusi sojenje</em> in odsodi izmišljeno
+                tekmo. Nič se ne vpiše.
+              </li>
             </ol>
           </section>
           <p className="mize-naprave__opomba">

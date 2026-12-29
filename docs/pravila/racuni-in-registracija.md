@@ -60,22 +60,52 @@
     dobi svojo kodo; brez nje računa ni mogoče povezati z igralcem. Meja je
     `RegistracijaStoritev.STAROST_SKRBNIKA`, računa jo strežnik, vmesnik
     polje le pokaže.
-  - **Samodejna povezava z igralcem** (`poskusiSamodejnoPovezavo`): ob
+  - **Samodejna povezava z igralcem** (`poskusiSamodejnoPovezavo`,
+    `PovezavaRacunaStoritev.natancni`): ob
     potrjenem naslovu (in skrbniku) se ime, priimek (brez šumnikov in velikih
-    črk, `RacuniStoritev.normaliziraj`) in **datum rojstva** ujamejo z
-    natanko enim aktivnim igralcem brez računa → `POTRJEN`,
+    črk, `RacuniStoritev.normaliziraj`) in **točen datum rojstva** ujamejo z
+    natanko enim aktivnim igralcem brez potrjenega računa → `POTRJEN`,
     `vir_povezave = SAMODEJNO`. Dva zadetka ali nobeden pomenita čakanje na
-    admina; **organizator kluba ne potrjuje** (odločitev lastnika, sep 2026).
+    admina; prav tako zapis, ki pozna samo letnik (1. 1., `igralci.md`), ker bi
+    tujec letnik uganil; **organizator kluba ne potrjuje** (odločitev lastnika, sep 2026).
     Admin samodejno povezavo vidi in jo sme razvezati (`razvezi`), po tem
     račun spet čaka. Admina štejejo samo zahteve s potrjenim naslovom
     (`steviloCakajocihNaAdmina`).
+  - **Začasna povezava med čakanjem** (odločitev lastnika 29. 12. 2026,
+    `PovezavaRacunaStoritev.poveziZacasno`): račun, ki čaka na admina, že deluje
+    kot povezan, pravice izgubi šele z zavrnitvijo. Zapis je `status = CAKA` +
+    izpolnjen `id_igralec` + prazen `vir_povezave` (brez novega stanja in brez
+    migracije). Pravila, ki jih ne razbij:
+    - Nastane samo, ko je soimenjak, ki mu navedeni datum **ne nasprotuje**, en
+      sam (`datumDopusca`: neznan datum vedno, samo letnik ob istem letniku,
+      ugiban ±5 let, točen ob enakem) in ga ne drži noben drug račun. Nobeden,
+      več ali nasprotujoč datum = čaka brez dostopa kot prej.
+    - Pravice preverjaj z `Uporabnik.jePovezanIgralec()` (vloga igralca, ni
+      zavrnjen, ima igralca), ne s `status == POTRJEN`; v vmesniku je to
+      `jeIgralec`. Izjema je javnost profilne slike (račun mora biti POTRJEN,
+      `slike-in-pokrovitelji.md`): slike neznanca na tujem profilu ne vidi nihče.
+    - Začasna povezava igralca **ne zasede**: natančno ujemanje drugega računa ali
+      adminova potrditev jo izrine (`sprosti`), `igralciZRacunom` v kartonu je
+      ne šteje. `razvezi` je ne vrne, `zavrni` jo odstrani.
+    - Kdor se registrira z imenom in letnikom nekoga drugega, do zavrnitve vidi
+      njegovo zasebno statistiko. Lastnik je to sprejel; zato admin e-pošto dobi
+      takoj in piše, da dostop že velja.
+    - Računom, ki so čakali že pred to spremembo, se povezava ne doda za nazaj.
+    Drži `ZacasnaPovezavaRacunaTest`.
+  - **Ob adminovi potrditvi igralca** (`RacuniStoritev.potrdi`): zapis brez
+    točnega datuma dobi navedenega (`dopolniDatumRojstva`, samo če mu ne
+    nasprotuje; datuma ni v dnevniku računa), igralec pa **e-pošto »račun je
+    potrjen«** (`SporocilaPoste.racunPotrjen`, samo pri računu, ki je čakal, in
+    na potrjen naslov). Zavrnitev in potrditev organizatorja e-pošte ne pošljeta.
   - **Admin dobi e-pošto, ko račun začne čakati nanj**
     (`ObvestiloAdminuStoritev`, `posta/SporociloAdminu`, okt 2026): kdo (ime,
     naslov, želeni klub), kateri paket (plačan paket je v zadevi in na vrhu;
     paket se bere iz `narocnina`, ki jo ob plačilu ustvari webhook: Premium
     pri igralcu, Basic/Plus/Pro pri organizatorju, brez vrstice »Brezplačno«),
-    zakaj čaka (igralec: ni zapisa / več zapisov / zapis že ima račun;
-    organizator: vedno ga potrdi admin) in gumb v Dostope. **Ne ob
+    zakaj čaka (igralec: `PovezavaRacunaStoritev.razlogCakanja`, isto besedilo
+    kot v kartonu — ni zapisa / več zapisov / drug datum / samo letnik / ugiban /
+    zapis že ima račun; organizator: vedno ga potrdi admin), ali račun že deluje
+    kot začasno povezan in gumb v Dostope. **Ne ob
     registraciji**, ampak ko je pogoj izpolnjen (`obvestiAdminaCeCaka`):
     potrjen naslov IN soglasje skrbnika, če je potrebno — zato sta klica na
     obeh poteh (`potrdiEposto`, `potrdiSkrbnika`) in pogoj postane resničen
@@ -238,11 +268,17 @@
     ostane prazen: račun sam kluba nima). `potrdiOrganizatorja` zdaj zapiše
     `povezanOb` (datum potrditve, karton ga kaže kot »Potrjen«).
   - **Karton se izriše znova** ob zamenjavi računa ali njegovega stanja (`key`):
-    predizbira (prvi predlog brez računa, navedeni klub) in lokalno stanje
+    predizbira (začasno povezani, sicer prvi predlog brez računa in brez
+    nasprotujočega datuma; navedeni klub) in lokalno stanje
     (geslo, potrditev, iskanje) tako ne puščajo sledi. **Obvestilo po dejanju drži
     stran** (po instanci: nabiralnik, kartoteka), ker mora preživeti zamenjavo
     računa — potrjena zahteva izgine iz nabiralnika, karton pokaže naslednjo, na
     njenem vrhu pa obvestilo o prejšnji.
+  - **Zahteva igralca kaže razlog in oba datuma** (29. 12. 2026): navedeni datum in
+    ob vsakem predlogu datum iz šifranta z besedami (»samo letnik 2006«, »ugiban
+    letnik«, »datum ni znan«; `pomozno/datumRojstva.ts`), nasprotje je rdeče.
+    Igralca z drugim datumom karton **ne izbere vnaprej**: potrditev v enem kliku
+    bi ga povezala s soimenjakom. Drži `DostopiKarton.test.tsx`.
   - **Klub organizatorja v zahtevi je `IzbirnikKluba`** (`vObrazcu={false}`: brez
     vidne oznake, ker jo nosi rjava oznaka bloka), ne žetoni iz prototipa: v
     registru je 70+ klubov.

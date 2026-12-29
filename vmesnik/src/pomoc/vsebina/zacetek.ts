@@ -51,7 +51,7 @@ export const ZACETEK: Clanek[] = [
       {
         tip: 'nasvet',
         besedilo:
-          'Ob funkcijah stoji okrogel gumb **?**. Klik nanj pokaže kratko razlago, **Preberi več** pa odpre ta navodila v predalu ob strani, tako da ostaneš, kjer si bil. Gumbe lahko skriješ v meniju z imenom zgoraj desno (**Namigi ?**).',
+          'Ob funkcijah stoji okrogel gumb **?**. Klik nanj pokaže kratko razlago, **Preberi več** pa odpre ta navodila v predalu ob strani, tako da ostaneš na isti strani. Gumbe lahko skriješ v meniju z imenom zgoraj desno (**Namigi ?**).',
       },
     ],
     povezani: ['statusi', 'dostop', 'nadzorna-plosca'],
@@ -73,6 +73,7 @@ export const ZACETEK: Clanek[] = [
         vrstice: [
           ['Podatki turnirja (ime, datum, kraj)', 'da', 'ne', 'ne'],
           ['Pravila kategorije ali lige', 'da', 'ne', 'ne'],
+          ['Izbris kategorije', 'da', 'ne', 'ne'],
           ['Prijave igralcev, ekipe lige', 'da', 'ne', 'ne'],
           ['Kader ekipe lige', 'da', 'dopolnjevanje', 'ne'],
           ['Ponoven žreb ali razveljavitev razporeda', '—', 'do prve tekme', 'ne'],
@@ -97,7 +98,7 @@ export const ZACETEK: Clanek[] = [
         tip: 'seznam',
         postavke: [
           '**Kategorija** se zaključi sama, ko je odigrana zadnja tekma. Pri sistemu s skupinami in izločilnim delom šele, ko izbereš izločilni del in se odigra.',
-          '**Turnir** zaključiš sam: na strani turnirja **Zaključi turnir**. Mogoče je šele, ko so zaključene vse kategorije, in tega ni mogoče preklicati.',
+          '**Turnir** zaključiš ti: na strani turnirja **Zaključi turnir**. Mogoče je šele, ko so zaključene vse kategorije, in tega ni mogoče preklicati. Odvečno kategorijo prej [izbriši](kategorija-nova#izbris).',
           '**Liga** gumba za zaključek nima. Ko so vsa kola odigrana, glava lige to pove sama.',
         ],
       },
@@ -122,7 +123,7 @@ export const ZACETEK: Clanek[] = [
       {
         tip: 'koraki',
         postavke: [
-          '**Ustvaril si ga.** Turnir ali liga, ki ju ustvariš, sta tvoja.',
+          '**Tekmovanje je tvoje.** Urejaš vsak turnir in vsako ligo, ki ju ustvariš.',
           '**Si v istem klubu.** Organizatorji istega kluba urejajo tekmovanja drug drugega — tako lahko turnir vodi več ljudi hkrati.',
           '**Dostop ti je dodelil admin.** Admin na strani tekmovanja odpre **Organizatorji** (pri turnirju pod **Uredi turnir**) in doda organizatorja iz drugega kluba.',
         ],
@@ -154,7 +155,7 @@ export const ZACETEK: Clanek[] = [
       {
         tip: 'seznam',
         postavke: [
-          '**Moj paket** — kateri paket imaš, do kdaj velja in koliko lig ter turnirjev si v tej sezoni že porabil.',
+          '**Moj paket** — kateri paket imaš, do kdaj velja in koliko lig ter turnirjev je v tej sezoni že porabljenih.',
           '**Naslednjih 14 dni** — kola lig in turnirji, ki prihajajo.',
           '**Tekoče lige** in turnirji — z enim klikom do strani tekmovanja.',
           '**Rezultati in zapisniki** — srečanja s preteklim terminom brez zapisnika in kategorije, ki čakajo na žreb.',

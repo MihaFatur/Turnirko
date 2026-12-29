@@ -242,6 +242,8 @@ export const dogodkiApi = {
   mreza: (id: number) => api.vrni<MrezaDto>(`/dogodki/${id}`),
   /* Popravek imena in pravil; strežnik ga zavrne, ko je zreb že narejen. */
   uredi: (id: number, vnos: DogodekVnos) => api.posodobi<DogodekDto>(`/dogodki/${id}`, vnos),
+  /* Izbris kategorije s prijavami vred; strežnik ga zavrne, ko je zreb že narejen. */
+  izbrisi: (id: number) => api.izbrisi(`/dogodki/${id}`),
   prijaviIgralce: (id: number, idjiIgralcev: number[]) =>
     api.objavi<PrijavaDto[]>(`/dogodki/${id}/prijave`, { idjiIgralcev }),
   odjavi: (idPrijave: number) =>

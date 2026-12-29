@@ -46,6 +46,7 @@ import { PregledProfilnihSlik } from '../komponente/PregledProfilnihSlik'
 import { StevilskoPolje } from '../komponente/StevilskoPolje'
 import { SporociloNapake } from '../komponente/SporociloNapake'
 import { Namig } from '../pomoc/Namig'
+import { natancnostDatuma, opisDatumaRojstva } from '../pomozno/datumRojstva'
 import { letnica, oblikujDatum, sklonTekem, zVelikoZacetnico } from '../pomozno/oblikovanje'
 import { useTelefon } from '../pomozno/telefon'
 
@@ -1306,8 +1307,10 @@ function StranPara({
       <span className="kartoteka__par-ime">{polnoIme(igralec)}</span>
       <span className="kartoteka__par-klub">{igralec.klub?.ime ?? 'brez kluba'}</span>
       <span className="kartoteka__par-meta">
-        r. {oblikujDatum(igralec.datumRojstva) || '—'}
-        {igralec.datumRojstvaUgiban ? ' (ugiban)' : ''} · lic. {igralec.ntzsLicenca ?? '—'}
+        r. {opisDatumaRojstva(
+          igralec.datumRojstva,
+          natancnostDatuma(igralec.datumRojstva, igralec.datumRojstvaUgiban),
+        )} · lic. {igralec.ntzsLicenca ?? '—'}
       </span>
       <span className="kartoteka__par-meta">
         rating {igralec.rating ?? '—'} · {igralec.steviloTekem} tekem
@@ -2033,6 +2036,11 @@ type PodobenZapis = PodobenIgralecDto | PodobenIgralecPodrobenDto
    strežnik pošlje; organizator te vrstice ne dobi. */
 function opisDatuma(zapis: PodobenIgralecPodrobenDto, vpisanDatum: string): string {
   const obstojec = oblikujDatum(zapis.igralec.datumRojstva)
+  // 1. januar je le znan letnik: primerjava z njim bi trdila »drug datum«, česar ne vemo
+  const natancnost = natancnostDatuma(zapis.igralec.datumRojstva, zapis.igralec.datumRojstvaUgiban)
+  if (natancnost === 'SAMO_LETNIK' && zapis.datum !== 'ENAK') {
+    return `V šifrantu ${opisDatumaRojstva(zapis.igralec.datumRojstva, natancnost)} (vpisan ${oblikujDatum(vpisanDatum)})`
+  }
   switch (zapis.datum) {
     case 'ENAK':
       return `Enak datum rojstva: ${obstojec}`

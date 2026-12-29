@@ -6,8 +6,10 @@
    morebitne shranjene poverilnice preverijo prek /auth/me.
 
    Igralec se prijavi z e-pošto. Dokler naslova ne potrdi s kodo in dokler
-   račun ni povezan z zapisom igralca (samodejno ali admin), je `status` CAKA
-   in `idIgralec` prazen — takrat še nima dostopa do svojega profila. */
+   račun ni povezan z zapisom igralca (samodejno ali admin), je `status` CAKA.
+   Če je `idIgralec` takrat že izpolnjen, je račun povezan začasno: do
+   administratorjeve odločitve deluje kot povezan (29. 12. 2026). Brez njega
+   dostopa do svojega profila še nima. */
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -30,7 +32,7 @@ interface Avtentikacija {
   jeAdmin: boolean
   /* Prijavljen organizator s potrjenim računom. */
   jeOrganizator: boolean
-  /* Prijavljen igralec s potrjenim in povezanim računom. */
+  /* Prijavljen igralec s povezanim računom, tudi začasno (čaka na administratorja). */
   jeIgralec: boolean
   /* Ali ima prijavljeni igralec Premium (zasebna statistika, spremljanje
      lig) - brez tega je (tudi lastniku) na voljo enako kot gostu. */
@@ -41,7 +43,7 @@ interface Avtentikacija {
   imaSirokoSpremljanje: boolean
   /* Sme ustvarjati turnirje in lige (administrator ali organizator). */
   smeUstvarjati: boolean
-  /* Id igralca, čigar profil je "moj"; null za admina in nepotrjene račune. */
+  /* Id igralca, čigar profil je "moj"; null za admina in račune brez povezave. */
   mojIdIgralec: number | null
   /* Ali prijavljeni sme urejati turnir/ligo z danim lastništvom: administrator
      vse, organizator svoje (idLastnik), od svojega kluba (idKlubLastnik) ali
@@ -184,7 +186,7 @@ export function AvtentikacijaPonudnik({ children }: { children: ReactNode }) {
   }
 
   const jeIgralec = uporabnik?.vloga === 'IGRALEC'
-    && uporabnik.status === 'POTRJEN'
+    && uporabnik.status !== 'ZAVRNJEN'
     && uporabnik.idIgralec !== null
 
   const jeAdmin = uporabnik?.vloga === 'ADMIN'

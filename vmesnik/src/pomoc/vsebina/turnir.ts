@@ -65,7 +65,7 @@ export const TURNIR: Clanek[] = [
     poglavje: 'turnir',
     kratko:
       'Vsaka kategorija ima svoja pravila: spol, starost, disciplino (posamično, dvojice, ekipno), sistem tekmovanja in nize. Ko so na njej prijave, vrste ne moreš več spremeniti.',
-    kljucne: ['dogodek', 'kategorija', 'nov dogodek', 'disciplina', 'nizi', 'starostna kategorija', 'prijavnina', 'rok prijave'],
+    kljucne: ['dogodek', 'kategorija', 'nov dogodek', 'disciplina', 'nizi', 'starostna kategorija', 'prijavnina', 'rok prijave', 'izbriši kategorijo', 'odvečna kategorija'],
     shemaNamiga: 'sistemi',
     vsebina: [
       { tip: 'kje', pot: ['Turnir', '+ Nov dogodek'] },
@@ -94,6 +94,25 @@ export const TURNIR: Clanek[] = [
         tip: 'nasvet',
         besedilo:
           'Dvojice igrajo isto izločilno mrežo kot posamično tekmovanje. Igralce prijaviš posamično in jih pred žrebom povežeš v pare. [Dvojice](dvojice)',
+      },
+      { tip: 'razdelek', id: 'izbris', naslov: 'Izbris odvečne kategorije' },
+      {
+        tip: 'odstavek',
+        besedilo:
+          'Pomotoma ustvarjeno kategorijo izbriši: dokler ni zaključena, turnirja ne moreš zaključiti. Izbris je mogoč samo pred žrebom.',
+      },
+      {
+        tip: 'koraki',
+        postavke: [
+          'Odpri kategorijo in klikni **Uredi dogodek** (na telefonu pod tremi pikami).',
+          'Klikni **Izbriši kategorijo**. Vprašanje pove, koliko prijavljenih gre z njo.',
+          'Potrdi. Vrneš se na stran turnirja, kategorije na njej ni več.',
+        ],
+      },
+      {
+        tip: 'pazi',
+        besedilo:
+          'Izbrisa ni mogoče razveljaviti. S kategorijo gredo tudi njene prijave, pari in ekipe s kadri. Igralci ostanejo v registru in na drugih kategorijah.',
       },
     ],
     povezani: ['sistemi', 'prijave', 'dvojice', 'ekipni-dogodek'],
@@ -130,7 +149,7 @@ export const TURNIR: Clanek[] = [
       {
         tip: 'odstavek',
         besedilo:
-          'Skupine se polnijo po jakostnih pasovih, zato je v vsaki en močan igralec. Ko so skupine odigrane, izločilni del **ne nastane sam** — izbereš računalniški žreb ali ročno mrežo. [Izločilni del](izlocilni-del)',
+          'Skupine se polnijo po jakostnih pasovih, zato je v vsaki en močan igralec. Ko so skupine odigrane, izločilni del **ne nastane sam** — izbereš računalniški žreb ali ročno razporeditev. [Izločilni del](izlocilni-del)',
       },
       { tip: 'razdelek', id: 'top', naslov: 'TOP (skupine po jakosti)' },
       {
@@ -265,7 +284,7 @@ export const TURNIR: Clanek[] = [
       {
         tip: 'odstavek',
         besedilo:
-          'Žreb vrstni red zapiše vsem igralcem kot številko nosilca, tudi če ga nisi urejal. Po njem se polnijo skupine in mreža. [Kako žreb uporabi nosilce](zreb)',
+          'Žreb vrstni red zapiše vsem igralcem kot številko nosilca, tudi če ga ne urediš. Po njem se polnijo skupine in mreža. [Kako žreb uporabi nosilce](zreb)',
       },
       {
         tip: 'razdelek',
@@ -407,8 +426,8 @@ export const TURNIR: Clanek[] = [
     naslov: 'Izločilni del po skupinah',
     poglavje: 'turnir',
     kratko:
-      'Ko so skupine odigrane, izločilni del ne nastane sam: izberi »Računalniški žreb« ali »Ročna mreža«. Zmagovalci skupin so nosilci, drugouvrščeni gredo v nasprotno polovico od svojega zmagovalca.',
-    kljucne: ['izločilni del', 'mreža po skupinah', 'zmagovalci skupin', 'drugouvrščeni', 'računalniški žreb'],
+      'Ko so skupine odigrane, izločilni del ne nastane sam: izberi »Računalniški žreb« ali »Ročna razporeditev«. Zmagovalci skupin so nosilci, drugouvrščeni gredo v nasprotno polovico od svojega zmagovalca.',
+    kljucne: ['izločilni del', 'mreža po skupinah', 'zmagovalci skupin', 'drugouvrščeni', 'računalniški žreb', 'ročna razporeditev', 'popravi ročno'],
     shemaNamiga: 'iz-skupin',
     vsebina: [
       {
@@ -420,8 +439,8 @@ export const TURNIR: Clanek[] = [
         tip: 'koraki',
         postavke: [
           '**Računalniški žreb** — mrežo sestavi po pravilih spodaj.',
-          '**Ročna mreža** — mesta vpišeš sam (npr. po papirnatem žrebu).',
-          'Dokler se ne začne prva tekma izločilnega dela, lahko **Ponoviš računalniški žreb** ali ga **Popraviš ročno**.',
+          '**Ročna razporeditev** — mesta v mreži določiš ti (npr. po papirnatem žrebu).',
+          'Dokler se ne začne prva tekma izločilnega dela, sta na voljo **Ponovi računalniški žreb** in **Popravi ročno**.',
         ],
       },
       { tip: 'shema', shema: 'iz-skupin', opis: 'Štiri skupine: zmagovalci na nosilska mesta, drugi v nasprotno polovico.' },
@@ -523,16 +542,26 @@ export const TURNIR: Clanek[] = [
     naslov: 'Zaključek kategorije in turnirja',
     poglavje: 'turnir',
     kratko:
-      'Kategorija se zaključi sama ob zadnji tekmi in dodeli končna mesta. Turnir zaključiš sam z »Zaključi turnir«, ko so zaključene vse kategorije — tega ni mogoče preklicati.',
-    kljucne: ['zaključi', 'konec', 'zaključek', 'končna mesta'],
+      'Kategorija se zaključi sama ob zadnji tekmi in dodeli končna mesta. Turnir zaključiš ti z »Zaključi turnir«, ko so zaključene vse kategorije — tega ni mogoče preklicati.',
+    kljucne: ['zaključi', 'konec', 'zaključek', 'končna mesta', 'ne morem zaključiti', 'prazna kategorija'],
     shemaNamiga: 'statusi',
     vsebina: [
       { tip: 'kje', pot: ['Turnir', 'Zaključi turnir'] },
       {
         tip: 'odstavek',
         besedilo:
-          'Ko so zaključene vse kategorije, je **Zaključi turnir** glavni gumb pod imenom turnirja. Dotlej je pod **Uredi turnir** in pove, na kaj čaka.',
+          'Ko so zaključene vse kategorije, je **Zaključi turnir** glavni gumb pod imenom turnirja. Dotlej je pod **Uredi turnir** in pove, katere kategorije še niso zaključene.',
       },
+      { tip: 'razdelek', id: 'zapora', naslov: 'Turnirja še ni mogoče zaključiti' },
+      {
+        tip: 'tabela',
+        glava: ['Ob kategoriji piše', 'Kaj narediš'],
+        vrstice: [
+          ['Brez žreba', 'Če je odveč, [jo izbriši](kategorija-nova#izbris). Sicer izvedi [žreb](zreb) in jo odigraj.'],
+          ['Ni še odigrano', 'Vpiši manjkajoče izide. Po odigranih skupinah izberi [izločilni del](izlocilni-del).'],
+        ],
+      },
+      { tip: 'razdelek', id: 'pravila', naslov: 'Kaj velja ob zaključku' },
       {
         tip: 'seznam',
         postavke: [

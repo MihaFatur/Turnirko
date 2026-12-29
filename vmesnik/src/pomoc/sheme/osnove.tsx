@@ -61,7 +61,7 @@ export function ShemaDostop() {
     <Platno opis="Urejati sme, kdor je tekmovanje ustvaril, organizator istega kluba ali organizator z dostopom, ki ga je dodelil admin. Uvoženo je samo za branje.">
       <div className="sh-vrsta sh-vrsta--sredina">
         <div className="sh-stolpec sh-stolpec--tesno">
-          <Skatla naslov="1 · Ustvaril">tvoje tekmovanje</Skatla>
+          <Skatla naslov="1 · Tvoje">tekmovanje, ki ga ustvariš</Skatla>
           <Skatla naslov="2 · Isti klub">kolegi iz kluba</Skatla>
           <Skatla naslov="3 · Dodelil admin">okno Organizatorji</Skatla>
         </div>

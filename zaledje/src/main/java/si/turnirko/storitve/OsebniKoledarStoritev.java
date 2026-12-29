@@ -177,7 +177,7 @@ public class OsebniKoledarStoritev {
     /* Igralci, katerih termini gredo v koledar: spremljani in igralec sam. */
     List<Igralec> igralci(Uporabnik u) {
         Set<Long> idji = new LinkedHashSet<>(spremljaniRepozitorij.idjiZaRacun(u.getId()));
-        if (u.jePotrjenIgralec()) {
+        if (u.jePovezanIgralec()) {
             idji.add(u.getIgralec().getId());
         }
         idji.addAll(dodatniIgralci(u));

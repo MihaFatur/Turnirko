@@ -49,7 +49,9 @@ public class VarnostneNastavitve {
        igralec ali organizator -, se sme prijaviti, da izve, v kaksnem stanju
        je, vendar dobi le pravico ROLE_CAKAJOCI, ki ne odpira nicesar razen
        lastnega profila racuna (/auth/me). Isto velja za racun, ki naslova se
-       ni potrdil: vmesnik mu tako lahko ponudi vpis kode. */
+       ni potrdil: vmesnik mu tako lahko ponudi vpis kode. Izjema je igralec, ki
+       je do adminove odlocitve povezan zacasno (Uporabnik.jeZacasnoPovezan):
+       ta ima iste pravice kot potrjen, izgubi jih z zavrnitvijo. */
     @Bean
     UserDetailsService uporabnikiIzBaze(UporabnikRepozitorij repozitorij) {
         return prijavnoIme -> repozitorij.findByUporabniskoIme(prijavnoIme)
@@ -72,7 +74,7 @@ public class VarnostneNastavitve {
         if (u.getVloga() == Vloga.NAVIJAC) {
             return u.jePotrjenNavijac() ? Vloga.NAVIJAC.name() : "CAKAJOCI";
         }
-        return u.jePotrjenIgralec() ? Vloga.IGRALEC.name() : "CAKAJOCI";
+        return u.jePovezanIgralec() ? Vloga.IGRALEC.name() : "CAKAJOCI";
     }
 
     /* Ob neuspeli prijavi vrne 401 v obliki problem-detail (kot ostale

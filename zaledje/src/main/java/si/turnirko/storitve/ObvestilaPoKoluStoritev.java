@@ -275,7 +275,7 @@ public class ObvestilaPoKoluStoritev {
     private Map<Long, Prejemnik> prejemniki(Liga liga) {
         Map<Long, Prejemnik> prejemniki = new LinkedHashMap<>();
         for (Uporabnik u : uporabnikRepozitorij.najdiIgralceLige(liga.getId())) {
-            if (primeren(u) && u.getStatus() == StatusRacuna.POTRJEN) {
+            if (primeren(u) && u.jePovezanIgralec()) {
                 prejemniki.put(u.getId(), new Prejemnik(u, SporociloKola.Razlog.IGRA));
             }
         }
@@ -490,7 +490,7 @@ public class ObvestilaPoKoluStoritev {
        strani naročnine), v preizkusu datum konca. Otrok (naslov skrbnika),
        placnik in racun brez igralca je ne dobijo. */
     private String vrsticaPremium(Uporabnik u, LocalDateTime zdaj) {
-        if (u.getVloga() != Vloga.IGRALEC || !u.jePotrjenIgralec() || u.getEmailSkrbnika() != null) {
+        if (u.getVloga() != Vloga.IGRALEC || !u.jePovezanIgralec() || u.getEmailSkrbnika() != null) {
             return null;
         }
         Optional<Narocnina> veljavna = narocnina.veljavna(u);
@@ -520,7 +520,7 @@ public class ObvestilaPoKoluStoritev {
     public ObvestilaDto nastavitve() {
         Uporabnik jaz = zahtevajPrijavo();
         Map<Long, ObvestilaDto.Liga> lige = new LinkedHashMap<>();
-        if (jaz.jePotrjenIgralec()) {
+        if (jaz.jePovezanIgralec()) {
             for (Liga l : ligaRepozitorij.najdiNezakljuceneZaIgralca(jaz.getIgralec().getId())) {
                 lige.put(l.getId(), new ObvestilaDto.Liga(l.getId(), l.getIme(), l.getSezona(), "IGRA"));
             }

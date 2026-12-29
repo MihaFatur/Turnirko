@@ -118,6 +118,7 @@ Stran Mize (`GET …/mize`) dobi pri vsaki mizi stanje naprave in pri tekmi v ig
 - [x] **D5** pravila, pomoč, varnostni pregled poti naprave (V81 in V82).
 - [x] **D6 zaklep tablice** (V82): manifest aplikacije sodnika, past za Nazaj, brez osvežitve in povečave, poročanje prikaza in odhoda z zaslona, »Priprava tablice«, opozorila na tlorisu.
 - [x] **D7 ekipna srečanja na napravi** (V82): postava, tekme srečanja po vrsti, dve mizi, kartoni srečanja, pult in gledalci.
+- [x] **D8 preizkus sojenja** (27. 12. 2026, brez migracije): izmišljena tekma na tablici pred prvo tekmo mize; pravila v `docs/pravila/mize.md`.
 - [ ] Preverba na pravih tablicah (Android, pripenjanje, mobilni usmerjevalnik) na testu.
 - [ ] Pozneje: telefonska stran Mize s potekom; listek ob vlečenju in »Pokliči vse« za mize brez naprave; lokalni strežnik v dvorani brez interneta.
 

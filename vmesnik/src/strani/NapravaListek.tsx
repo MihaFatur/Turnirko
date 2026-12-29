@@ -473,7 +473,7 @@ export function Listek({ miza, t, p, srecanje, povezava, spremeni, koncaj, onNac
     : null
 
   return (
-    <div className="np-l" style={{ '--np-nizov': nizov } as CSSProperties}>
+    <div className={`np-l${v && !caka ? ' np-l--vpis' : ''}`} style={{ '--np-nizov': nizov } as CSSProperties}>
       <header className={`np-l__glava${povezava.kratko ? ' np-l__glava--opozorilo' : ''}`}>
         <div className="np-l__miza">
           <span className="np-l__oz">Miza</span>

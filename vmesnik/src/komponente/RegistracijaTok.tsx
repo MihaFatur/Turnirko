@@ -210,6 +210,8 @@ interface Stanje {
   odstevanje: number
   kodaPoslano: string | null
   izidPovezan: boolean | null
+  /* Račun čaka na administratorja, a do odločitve že deluje kot povezan. */
+  izidZacasno: boolean
   izidOrganizator: boolean
   /* Zadnji dan preizkusa Premium, ki se je začel s povezavo (ISO). */
   izidPreizkusDo: string | null
@@ -253,6 +255,7 @@ function zacetnoStanje(
       odstevanje: ODMIK_PONOVNEGA_POSILJANJA,
       kodaPoslano: null,
       izidPovezan: null,
+      izidZacasno: false,
       izidOrganizator: obnovljeno.vloga === 'organizator',
       izidPreizkusDo: null,
       placanoZnesek: obnovljeno.cena,
@@ -287,6 +290,7 @@ function zacetnoStanje(
     odstevanje: 0,
     kodaPoslano: null,
     izidPovezan: null,
+    izidZacasno: false,
     izidOrganizator: false,
     izidPreizkusDo: null,
     placanoZnesek: null,
@@ -664,11 +668,13 @@ export function RegistracijaTok({
         izvor,
         vloga: s.vloga,
         povezan: odgovor.povezan,
+        zacasno: odgovor.zacasno,
         preizkus: odgovor.preizkusDo !== null,
       })
       posodobi({
         poteka: false,
         izidPovezan: odgovor.povezan,
+        izidZacasno: odgovor.zacasno,
         izidOrganizator: odgovor.organizator,
         izidPreizkusDo: odgovor.preizkusDo,
         korak: seznamKorakov.indexOf('konec'),
@@ -1485,6 +1491,7 @@ export function RegistracijaTok({
             <KonecKoraka
               jeIgralec={jeIgralec}
               povezan={!!s.izidPovezan}
+              zacasno={s.izidZacasno}
               organizator={s.izidOrganizator}
               imePaketa={imePaketa}
               placljiv={placljiv}
@@ -1718,6 +1725,7 @@ function KonecNavijaca({
 function KonecKoraka({
   jeIgralec,
   povezan,
+  zacasno,
   organizator,
   imePaketa,
   placljiv,
@@ -1732,6 +1740,8 @@ function KonecKoraka({
 }: {
   jeIgralec: boolean
   povezan: boolean
+  /* Čaka na administratorja, a profil in Premium že delujeta. */
+  zacasno: boolean
   organizator: boolean
   imePaketa: string
   placljiv: boolean
@@ -1763,7 +1773,9 @@ function KonecKoraka({
         {jeIgralec
           ? (povezan
               ? 'E-pošta je potrjena in račun je povezan s tvojim zapisom med igralci.'
-              : 'E-pošta je potrjena. Račun poveže administrator; do takrat si prijavljen kot gost.')
+              : zacasno
+                ? 'E-pošta je potrjena. Račun mora potrditi še administrator; do takrat že deluje kot povezan s tvojim zapisom med igralci. Potrditev pride po e-pošti.'
+                : 'E-pošta je potrjena. Račun poveže administrator; do takrat velja kot gost. Potrditev pride po e-pošti.')
           : 'E-pošta je potrjena. Račun čaka, da ti administrator dodeli vlogo organizatorja in klub.'
             + (brezPlacilaMeseci ? ' Paket brez plačila začne teči ob tej potrditvi.' : '')}
       </p>
@@ -1783,7 +1795,9 @@ function KonecKoraka({
             <span
               className={'registracija__kolofon-vrednost' + (povezan ? ' registracija__kolofon-vrednost--uspeh' : '')}
             >
-              {povezan ? `Povezan${rating != null ? ` · ${rating}` : ''}` : 'Čaka povezavo'}
+              {povezan
+                ? `Povezan${rating != null ? ` · ${rating}` : ''}`
+                : zacasno ? 'Odprt · čaka potrditev' : 'Čaka povezavo'}
             </span>
           </div>
         )}
@@ -1800,13 +1814,13 @@ function KonecKoraka({
               <span className="registracija__korak-prvi-besedilo">
                 <span className="registracija__korak-prvi-naslov">Odpri svoj profil</span>
                 <span className="registracija__korak-prvi-opis">
-                  {povezan
+                  {povezan || zacasno
                     ? 'Rating, zgodovina tekem in forma.'
                     : `Profil se odpre, ko administrator poveže račun. Takrat začne teči tudi ${
                         meseciKode ? `Premium brez plačila (${mesecev(meseciKode)})` : 'mesec Premium'}.`}
                 </span>
               </span>
-              {povezan ? (
+              {povezan || zacasno ? (
                 <Link to="/moj-profil" className="registracija__korak-prvi-meta registracija__korak-prvi-meta--dejavno" onClick={onZapri}>
                   Profil →
                 </Link>

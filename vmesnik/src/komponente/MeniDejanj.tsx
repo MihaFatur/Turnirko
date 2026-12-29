@@ -2,7 +2,7 @@
 
    Na telefonu za vrsto gumbov v 56 px pasu ni prostora, glavno dejanje strani
    (»Izvedi žreb«) pa mora ostati vidno. Preostala dejanja gredo
-   zato pod tri pike. Pogoji (»Mogoče šele, ko so zaključeni vsi dogodki«) so tu
+   zato pod tri pike. Pogoji (»Mogoče šele, ko so zaključene vse kategorije«) so tu
    onemogočena postavka s pojasnilom in ne posebna vrstica v verzalkah.
 
    Videz in obnašanje sta ista kot pri uporabniškem meniju (zapre se ob kliku

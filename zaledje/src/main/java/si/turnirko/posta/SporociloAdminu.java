@@ -29,9 +29,10 @@ public final class SporociloAdminu {
     /* organizator: vloga racuna (drugace igralec). paket: kratko ime placanega
        paketa ("Premium", "Plus") ali null, ce racun nima placanega paketa;
        cikel ("letno", "mesecno") in cena ob sklenitvi sta lahko null. klub je
-       neobvezen, razlog pa je ze besedilo za admina. */
+       neobvezen, razlog pa je ze besedilo za admina. zacasnoIgralec: igralec, s
+       katerim racun do odlocitve ze deluje kot povezan, ali null. */
     public record Zahteva(boolean organizator, String ime, String email, String klub, String paket, String cikel,
-                          Double cena, boolean skrbnikPotrdil, String razlog, LocalDate registriran,
+                          Double cena, boolean skrbnikPotrdil, String razlog, String zacasnoIgralec, LocalDate registriran,
                           String naslovDostopov) {
 
         boolean placan() {
@@ -167,9 +168,13 @@ public final class SporociloAdminu {
     }
 
     private static String poziv(Zahteva z) {
-        return z.organizator()
-                ? "Potrdi organizatorja (in po potrebi izberi klub) ali ga zavrni."
-                : "Poveži račun z igralcem v šifrantu ali ga zavrni.";
+        if (z.organizator()) {
+            return "Potrdi organizatorja (in po potrebi izberi klub) ali ga zavrni.";
+        }
+        return z.zacasnoIgralec() == null
+                ? "Poveži račun z igralcem v šifrantu ali ga zavrni."
+                : "Račun do tvoje odločitve že deluje kot povezan z igralcem " + vVrsto(z.zacasnoIgralec())
+                        + ". Potrdi ga ali ga zavrni - z zavrnitvijo dostop izgubi.";
     }
 
     /* "Že plačan Premium" / "Že plačan paket Plus" + rep stavka. */

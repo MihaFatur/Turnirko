@@ -60,7 +60,7 @@ public class DostopDoProfila {
         if (druzina.jeClan(u, idIgralec)) {
             return;
         }
-        if (!u.jePotrjenIgralec()) {
+        if (!u.jePovezanIgralec()) {
             throw new PrepovedanoIzjema(
                     "Racun se ni potrjen, zato zasebna statistika ni na voljo.");
         }

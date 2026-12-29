@@ -21,6 +21,7 @@ import {
   oblikujUro,
   oznakaMeseca,
   potekKol,
+  povedekNatisnjen,
   prvaCrkaVelika,
   sezonaIzDatuma,
   sklonDni,
@@ -70,6 +71,13 @@ describe('sklanjanje po številu', () => {
     ])
     expect([1, 2, 4, 5, 22, 102].map(sklonListkov)).toEqual([
       'listek', 'listka', 'listki', 'listkov', 'listkov', 'listka',
+    ])
+  })
+
+  it('vprašanje po tisku se ujema s številom', () => {
+    expect([1, 2, 3, 4, 5, 24, 101].map(povedekNatisnjen)).toEqual([
+      'Je natisnjen', 'Sta natisnjena', 'So natisnjeni', 'So natisnjeni',
+      'Je natisnjenih', 'Je natisnjenih', 'Je natisnjen',
     ])
   })
 

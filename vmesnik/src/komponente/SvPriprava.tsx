@@ -240,7 +240,7 @@ export function SvPriprava({
             </label>
           </div>
           <p className="namig">
-            Ostanek odločiš sam: brez vnosa se ostanek, manjši od ene skupine, pridruži zadnji
+            O ostanku odločaš ti: brez vnosa se ostanek, manjši od ene skupine, pridruži zadnji
             Skupini (67 = 16 + 16 + 16 + 19). Z izbranim številom Skupin so vse razen zadnje polne in
             zadnja dobi vse preostale (60 v treh Skupinah = 16 + 16 + 28). Vpisane velikosti
             nadomestijo oboje in se morajo ujemati s številom prijavljenih ({aktivnih}).

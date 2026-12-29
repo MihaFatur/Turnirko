@@ -332,13 +332,15 @@ function KodaObrazec({
         <p className="obvestilo">
           {izid.povezan
             ? 'E-pošta je potrjena in račun je povezan s tvojim zapisom med igralci.'
+            : izid.zacasno
+              ? 'E-pošta je potrjena. Račun mora potrditi še administrator, do takrat pa že deluje kot povezan s tvojim zapisom med igralci. Potrditev pride po e-pošti.'
             : izid.organizator
               ? 'E-pošta je potrjena. Račun čaka, da ti administrator dodeli vlogo organizatorja in klub.'
               : 'E-pošta je potrjena. Med igralci ni bilo natanko enega zapisa s tvojim imenom in datumom rojstva, zato račun poveže administrator.'}{' '}
           {prijavljen
-            ? izid.povezan
+            ? izid.povezan || izid.zacasno
               ? 'Tvoj profil je v meniju v desnem kotu.'
-              : 'Prijavljen ostaneš; profil se odpre po povezavi.'
+              : 'Prijava velja naprej; profil se odpre po povezavi.'
             : 'Prijaviš se lahko že zdaj.'}
         </p>
         <button
@@ -456,7 +458,7 @@ function PozabljenoObrazec({
       ) : (
         <>
           <p className="modal__podnaslov">
-            Če račun s tem naslovom obstaja, si dobil kodo. Velja 10 minut.
+            Če račun s tem naslovom obstaja, smo nanj poslali kodo. Velja 10 minut.
           </p>
           {/* key: brez njega React ponovno uporabi polje za e-pošto s prejšnjega
               koraka (isto mesto v drevesu) in autoFocus se ne sproži. Koda tu

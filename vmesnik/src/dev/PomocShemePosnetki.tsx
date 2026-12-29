@@ -14,7 +14,9 @@ export default function PomocShemePosnetki() {
             <Shema kljuc={kljuc} />
           </div>
           <div className="namig-oblacek" style={{ position: 'static', width: 340 }}>
-            <Shema kljuc={kljuc} />
+            <div className="namig-oblacek__telo">
+              <Shema kljuc={kljuc} />
+            </div>
           </div>
         </section>
       ))}

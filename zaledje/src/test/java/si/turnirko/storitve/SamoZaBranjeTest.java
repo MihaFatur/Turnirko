@@ -44,6 +44,7 @@ class SamoZaBranjeTest extends IntegracijskiTest {
                 turnir.getId(), new DogodekVnos("Nov dogodek", SpolKategorija.MOSKI, null, 5, null, null,
                         null, SistemTekmovanja.IZLOCILNI, null, null)));
         assertTrue(napaka.getMessage().contains("samo za branje"));
+        assertThrows(DomenskaIzjema.class, () -> turnirjiStoritev.izbrisiDogodek(dogodek.getId()));
         assertThrows(DomenskaIzjema.class, () -> zrebStoritev.izvediZreb(dogodek.getId()));
         assertThrows(DomenskaIzjema.class, () -> turnirjiStoritev.odjavi(
                 prijavaRepozitorij.najdiZaDogodek(dogodek.getId()).get(0).getId()));

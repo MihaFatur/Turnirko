@@ -98,7 +98,7 @@ class NavijacTest {
         Uporabnik u = racun("mojca@test.si");
         assertNull(u.getIgralec(), "navijac ne igra, zato ga ujemanje ne sme povezati");
         assertEquals(StatusRacuna.POTRJEN, u.getStatus());
-        assertFalse(u.jePotrjenIgralec());
+        assertFalse(u.jePovezanIgralec());
     }
 
     @Test

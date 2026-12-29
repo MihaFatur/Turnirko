@@ -294,7 +294,8 @@
     potrebuje mize. Dokler dogodki niso naloženi, začasnega gumba ni.
   - **Novo orodje turnirja gre v predal »Uredi turnir«** (`PredalTurnirja`), ne v
     vrstico. Postavka brez pogoja za uporabo ostane vidna, onemogočena in z
-    razlogom; skupina brez postavk se ne izriše. Gumb na telefonu stoji v lepljivi
+    razlogom (»Zaključi turnir« poimenuje kategorije, ki še niso zaključene, in
+    pove, kaj z njimi); skupina brez postavk se ne izriše. Gumb na telefonu stoji v lepljivi
     glavi (portal), zato predal pred oknom ali stranjo zapre `flushSync`: fokus se
     mora vrniti na »Uredi turnir«, preden si naslednje okno zapomni sprožilca.
   - **Uvožen turnir** ima v predalu samo logotip in pokrovitelje (admin še

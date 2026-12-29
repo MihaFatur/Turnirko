@@ -55,6 +55,7 @@ import { dejanjaGlaveTurnirja, type DejanjeTurnirja } from '../pomozno/glavaTurn
 import { intervalOsvezevanja, prikazStrani } from '../pomozno/osvezevanje'
 import { useNaslovStrani } from '../pomozno/naslovStrani'
 import { useTelefon } from '../pomozno/telefon'
+import { zaporaZakljucka } from '../pomozno/zakljucekTurnirja'
 import { PRAG_ZANIMIVOSTI } from '../pomozno/zanimivosti'
 import { imaMrezoZaTisk, jeKandidatZaTiskMreze } from '../pomozno/zrebMreze'
 import { imaZrebanoSkupine } from '../pomozno/zrebSkupin'
@@ -109,7 +110,9 @@ export function TurnirStran() {
 
   const zakljucevanje = useMutation({
     mutationFn: () => turnirjiApi.zakljuci(idTurnirja),
-    onSuccess: () => {
+    /* Tudi po zavrnitvi: sporočilo poimenuje kategorije, ki jih je med tem dodal kdo
+       drug, in te morajo biti na seznamu, da jih je mogoče odpreti. */
+    onSettled: () => {
       odjemalec.invalidateQueries({ queryKey: ['turnir', idTurnirja] })
       odjemalec.invalidateQueries({ queryKey: ['turnirji'] })
     },
@@ -157,10 +160,10 @@ export function TurnirStran() {
      uvoženega: vir resnice je zveza, strežnik mutacijo zavrne. */
   const smem = smemUrejati(podatki.idLastnik, podatki.idKlubLastnik, dostopTurnirja) && podatki.vir == null
 
-  /* Gumb za zakljucek ponudimo sele, ko so vsi dogodki zakljuceni. */
-  const vsiDogodkiZakljuceni =
-    (dogodki.data?.length ?? 0) > 0 &&
-    dogodki.data!.every((dogodek) => dogodek.status === 'ZAKLJUCEN')
+  /* Gumb za zakljucek ponudimo sele, ko so vsi dogodki zakljuceni; dotlej predal
+     pove, kateri ga držijo in kaj z njimi. */
+  const zapora = zaporaZakljucka(dogodki.data)
+  const vsiDogodkiZakljuceni = zapora.length === 0
 
   const seUreja = smem && podatki.status !== 'ZAKLJUCEN'
   /* Žreb skupin za vrata dvorane: ponujen, ko ima vsaj ena kategorija
@@ -374,7 +377,7 @@ export function TurnirStran() {
           zakljucek={
             seUreja
               ? {
-                  vsiDogodkiZakljuceni,
+                  zapora,
                   onemogocen: zakljucevanje.isPending,
                   odpri: () => izPredala(() => nastaviPotrjujemZakljucek(true)),
                 }

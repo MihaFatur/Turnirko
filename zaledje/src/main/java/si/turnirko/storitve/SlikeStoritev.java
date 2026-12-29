@@ -136,7 +136,7 @@ public class SlikeStoritev {
         Slika slika = najdi(idSlika);
         Uporabnik jaz = lastnistvoStoritev.trenutni();
         if (jaz != null && jaz.getVloga() != Vloga.ADMIN && !jaz.getId().equals(slika.getIdNalozil())) {
-            throw new PrepovedanoIzjema("Izbrišeš lahko samo logotip, ki si ga naložil sam.");
+            throw new PrepovedanoIzjema("Izbrišeš lahko samo logotip, naložen s tvojim računom.");
         }
         long uporab = steviloUporab(idSlika);
         if (uporab > 0) {
@@ -199,7 +199,7 @@ public class SlikeStoritev {
                 || jaz.getId().equals(slika.getIdNalozil()) || steviloUporab(idSlika) > 0) {
             return slika;
         }
-        throw new PrepovedanoIzjema("Tega logotipa nisi naložil ti. Naloži ga sam.");
+        throw new PrepovedanoIzjema("Ta logotip ni naložen s tvojim računom. Naloži svojega.");
     }
 
     /* Logotip tekmovanja ali logotip pokrovitelja (V56) - oboje je javna raba. */

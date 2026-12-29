@@ -136,8 +136,8 @@ export function RatingStran() {
         </div>
         <p className="namig">
           Prazno polje pomeni <strong>od začetka</strong> — vse tekme v bazi. Sicer vpiši dan
-          tekme, od katere naprej je zaporedje sporno; po navadi je to dan kola, ki si ga
-          vpisal za nazaj. Zgodnejši dan ni napaka, pomeni le več dela.
+          tekme, od katere naprej je zaporedje sporno; po navadi je to dan kola, vpisanega
+          za nazaj. Zgodnejši dan ni napaka, pomeni le več dela.
         </p>
 
         <p className="opomba-bloka">

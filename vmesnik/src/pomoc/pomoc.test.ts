@@ -146,6 +146,15 @@ describe('iskanje po pomoči', () => {
     expect(zadetek?.razdelek).toBe('enakomerna')
   })
 
+  /* Kdor obtiči pri zaključku, išče po težavi, ne po imenu gumba. */
+  it('odvečna kategorija: iskanje pelje k izbrisu in k zapori zaključka', () => {
+    expect(isciPomoc(CLANKI, 'izbris kategorije')[0]).toMatchObject({
+      clanek: { id: 'kategorija-nova' },
+      razdelek: 'izbris',
+    })
+    expect(isciPomoc(CLANKI, 'ne morem zaključiti')[0].clanek.id).toBe('zakljucek-turnirja')
+  })
+
   it('ključne besede najdejo izraze, ki jih v besedilu ni', () => {
     expect(isciPomoc(CLANKI, 'seed').map((z) => z.clanek.id)).toContain('nosilci')
   })

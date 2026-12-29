@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import si.turnirko.modeli.CiklusPlacila;
+import si.turnirko.modeli.Igralec;
 import si.turnirko.modeli.Paket;
 import si.turnirko.modeli.StatusNarocnine;
 import si.turnirko.modeli.StatusRacuna;
@@ -34,6 +35,7 @@ public record RacunIgralcaDto(
         String klub,
         StatusRacuna status,
         boolean aktiven,
+        // pri cakajocem racunu je to zacasna povezava: racun do odlocitve deluje kot povezan
         Long idIgralec,
         String imeIgralca,
         // ali je lastnik naslova vpisal kodo; nepotrjene registracije se same izbrisejo
@@ -47,6 +49,8 @@ public record RacunIgralcaDto(
         // placilni paket racuna (vedno izpolnjen; vsebina je odvisna od vloge)
         NarocninaRacuna narocnina,
         List<PredlogIgralcaDto> predlogi,
+        // zakaj racun igralca caka na admina (isto besedilo kot v e-posti); null, ce ne caka
+        String razlogCakanja,
         // zadnja prijava (prva overjena zahteva po 30 min mirovanja), prazno = nikoli
         LocalDateTime zadnjaPrijava,
         int prijavNaZadnjih30Dni,
@@ -56,7 +60,7 @@ public record RacunIgralcaDto(
         List<Dogodek> dnevnik
 ) {
 
-    public static RacunIgralcaDto iz(Uporabnik u, List<PredlogIgralcaDto> predlogi,
+    public static RacunIgralcaDto iz(Uporabnik u, List<PredlogIgralcaDto> predlogi, String razlogCakanja,
                                      NarocninaRacuna narocnina, Prijave prijave, Poraba poraba,
                                      List<Dogodek> dnevnik) {
         return new RacunIgralcaDto(
@@ -80,6 +84,7 @@ public record RacunIgralcaDto(
                 u.getUstvarjenOb(),
                 narocnina,
                 predlogi,
+                razlogCakanja,
                 prijave == null ? null : prijave.zadnja(),
                 prijave == null ? 0 : prijave.vZadnjih30Dneh(),
                 poraba,
@@ -124,12 +129,38 @@ public record RacunIgralcaDto(
     /* Vrstica dnevnika racuna. */
     public record Dogodek(LocalDateTime ob, String tekst) {}
 
+    /* Kako dobro sifrant pozna datum rojstva igralca. */
+    public enum NatancnostDatuma { TOCEN, SAMO_LETNIK, UGIBAN, NEZNAN }
+
     /* Kandidat za povezavo. Igralci, ki racun ze imajo, so oznaceni, da jih
-       administrator ne poveze dvakrat. */
+       administrator ne poveze dvakrat. Datum rojstva iz sifranta stoji ob
+       navedenem, ker admin osebo prepozna ravno po njem. */
     public record PredlogIgralcaDto(
             Long idIgralec,
             String polnoIme,
             String klub,
-            boolean zeImaRacun
-    ) {}
+            boolean zeImaRacun,
+            // na igralca caka (zacasno povezan) se en racun; potrditev tega ga izrine
+            boolean cakaDrugRacun,
+            // null, ce ni znan; pri SAMO_LETNIK in UGIBAN je 1. januar letnika
+            LocalDate datumRojstva,
+            NatancnostDatuma natancnostDatuma,
+            // ali datum z racuna sifrantu ne nasprotuje (enak, isti letnik, ugiban ali neznan)
+            boolean datumSeUjema
+    ) {
+        public static PredlogIgralcaDto iz(Igralec i, boolean zeImaRacun, boolean cakaDrugRacun,
+                                           boolean datumSeUjema) {
+            return new PredlogIgralcaDto(i.getId(), i.polnoIme(),
+                    i.getKlub() != null ? i.getKlub().getIme() : null, zeImaRacun, cakaDrugRacun,
+                    i.jeRojstvoNeznano() ? null : i.getDatumRojstva(), natancnost(i), datumSeUjema);
+        }
+
+        private static NatancnostDatuma natancnost(Igralec i) {
+            if (i.jeRojstvoNeznano()) {
+                return NatancnostDatuma.NEZNAN;
+            }
+            return i.isDatumRojstvaUgiban() ? NatancnostDatuma.UGIBAN
+                    : i.jeZnanSamoLetnik() ? NatancnostDatuma.SAMO_LETNIK : NatancnostDatuma.TOCEN;
+        }
+    }
 }
