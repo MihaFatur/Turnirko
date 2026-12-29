@@ -47,8 +47,20 @@ public record RegistracijaVnos(
         /* true = registracija navijaca (oseba, ki ne igra; V55). Datum rojstva je
            obvezen kot pri igralcu - po njem velja pravilo o skrbniku -, z zapisom
            med igralci pa se ne primerja. Izkljucuje se z `organizator`. */
-        Boolean navijac
+        Boolean navijac,
+
+        /* true = oseba je v registraciji pri najdenem zapisu izbrala »Ni moj zapis«
+           (V88): racuna ne povezemo sami, odloci admin. Velja samo za igralca. */
+        Boolean niMojZapis
 ) {
+
+    /* Registracija brez odlocitve o najdenem zapisu. */
+    public RegistracijaVnos(String ime, String priimek, Long idKlub, String email, String geslo,
+                            Boolean organizator, LocalDate datumRojstva, String emailSkrbnika,
+                            String kodaPopusta, Boolean navijac) {
+        this(ime, priimek, idKlub, email, geslo, organizator, datumRojstva, emailSkrbnika, kodaPopusta, navijac,
+                null);
+    }
 
     /* Registracija brez kode popusta. */
     public RegistracijaVnos(String ime, String priimek, Long idKlub, String email, String geslo,
@@ -69,5 +81,9 @@ public record RegistracijaVnos(
 
     public boolean jeNavijac() {
         return Boolean.TRUE.equals(navijac);
+    }
+
+    public boolean jeZapisZavrnjen() {
+        return Boolean.TRUE.equals(niMojZapis);
     }
 }

@@ -82,6 +82,11 @@ public class Uporabnik {
     @Column(name = "prijavljeni_datum_rojstva")
     private LocalDate prijavljeniDatumRojstva;
 
+    /* Oseba je ob registraciji pri najdenem zapisu izbrala »Ni moj zapis« (V88):
+       racun se ne poveze ne samodejno ne zacasno, dokler ne odloci admin. */
+    @Column(name = "ni_moj_zapis", nullable = false)
+    private boolean niMojZapis;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_klub_zelja")
     private Klub klubZelja;
@@ -208,6 +213,8 @@ public class Uporabnik {
 
     public LocalDate getPrijavljeniDatumRojstva() { return prijavljeniDatumRojstva; }
     public void setPrijavljeniDatumRojstva(LocalDate datum) { this.prijavljeniDatumRojstva = datum; }
+    public boolean isNiMojZapis() { return niMojZapis; }
+    public void setNiMojZapis(boolean niMojZapis) { this.niMojZapis = niMojZapis; }
 
     public Klub getKlubZelja() { return klubZelja; }
     public void setKlubZelja(Klub klubZelja) { this.klubZelja = klubZelja; }

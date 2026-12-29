@@ -257,6 +257,7 @@ public class PlacilaStoritev {
             nova.setIdKoda(koda.getId());
         }
         nova.setNavijac(navijac);
+        nova.setNiMojZapis(racun.jeZapisZavrnjen());
         CakajocaRegistracija cakajoca = cakajoce.save(nova);
         if (koda != null && !kodePopusta.potrdiRezervacijo(koda.getId(), cakajoca.getId(), email)) {
             throw new NeveljavenVnosIzjema(KodePopustaStoritev.NEVELJAVNA_KODA);
@@ -446,7 +447,8 @@ public class PlacilaStoritev {
         }
         RegistracijaVnos racun = new RegistracijaVnos(
                 c.getIme(), c.getPriimek(), c.getIdKlub(), c.getEmail(), "placano-preko-stripe",
-                c.isOrganizator(), c.getDatumRojstva(), c.getEmailSkrbnika(), null, c.isNavijac());
+                c.isOrganizator(), c.getDatumRojstva(), c.getEmailSkrbnika(), null, c.isNavijac(),
+                c.isNiMojZapis());
 
         Optional<Uporabnik> nastal = registracija.registrirajPoPlacilu(racun, c.getGesloHash());
         if (nastal.isEmpty()) {

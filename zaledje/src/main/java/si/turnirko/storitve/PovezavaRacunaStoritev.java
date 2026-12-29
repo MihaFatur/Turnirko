@@ -8,6 +8,9 @@
    (Uporabnik.jeZacasnoPovezan) - admin ga zato vidi med cakajocimi kot prej.
    Pravice odvzame zavrnitev (RacuniStoritev.zavrni).
 
+   Kdor je ob registraciji pri najdenem zapisu izbral »Ni moj zapis«
+   (Uporabnik.isNiMojZapis), zacasne povezave ne dobi: igralca je sam zavrnil.
+
    Zacasna povezava ni dokaz, zato ne sme nikomur zapreti poti: racun, ki se z
    igralcem poveze natancno ali ga z njim poveze admin, jo izrine (sprosti). */
 package si.turnirko.storitve;
@@ -63,7 +66,7 @@ public class PovezavaRacunaStoritev {
        soglasju skrbnika, zato je razvezava racunu ne vrne. */
     boolean poveziZacasno(Uporabnik u) {
         if (u.getVloga() != Vloga.IGRALEC || u.getStatus() != StatusRacuna.CAKA || u.getIgralec() != null
-                || !u.jeEmailPotrjen() || u.cakaSkrbnika()) {
+                || u.isNiMojZapis() || !u.jeEmailPotrjen() || u.cakaSkrbnika()) {
             return false;
         }
         Optional<Igralec> mozni = edini(mozni(u, igralecRepozitorij.najdiAktivneNeurejene()));
@@ -119,6 +122,10 @@ public class PovezavaRacunaStoritev {
        gre tudi v posto. aktivni so nearhivirani igralci - seznam cakajocih jih
        nalozi enkrat za vse racune. */
     String razlogCakanja(Uporabnik u, List<Igralec> aktivni) {
+        if (u.isNiMojZapis()) {
+            return "Ob registraciji je bilo pri najdenem zapisu izbrano »Ni moj zapis«, zato se račun ni povezal sam."
+                    + " Morda gre za soimenjaka ali pa igralca v šifrantu še ni.";
+        }
         List<Igralec> soimenjaki = soimenjaki(u, aktivni);
         if (soimenjaki.isEmpty()) {
             return "V šifrantu ni igralca z istim imenom in priimkom. Morda je vpisan drugače (tipkarska napaka,"

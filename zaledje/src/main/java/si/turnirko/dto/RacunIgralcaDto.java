@@ -51,6 +51,8 @@ public record RacunIgralcaDto(
         List<PredlogIgralcaDto> predlogi,
         // zakaj racun igralca caka na admina (isto besedilo kot v e-posti); null, ce ne caka
         String razlogCakanja,
+        // oseba je najdeni zapis ob registraciji zavrnila: karton igralca ne izbere vnaprej
+        boolean niMojZapis,
         // zadnja prijava (prva overjena zahteva po 30 min mirovanja), prazno = nikoli
         LocalDateTime zadnjaPrijava,
         int prijavNaZadnjih30Dni,
@@ -85,6 +87,7 @@ public record RacunIgralcaDto(
                 narocnina,
                 predlogi,
                 razlogCakanja,
+                u.isNiMojZapis(),
                 prijave == null ? null : prijave.zadnja(),
                 prijave == null ? 0 : prijave.vZadnjih30Dneh(),
                 poraba,

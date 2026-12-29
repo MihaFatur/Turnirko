@@ -92,6 +92,15 @@
       takoj in piše, da dostop že velja.
     - Računom, ki so čakali že pred to spremembo, se povezava ne doda za nazaj.
     Drži `ZacasnaPovezavaRacunaTest`.
+  - **»Ni moj zapis« ob registraciji** (V88, 29. 12. 2026): korak »Klub in zapis« ponudi
+    zapis, ki se natančno ujema. Kdor ga zavrne, pošlje `RegistracijaVnos.niMojZapis`; izbira
+    se hrani na računu (`uporabnik.ni_moj_zapis`), ker povezava nastane šele ob vpisu kode, pri
+    plačljivem paketu pa do webhooka na `cakajoca_registracija`. Tak račun se **ne poveže ne
+    samodejno ne začasno**, čaka admina kot gost; razlog je v kartonu in e-pošti, karton igralca
+    ne izbere vnaprej, vrstica je v dnevniku računa. Admin ga sme povezati s katerimkoli
+    igralcem; s tem oznaka ugasne. Kdor na koraku ne izbere ničesar, se poveže kot prej. V
+    vmesniku drugo ime ali datum rojstva izbiro razveljavi (zapis je drug). Držita
+    `ZacasnaPovezavaRacunaTest` (razdelek »Ni moj zapis«) in `RegistracijaTok.test.tsx`.
   - **Ob adminovi potrditvi igralca** (`RacuniStoritev.potrdi`): zapis brez
     točnega datuma dobi navedenega (`dopolniDatumRojstva`, samo če mu ne
     nasprotuje; datuma ni v dnevniku računa), igralec pa **e-pošto »račun je

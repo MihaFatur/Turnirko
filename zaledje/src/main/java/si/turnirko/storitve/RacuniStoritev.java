@@ -204,6 +204,8 @@ public class RacuniStoritev {
         u.setStatus(StatusRacuna.POTRJEN);
         u.setAktiven(true);
         u.setVirPovezave(VirPovezave.ADMIN);
+        // odlocil je admin: po morebitni razvezavi razlog cakanja ni vec »Ni moj zapis«
+        u.setNiMojZapis(false);
         u.setPovezanOb(LocalDateTime.now());
         uporabnikRepozitorij.save(u);
         dnevnik.zabelezi(u.getId(), "Administrator povezal z igralcem " + igralec.polnoIme());

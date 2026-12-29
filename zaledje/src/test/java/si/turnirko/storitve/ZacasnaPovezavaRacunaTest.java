@@ -163,6 +163,59 @@ class ZacasnaPovezavaRacunaTest {
         assertTrue(registracija.potrdiSkrbnika(new PotrditevKodeVnos("mali@test.si", kodaSkrbnika)).zacasno());
     }
 
+    // ---------- »Ni moj zapis« ----------
+
+    /* Igralec z istim imenom in datumom rojstva obstaja, oseba pa ga je ob
+       registraciji zavrnila: prej se je racun ob vpisu kode vseeno povezal z njim. */
+    @Test
+    void zavrnjenZapisSeNePovezeSam() {
+        Igralec soimenjak = igralec("Tim", "Gaber", ROJEN, false);
+
+        PotrditevOdgovorDto odgovor = registrirajZZavrnjenimZapisom("tim@test.si");
+        em.flush();
+        em.clear();
+
+        assertFalse(odgovor.povezan() || odgovor.zacasno());
+        assertNull(odgovor.preizkusDo(), "brez povezave Premium ne tece");
+        Uporabnik u = racun("tim@test.si");
+        assertEquals(StatusRacuna.CAKA, u.getStatus());
+        assertNull(u.getIgralec());
+        assertFalse(imaPravico("tim@test.si", "ROLE_IGRALEC"));
+        assertThrows(PrepovedanoIzjema.class,
+                () -> dostopDoProfila.preveriLastnistvo(soimenjak.getId(), "tim@test.si"));
+
+        RacunIgralcaDto z = zahteva("tim@test.si");
+        assertTrue(z.niMojZapis());
+        assertTrue(z.razlogCakanja().contains("»Ni moj zapis«"), z.razlogCakanja());
+        String m = posta.vsa().stream().filter(s -> s.prejemnik().equals(naslovAdmina)).findFirst().orElseThrow()
+                .besedilo();
+        assertTrue(m.contains("»Ni moj zapis«"), m);
+
+        // zapis ostane prost za pravega lastnika
+        assertTrue(registriraj("Tim", "Gaber", "pravi@test.si", ROJEN).povezan());
+    }
+
+    @Test
+    void zavrnjenZapisTudiZacasnoNiPovezan() {
+        igralec("Tim", "Gaber", SAMO_LETNIK, false);
+
+        assertFalse(registrirajZZavrnjenimZapisom("tim@test.si").zacasno());
+        assertNull(racun("tim@test.si").getIgralec());
+    }
+
+    @Test
+    void adminZavrnjenZapisVseenoLahkoPoveze() {
+        Igralec tim = igralec("Tim", "Gaber", ROJEN, false);
+        registrirajZZavrnjenimZapisom("tim@test.si");
+        Long id = racun("tim@test.si").getId();
+
+        racuni.potrdi(id, new PotrditevRacunaVnos(tim.getId()));
+
+        assertTrue(racun("tim@test.si").jePovezanIgralec());
+        racuni.razvezi(id);
+        assertTrue(zahteva("tim@test.si").razlogCakanja().contains("razvezana"), zahteva("tim@test.si").razlogCakanja());
+    }
+
     // ---------- Odlocitev admina ----------
 
     @Test
@@ -332,6 +385,14 @@ class ZacasnaPovezavaRacunaTest {
 
     private PotrditevOdgovorDto registriraj(String ime, String priimek, String email, LocalDate rojen) {
         registracija.registriraj(vnos(ime, priimek, email, rojen), IP);
+        PotrditevOdgovorDto odgovor = registracija.potrdiEposto(new PotrditevKodeVnos(email, koda(email)));
+        omejevalnik.pocistiVse();
+        return odgovor;
+    }
+
+    private PotrditevOdgovorDto registrirajZZavrnjenimZapisom(String email) {
+        registracija.registriraj(new RegistracijaVnos("Tim", "Gaber", null, email, "geslo1234", false, ROJEN,
+                null, null, false, true), IP);
         PotrditevOdgovorDto odgovor = registracija.potrdiEposto(new PotrditevKodeVnos(email, koda(email)));
         omejevalnik.pocistiVse();
         return odgovor;

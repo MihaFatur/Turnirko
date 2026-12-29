@@ -13,7 +13,8 @@
    - Povezavo z zapisom v sifrantu naredi ADMIN ali SAMODEJNO: ce se ob
      potrjenem naslovu ime, priimek in datum rojstva ujemajo z natanko enim
      igralcem brez racuna. Dva zadetka ali nobeden pomenita cakanje na admina,
-     ki o tem dobi e-posto (ObvestiloAdminuStoritev).
+     ki o tem dobi e-posto (ObvestiloAdminuStoritev). Prav tako zapis, ki ga je
+     oseba ob registraciji zavrnila (»Ni moj zapis«, V88).
    - Ob povezavi racun igralca dobi mesec Premium brez placila
      (PreizkusPremiumStoritev; enkrat na racun).
    - Navijac (oseba, ki ne igra; V55) se z zapisom ne primerja in admina ne
@@ -231,6 +232,7 @@ public class RegistracijaStoritev {
         u.setPrijavljeniPriimek(v.priimek().trim());
         u.setPrijavljeniDatumRojstva(datumRojstva);
         u.setEmailSkrbnika(emailSkrbnika);
+        u.setNiMojZapis(vloga == Vloga.IGRALEC && v.jeZapisZavrnjen());
         if (v.idKlub() != null) {
             Klub klub = klubRepozitorij.findById(v.idKlub())
                     .orElseThrow(() -> new NiNajdenoIzjema("Klub z id " + v.idKlub() + " ne obstaja."));
@@ -242,6 +244,9 @@ public class RegistracijaStoritev {
             case NAVIJAC -> "navijač";
             default -> "igralec";
         } + ")");
+        if (u.isNiMojZapis()) {
+            racunDnevnik.zabelezi(u.getId(), "Pri najdenem zapisu izbrano »Ni moj zapis«");
+        }
         if (koda != null) {
             kodePopusta.zabeleziUporabo(u, koda);
         }
@@ -406,10 +411,11 @@ public class RegistracijaStoritev {
     /* Racun igralca se povezze z zapisom v sifrantu, ce so pogoji izpolnjeni
        (potrjen naslov, soglasje skrbnika, ce je potrebno) in ce se ime,
        priimek in TOCEN datum rojstva ujemajo z NATANKO ENIM igralcem brez
-       potrjenega racuna. Vrne true, ce je povezava nastala. */
+       potrjenega racuna. Zapisa, ki ga je oseba zavrnila, ji ne vsilimo.
+       Vrne true, ce je povezava nastala. */
     boolean poskusiSamodejnoPovezavo(Uporabnik u) {
         if (u.getVloga() != Vloga.IGRALEC || u.getIgralec() != null
-                || u.getStatus() != StatusRacuna.CAKA
+                || u.getStatus() != StatusRacuna.CAKA || u.isNiMojZapis()
                 || !u.jeEmailPotrjen() || u.cakaSkrbnika()
                 || u.getPrijavljeniDatumRojstva() == null) {
             return false;

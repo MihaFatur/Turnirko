@@ -899,6 +899,8 @@ export interface RegistracijaVnos {
   emailSkrbnika: string | null
   /* Neobvezna koda popusta (KodePopustaStoritev): ugodnost, ki jo je nastavil admin. */
   kodaPopusta?: string | null
+  /* true = pri najdenem zapisu izbrano »Ni moj zapis«: strežnik računa ne poveže sam. */
+  niMojZapis?: boolean
 }
 
 /* Kaj koda popusta prinese (V53). Vrsta pove, na kateri poti registracije velja:
@@ -1342,6 +1344,8 @@ export interface RacunIgralcaDto {
   predlogi: PredlogIgralcaDto[]
   /* Zakaj račun igralca čaka na administratorja (isto kot v e-pošti); null, če ne čaka. */
   razlogCakanja: string | null
+  /* Oseba je najdeni zapis ob registraciji zavrnila (»Ni moj zapis«). */
+  niMojZapis: boolean
   /* Zadnja prijava: prva overjena zahteva po vsaj 30 minutah mirovanja. */
   zadnjaPrijava: string | null
   prijavNaZadnjih30Dni: number

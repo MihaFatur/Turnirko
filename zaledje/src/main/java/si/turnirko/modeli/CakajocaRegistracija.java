@@ -54,6 +54,10 @@ public class CakajocaRegistracija {
     @Column(name = "email_skrbnika")
     private String emailSkrbnika;
 
+    /* »Ni moj zapis« iz registracije (V88); webhook ga prenese na racun. */
+    @Column(name = "ni_moj_zapis", nullable = false)
+    private boolean niMojZapis;
+
     /* Koda popusta, ki jo registracija drzi do placila (V53): rezervira mesto pri
        najvec uporab, po placilu jo prevzame uporaba_kode_popusta. */
     @Column(name = "id_koda")
@@ -102,6 +106,8 @@ public class CakajocaRegistracija {
     public boolean isOrganizator() { return organizator; }
     public boolean isNavijac() { return navijac; }
     public void setNavijac(boolean navijac) { this.navijac = navijac; }
+    public boolean isNiMojZapis() { return niMojZapis; }
+    public void setNiMojZapis(boolean niMojZapis) { this.niMojZapis = niMojZapis; }
     public LocalDate getDatumRojstva() { return datumRojstva; }
     public String getEmailSkrbnika() { return emailSkrbnika; }
     public LocalDateTime getUstvarjenaOb() { return ustvarjenaOb; }

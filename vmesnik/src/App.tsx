@@ -120,9 +120,9 @@ function MojProfil() {
     }
     return (
       <p className="obvestilo">
-        Tvoj račun čaka na potrditev administratorja. Med igralci ni bilo natanko enega
-        zapisa s tvojim imenom in datumom rojstva, zato ga administrator poveže ročno. Ko ga
-        poveže, pride obvestilo po e-pošti in tu se odpre tvoj profil s statistiko.
+        Tvoj račun čaka na potrditev administratorja. Sam se ni povezal z nobenim zapisom med
+        igralci, zato ga administrator poveže ročno. Ko ga poveže, pride obvestilo po e-pošti in
+        tu se odpre tvoj profil s statistiko.
       </p>
     )
   }

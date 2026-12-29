@@ -355,14 +355,21 @@ export function RegistracijaTok({
 
   /* Koda popusta je preverjena za vlogo in paket, ki sta bila izbrana, ko jo je strežnik
      potrdil: drug paket ali vloga pomeni drugo pot (koda z meseci velja za brezplačno
-     registracijo, odstotek za plačljivo), zato odpade in se vpiše znova. */
+     registracijo, odstotek za plačljivo), zato odpade in se vpiše znova.
+
+     Odločitev o najdenem zapisu velja za osebo, za katero je bil najden: z drugim
+     imenom ali datumom rojstva je zapis drug in se odločitev sprejme znova. */
   function posodobi(delno: Partial<Stanje>) {
     nastavi((prejsnje) => {
       const drugaPot =
         (delno.paket !== undefined && delno.paket !== prejsnje.paket)
         || (delno.vloga !== undefined && delno.vloga !== prejsnje.vloga)
+      const drugaOseba = (['ime', 'priimek', 'datumRojstva'] as const).some(
+        (polje) => delno[polje] !== undefined && delno[polje]?.trim() !== prejsnje[polje].trim(),
+      )
       return {
         ...prejsnje,
+        ...(drugaOseba ? { povezava: null } : {}),
         ...delno,
         ...(drugaPot && delno.kodaPopusta === undefined ? { kodaPopusta: null, kodaNapaka: null } : {}),
       }
@@ -584,6 +591,7 @@ export function RegistracijaTok({
       datumRojstva: !jeOrganizator ? s.datumRojstva : null,
       emailSkrbnika: potrebujeSkrbnika ? s.emailSkrbnika.trim() : null,
       kodaPopusta: koda?.koda ?? null,
+      niMojZapis: jeIgralec && s.povezava === 'ne',
     }
     try {
       /* Brez plačila gre po navadni poti: brezplačen igralec, pa tudi organizator s kodo
@@ -1280,7 +1288,7 @@ export function RegistracijaTok({
                         )}
                         {s.povezava === 'ne' && (
                           <div className="registracija__obvestilo">
-                            <span>Račun poveže administrator. Do takrat si prijavljen kot gost.</span>
+                            <span>Račun poveže administrator. Do takrat velja kot gost.</span>
                             <button
                               type="button"
                               className="povezava-gumb"

@@ -98,13 +98,16 @@ export function DostopiKarton({
 
   /* Predizbran je začasno povezani igralec, sicer prvi predlog brez računa.
      Igralca z drugim datumom rojstva admin izbere sam: potrditev v enem kliku
-     bi ga sicer povezala s soimenjakom. Igralec, ki ga admin najde z iskanjem,
-     stoji potem na vrhu seznama kot izbrani. */
+     bi ga sicer povezala s soimenjakom. Enako, kadar je oseba najdeni zapis ob
+     registraciji zavrnila. Igralec, ki ga admin najde z iskanjem, stoji potem na
+     vrhu seznama kot izbrani. */
   const [izbraniIgralec, nastaviIzbranegaIgralca] = useState<number | null>(
     () =>
       racun.idIgralec ??
-      racun.predlogi.find((p) => !p.zeImaRacun && (racun.prijavljeniDatumRojstva === null || p.datumSeUjema))
-        ?.idIgralec ??
+      (racun.niMojZapis
+        ? null
+        : racun.predlogi.find((p) => !p.zeImaRacun && (racun.prijavljeniDatumRojstva === null || p.datumSeUjema))
+            ?.idIgralec) ??
       null,
   )
   const [iskanjeIgralca, nastaviIskanjeIgralca] = useState('')

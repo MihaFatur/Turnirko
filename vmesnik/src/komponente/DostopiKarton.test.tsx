@@ -20,7 +20,7 @@ const RACUN: RacunIgralcaDto = {
   prijavljeniDatumRojstva: '2006-03-15', emailPotrjen: true, skrbnikPotrjen: null, virPovezave: null,
   povezanOb: null, ustvarjenOb: '2026-12-29T10:00:00',
   narocnina: { paket: 'BREZPLACNO', status: null, ciklus: null, obdobjeDo: null, veljavna: false },
-  predlogi: [PREDLOG], razlogCakanja: 'V šifrantu je samo letnik 2006.', zadnjaPrijava: null,
+  predlogi: [PREDLOG], razlogCakanja: 'V šifrantu je samo letnik 2006.', niMojZapis: false, zadnjaPrijava: null,
   prijavNaZadnjih30Dni: 0, poraba: null, dnevnik: [],
 }
 
@@ -70,6 +70,11 @@ describe('karton zahteve igralca', () => {
       predlogi: [{ ...PREDLOG, datumRojstva: '1999-05-05', natancnostDatuma: 'TOCEN', datumSeUjema: false }],
     })
     expect(vsebnik.textContent).toContain('se ne ujema')
+    expect(potrdi().disabled).toBe(true)
+  })
+
+  it('zapisa, ki ga je oseba ob registraciji zavrnila, ne izbere vnaprej', async () => {
+    await izrisi({ ...RACUN, niMojZapis: true })
     expect(potrdi().disabled).toBe(true)
   })
 })

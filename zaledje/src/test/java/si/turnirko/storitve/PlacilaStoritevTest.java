@@ -103,6 +103,25 @@ class PlacilaStoritevTest {
         assertTrue(cakajoce.findByZeton("zeton-2").isEmpty(), "kopija podatkov ne sme ostati");
     }
 
+    /* »Ni moj zapis« prezivi placilo: racun nastane sele v webhooku. */
+    @Test
+    void zavrnjenZapisPrideSkoziPlaciloNaRacun() {
+        CakajocaRegistracija c = new CakajocaRegistracija("zeton-88", "Tim", "Gaber", null, "tim88@test.si", "hash",
+                false, LocalDate.of(1990, 1, 1), null, LocalDateTime.now());
+        c.setNiMojZapis(true);
+        cakajoce.save(c);
+        cakajoca("zeton-89", "Tim", "Drugi", "tim89@test.si", "hash", LocalDateTime.now());
+
+        for (String st : new String[] {"88", "89"}) {
+            String telo = dogodekRegistracija("evt_" + st, "cs_" + st, "cus_" + st, "sub_" + st, "zeton-" + st,
+                    "PREMIUM", "LETNO", "true");
+            placila.obdelajDogodek(telo, podpisi(telo));
+        }
+
+        assertTrue(uporabnikRepozitorij.findByUporabniskoImeIgnoreCase("tim88@test.si").orElseThrow().isNiMojZapis());
+        assertFalse(uporabnikRepozitorij.findByUporabniskoImeIgnoreCase("tim89@test.si").orElseThrow().isNiMojZapis());
+    }
+
     /* Stripe dostavi dogodke "vsaj enkrat" - isti dogodek dvakrat ne sme
        podvojiti ne racuna ne narocnine (in ga drugic ne sme zmesti, da
        cakajoce vrstice ni vec). */
