@@ -171,7 +171,7 @@ Preden spreminjaš področje, preberi ustrezni dokument v `docs/pravila/`.
 | Branje listkov s fotografije: oznake in QR na listku, mreža števk, učenje iz potrditev | `docs/pravila/branje-listkov.md` |
 | Ligaški zapisniki za bralnik: tisk (vrstica tekme, tabela kadra), branje križcev in točk, samodejni zapis, pregled | `docs/pravila/branje-zapisnikov.md` |
 | Mize turnirja, skupne mize več turnirjev v dvorani, klic tekme na mizo, sodnik ob klicu (poraženec sodi), predlog naslednje tekme, naprave na mizah (digitalno vodenje, tekme v živo) | `docs/pravila/mize.md` |
-| Pomoč za organizatorje: gumbi »?«, predal, /pomoc, vsebina navodil (posodobi jo ob vsaki spremembi funkcije organizatorja) | `docs/pravila/pomoc.md` |
+| Pomoč za organizatorje: gumbi »?«, predal, /pomoc, vsebina navodil (posodobi jo ob vsaki spremembi funkcije organizatorja), izobraževalni videi z YouTuba | `docs/pravila/pomoc.md` |
 | Objava na splet: Docker, Umami, profil splet, predogled povezave, ikone, baza in vloge, HSTS, skrivnosti | `docs/pravila/objava.md` |
 
 ## Kontekst projekta

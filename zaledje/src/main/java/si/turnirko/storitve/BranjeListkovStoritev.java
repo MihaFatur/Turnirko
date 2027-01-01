@@ -14,9 +14,9 @@
    Branje (QR koda, poravnava, mreza stevk; nekaj sto milisekund) tece BREZ odprte
    transakcije, zato ima obdelaj dve kratki transakciji okrog njega.
 
-   Dostop: lastnik turnirja ali admin (LastnistvoStoritev); dokler je
-   turnirko.branje-listkov.samo-admin vklopljen, samo admin - preizkus pred
-   meritvijo natancnosti na pravih listkih.
+   Dostop: admin in organizator, ki sme brati (DostopDoBranja: dokler je branje v
+   preizkusu, mu ga admin vklopi na racunu), vedno samo za turnirje, ki jih ureja
+   (LastnistvoStoritev).
 
    Merilo natancnosti: ob potrditvi se zapise, ali je organizator predlog
    spremenil (popravljeno). Seznam vrne, koliko potrjenih je bilo brez popravka. */
@@ -91,7 +91,6 @@ import si.turnirko.modeli.StatusTekme;
 import si.turnirko.modeli.Tekma;
 import si.turnirko.modeli.Turnir;
 import si.turnirko.modeli.Uporabnik;
-import si.turnirko.modeli.Vloga;
 import si.turnirko.pomozno.ObdelavaSlik;
 import si.turnirko.repozitoriji.BranjeListkaRepozitorij;
 import si.turnirko.repozitoriji.SkupinaRepozitorij;
@@ -154,13 +153,13 @@ public class BranjeListkovStoritev {
     private final TekmaRepozitorij tekmaRepozitorij;
     private final SkupinaRepozitorij skupinaRepozitorij;
     private final LastnistvoStoritev lastnistvo;
+    private final DostopDoBranja dostop;
     private final TekmaStoritev tekmaStoritev;
     private final MizeStoritev mize;
     private final BralnikListka bralnik;
     private final UcenjeIzListkov ucenje;
     private final Executor izvajalec;
     private final TransactionTemplate transakcija;
-    private boolean samoAdmin;
     /* Delez pripravljenih predlogov, ki postanejo nakljucna kontrola (0-1). */
     private double delezKontrole;
     /* Dovoljenja za dekodiranje (HKRATNIH_DEKODIRANJ). */
@@ -188,12 +187,12 @@ public class BranjeListkovStoritev {
                                  TekmaRepozitorij tekmaRepozitorij,
                                  SkupinaRepozitorij skupinaRepozitorij,
                                  LastnistvoStoritev lastnistvo,
+                                 DostopDoBranja dostop,
                                  TekmaStoritev tekmaStoritev,
                                  BralnikListka bralnik,
                                  UcenjeIzListkov ucenje,
                                  @Qualifier("branjeListkovIzvajalec") Executor izvajalec,
                                  PlatformTransactionManager upraviteljTransakcij,
-                                 @Value("${turnirko.branje-listkov.samo-admin:true}") boolean samoAdmin,
                                  @Value("${turnirko.branje-listkov.kontrola:0.05}") double delezKontrole,
                                  MizeStoritev mize) {
         this.mize = mize;
@@ -203,18 +202,13 @@ public class BranjeListkovStoritev {
         this.tekmaRepozitorij = tekmaRepozitorij;
         this.skupinaRepozitorij = skupinaRepozitorij;
         this.lastnistvo = lastnistvo;
+        this.dostop = dostop;
         this.tekmaStoritev = tekmaStoritev;
         this.bralnik = bralnik;
         this.ucenje = ucenje;
         this.izvajalec = izvajalec;
         this.transakcija = new TransactionTemplate(upraviteljTransakcij);
-        this.samoAdmin = samoAdmin;
         nastaviDelezKontrole(delezKontrole);
-    }
-
-    /* Samo za teste: preizkus organizatorja brez lastnega konteksta Springa. */
-    void nastaviSamoAdmin(boolean samoAdmin) {
-        this.samoAdmin = samoAdmin;
     }
 
     /* Delez kontrol; nastavitev izven 0-1 obvelja kot najblizja meja, NaN kot 0. */
@@ -236,20 +230,7 @@ public class BranjeListkovStoritev {
     // ---------- Dostop ----------
 
     public StanjeBranjaListkovDto stanje() {
-        Uporabnik jaz = lastnistvo.trenutni();
-        if (jaz == null) {
-            return new StanjeBranjaListkovDto(false, "Za branje listkov se prijavi.");
-        }
-        if (jaz.getVloga() != Vloga.ADMIN && jaz.getVloga() != Vloga.ORGANIZATOR) {
-            return new StanjeBranjaListkovDto(false, "Branje listkov je namenjeno organizatorjem.");
-        }
-        if (!bralnik.jeNastavljen()) {
-            return new StanjeBranjaListkovDto(false, "Branje listkov na tem strežniku ni nastavljeno.");
-        }
-        if (samoAdmin && jaz.getVloga() != Vloga.ADMIN) {
-            return new StanjeBranjaListkovDto(false, "Branje listkov je v preizkusu in še ni na voljo.");
-        }
-        return new StanjeBranjaListkovDto(true, null);
+        return dostop.stanje("listkov", bralnik.jeNastavljen());
     }
 
     private Uporabnik preveriDostop(Long idTurnir) {
@@ -680,8 +661,9 @@ public class BranjeListkovStoritev {
     }
 
     /* Stikalo »Sodniki slikajo listke« (S2): null izklopi. Sme ga organizator, ki
-       sme brati listke tega turnirja (dokler velja samo-admin, samo admin). Pri
-       skupnih mizah (V78) velja za vse turnirje v dvorani: pult jih vodi kot celoto. */
+       sme brati listke tega turnirja; ko mu admin branje izklopi, ugasne tudi to
+       (DostopDoBranja.ugasniSodnike). Pri skupnih mizah (V78) velja za vse turnirje
+       v dvorani: pult jih vodi kot celoto. */
     @Transactional
     public SodniskaPotrditev nastaviSodnike(Long idTurnir, SodniskaPotrditev nacin) {
         preveriDostop(idTurnir);

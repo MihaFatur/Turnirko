@@ -10,8 +10,8 @@
    - dva listka na fotografiji ne izbereta tekme sama;
    - napaka bralnika ohrani tekmo po kodi, izid se vpise rocno;
    - ze vpisana tekma je opozorilo in je ni mogoce potrditi znova;
-   - branje sme lastnik turnirja ali admin, in dokler je vklopljen preizkus
-     (samo-admin), samo admin;
+   - branje sme lastnik turnirja ali admin; dokler je vklopljen preizkus
+     (samo-admin), lastnik samo z vklopom na racunu (V89);
    - fotografija se izbrise 30 dni po turnirju, vrstica ostane;
    - branja, ki jih je prekinil ponovni zagon, postanejo napaka;
    - dostop se preveri PRED dekodiranjem, prevelika fotografija se zavrne, cez
@@ -124,6 +124,7 @@ class BranjeListkovStoritevTest extends IntegracijskiTest {
     }
 
     @Autowired BranjeListkovStoritev storitev;
+    @Autowired DostopDoBranja dostop;
     @Autowired TestniBralnik bralnik;
     @Autowired BranjeListkaRepozitorij branjaRepozitorij;
     @Autowired SlikaBranjaListkaRepozitorij slikeRepozitorij;
@@ -157,7 +158,7 @@ class BranjeListkovStoritevTest extends IntegracijskiTest {
 
     @AfterEach
     void pocisti() {
-        storitev.nastaviSamoAdmin(true);
+        dostop.nastaviSamoAdmin(true);
         storitev.nastaviDelezKontrole(0);
         SecurityContextHolder.clearContext();
     }
@@ -303,22 +304,33 @@ class BranjeListkovStoritevTest extends IntegracijskiTest {
     @Test
     void dostopLastnikAdminInPreizkus() throws IOException {
         Uporabnik lastnik = racun("lastnik-branje@test", Vloga.ORGANIZATOR);
-        racun("tujec-branje@test", Vloga.ORGANIZATOR);
+        Uporabnik tujec = racun("tujec-branje@test", Vloga.ORGANIZATOR);
         Turnir turnir = dogodek.getTurnir();
         turnir.setUstvaril(lastnik);
         turnirRepozitorij.save(turnir);
         byte[] slika = fotografija("TK:" + tekma.getId());
 
         prijava("lastnik-branje@test", "ROLE_ORGANIZATOR");
-        assertFalse(storitev.stanje().omogoceno(), "v preizkusu samo admin");
+        assertFalse(storitev.stanje().omogoceno(), "v preizkusu brez vklopa na racunu samo admin");
         assertThrows(PrepovedanoIzjema.class, () -> storitev.sprejmi(idTurnirja(), slika));
 
-        storitev.nastaviSamoAdmin(false);
+        // vklop na racunu (V89) odpre branje, vendar samo za svoje turnirje
+        lastnik.setBranjeListkov(true);
+        tujec.setBranjeListkov(true);
         assertTrue(storitev.stanje().omogoceno());
         assertNotNull(storitev.sprejmi(idTurnirja(), slika));
-
         prijava("tujec-branje@test", "ROLE_ORGANIZATOR");
+        assertTrue(storitev.stanje().omogoceno());
         assertThrows(PrepovedanoIzjema.class, () -> storitev.seznam(idTurnirja()));
+
+        // po preizkusu berejo vsi organizatorji, tudi brez vklopa
+        lastnik.setBranjeListkov(false);
+        tujec.setBranjeListkov(false);
+        dostop.nastaviSamoAdmin(false);
+        assertTrue(storitev.stanje().omogoceno());
+        assertThrows(PrepovedanoIzjema.class, () -> storitev.seznam(idTurnirja()));
+        prijava("lastnik-branje@test", "ROLE_ORGANIZATOR");
+        assertNotNull(storitev.sprejmi(idTurnirja(), slika));
 
         SecurityContextHolder.clearContext();
         assertFalse(storitev.stanje().omogoceno());
@@ -372,7 +384,7 @@ class BranjeListkovStoritevTest extends IntegracijskiTest {
         byte[] shranjena = slikeRepozitorij.findById(id).orElseThrow().getVsebina();
         assertArrayEquals(shranjena, storitev.listekTekme(tekma.getId()));
 
-        storitev.nastaviSamoAdmin(false);
+        dostop.nastaviSamoAdmin(false);
         prijava("lastnik-listek@test", "ROLE_ORGANIZATOR");
         assertArrayEquals(shranjena, storitev.listekTekme(tekma.getId()));
         prijava("tujec-listek@test", "ROLE_ORGANIZATOR");
@@ -495,7 +507,7 @@ class BranjeListkovStoritevTest extends IntegracijskiTest {
     @Test
     void dostopSePreveriPredDekodiranjem() {
         racun("tujec-dekodiranje@test", Vloga.ORGANIZATOR);
-        storitev.nastaviSamoAdmin(false);
+        dostop.nastaviSamoAdmin(false);
         prijava("tujec-dekodiranje@test", "ROLE_ORGANIZATOR");
         // neveljavna slika: ce bi se dekodirala pred preverbo dostopa, bi bila napaka 400, ne 403
         assertThrows(PrepovedanoIzjema.class, () -> storitev.sprejmi(idTurnirja(), new byte[] {1, 2, 3}));
@@ -667,7 +679,7 @@ class BranjeListkovStoritevTest extends IntegracijskiTest {
         Turnir turnir = dogodek.getTurnir();
         turnir.setUstvaril(lastnik);
         turnirRepozitorij.save(turnir);
-        storitev.nastaviSamoAdmin(false);
+        dostop.nastaviSamoAdmin(false);
         prijava("lastnik-kljuc@test", "ROLE_ORGANIZATOR");
         Long lastnika = storitev.sprejmi(idTurnirja(), slika, kljuc).id();
         assertFalse(lastnika.equals(admina), "tuj kljuc ne vrne branja drugega uporabnika");

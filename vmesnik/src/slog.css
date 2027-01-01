@@ -297,18 +297,21 @@ textarea:focus-visible,
   color: var(--barva-crnilo);
 }
 
-/* Masthead je mreza in ne vrsta: na telefonu se navigacija preseli POD debelo
-   crto kot vrstica zavihkov, in to je premik enega samega podrocja. Z vrsto bi
-   morala biti navigacija v izvorni kodi dvakrat (bralnik zaslona bi jo bral
-   dvakrat), z mrezo je en sam element. */
+/* Masthead je mreza in ne vrsta: na tablici se navigacija urejevalca preseli v
+   svojo vrsto pod logotip (.glava--urejevalec), in to je premik enega samega
+   podrocja. Z vrsto bi morala biti navigacija v izvorni kodi dvakrat (bralnik
+   zaslona bi jo bral dvakrat), z mrezo je en sam element. */
 .glava {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* Navigacija obdrži svojo širino, dolgo ime se umakne (.glava .uporabnik-gumb):
+     v stolpcu minmax(0, 1fr) je tekla čez logotip in ime. Razmik 16 px je
+     najmanjši; kjer je prostor, je večji, ker navigacija stoji na sredini. */
+  grid-template-columns: auto minmax(min-content, 1fr) minmax(0, auto);
   grid-template-areas:
     'logotip navigacija uporabnik'
     'crta    crta       crta';
   align-items: baseline;
-  column-gap: var(--r3);
+  column-gap: var(--r2);
   padding: var(--r3) var(--r5) 0;
   /* Masthead ostane na zaslonu tudi po drsenju (telefon ima svojo lepljivo
      glavo, .glava-telefon). Podlaga je neprosojna, sicer bi vsebina presvetevala
@@ -509,6 +512,49 @@ textarea:focus-visible,
 
 .uporabnik-gumb--prijavljen {
   color: var(--barva-crnilo);
+}
+
+/* Predolgo ime se konča s tropičjem; celo stoji na vrhu spustnega menija. */
+.glava > .glava__uporabnik {
+  max-width: 100%;
+}
+
+.glava .uporabnik-gumb {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Tablica in ozko okno: sedem povezav organizatorja in deset adminovih med
+   logotip in ime ne gre, zato dobi navigacija svojo vrsto, levo pod logotipom.
+   Gost in igralec jih imata do pet in ostaneta v eni vrsti. Odmik od logotipa je
+   v povezavi in ne nad njo, da je na dotik že del njenih 44 px. */
+@media (max-width: 1023px) {
+  .glava--urejevalec {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'logotip    uporabnik'
+      'navigacija navigacija'
+      'crta       crta';
+  }
+
+  .glava--urejevalec .glava__navigacija {
+    justify-self: start;
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .glava--urejevalec .glava__povezava {
+    padding-top: var(--r1);
+  }
+}
+
+/* Najmanjša tablica (744 px): s tesnejšim razmikom gre tudi adminova navigacija
+   v eno vrsto. */
+@media (max-width: 767px) {
+  .glava--urejevalec .glava__navigacija {
+    column-gap: var(--r2);
+  }
 }
 
 /* Spustni meni pod prozilnikom (poravnan ob desni rob). */
@@ -4433,6 +4479,21 @@ td.nizi-okno__niz--dobljen {
   color: var(--barva-crnilo-3);
 }
 
+/* Polje za e-pošto in pod njim napaka v domeni (PoljeEposte). */
+.polje-eposte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--r1);
+}
+
+.polje-eposte input[aria-invalid='true'] {
+  border-color: var(--barva-negativna);
+}
+
+.polje-eposte .napaka {
+  margin: 0;
+}
+
 /* --- 4. Klub (+ zapis med igralci) --- */
 
 .registracija__klub-izbran {
@@ -4718,6 +4779,23 @@ td.nizi-okno__niz--dobljen {
   height: 64px;
   min-height: 64px;
   font-size: 28px;
+}
+
+/* Naslov, na katerega je šla koda, s povezavo za popravek. Dolg naslov se prelomi. */
+.registracija__koda-naslov {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.registracija__koda-naslov strong {
+  font-weight: 600;
+  color: var(--barva-crnilo);
+  overflow-wrap: anywhere;
+}
+
+.registracija__koda-naslov .povezava-gumb {
+  padding-left: 0;
 }
 
 .registracija__koda-meta {
@@ -20448,6 +20526,41 @@ a.ekipa-okno__srecanje:hover {
   color: var(--barva-crnilo-3);
 }
 
+/* Povabilo na uvodni video, dokler organizator nima nobenega tekmovanja: naslovnica
+   levo, besedilo in gumba desno, v ozkem stolpcu drugo pod drugim. Med
+   predvajanjem dobi video ves stolpec. */
+.org-pregled__povabilo {
+  margin-top: var(--r4);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: var(--r3) var(--r4);
+  align-items: center;
+}
+
+.org-pregled__povabilo > .video {
+  width: 100%;
+  max-width: 540px;
+}
+
+.org-pregled__povabilo:has(.video-okvir) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.org-pregled__povabilo:has(.video-okvir) > .video {
+  max-width: none;
+}
+
+.org-pregled__povabilo-besedilo > p {
+  margin: 0;
+  max-width: 60ch;
+  font: 400 17px / 1.5 var(--pisava-telo);
+  color: var(--barva-crnilo-2);
+}
+
+.org-pregled__povabilo-besedilo > .org-pregled__gumbi {
+  margin-top: var(--r3);
+}
+
 /* Vrstica »Naslednje«: modri levi rob pomeni, da je termin dejanje, ki sledi. */
 .org-pregled__naslednje {
   display: grid;
@@ -20916,8 +21029,17 @@ a.ekipa-okno__srecanje:hover {
   font-size: 44px;
 }
 
+.org-pregled--telefon .org-pregled__povabilo {
+  margin-top: var(--r3);
+  row-gap: var(--r2);
+}
+
 .org-pregled__telefon-paket {
   margin-top: var(--r3);
+}
+
+.org-pregled__povabilo + .org-pregled__telefon-paket {
+  margin-top: var(--r4);
 }
 
 .org-pregled__glava--telefon {
@@ -25212,6 +25334,15 @@ html:has(.razlaga) {
   .pogoji__razdelek,
   .pogoji__tocka {
     scroll-margin-top: 50px;
+  }
+}
+
+/* Vrstica sega čez ves okvir vsebine, zato njen rob sledi ožjemu odmiku .vsebine
+   (kot pri .podnavigacija); s širšim bi stran vodoravno drsela. */
+@media (max-width: 900px) {
+  .pogoji__zavihki {
+    margin-left: calc(-1 * var(--r3));
+    margin-right: calc(-1 * var(--r3));
   }
 }
 
@@ -31151,7 +31282,10 @@ html.uvod-tece {
   color: var(--barva-crnilo);
 }
 
-.pomoc-vsebina > * + * {
+/* `:not(:first-child)` in ne `* + *`: bloki spodaj z `margin: 0` pobrišejo
+   brskalnikov odmik in bi enako težek izbirnik preglasili. Bloki s svojim odmikom
+   (razdelek, shema, video) imajo zato v izbirniku še .pomoc-vsebina. */
+.pomoc-vsebina > :not(:first-child) {
   margin-top: 12px;
 }
 
@@ -31309,7 +31443,7 @@ html.uvod-tece {
   font-weight: 600;
 }
 
-.pomoc-shema {
+.pomoc-vsebina > .pomoc-shema {
   margin: var(--r2) 0 0;
 }
 
@@ -31686,11 +31820,20 @@ html.uvod-tece {
   }
 }
 
-@media (max-width: 640px) {
+/* Mala tablica in telefon: beseda »organizatorje« je pri 64 px široka 380 px,
+   ob kazalu pa je stolpec ožji in bi stran vodoravno drsela. Nadnaslov se
+   zmanjša z njo, da ostane skok med njima. */
+@media (max-width: 767px) {
+  .pomoc-glava .naslov-strani__nad {
+    font-size: min(var(--tip-h1-nad), 32px);
+  }
+
   .pomoc-glava__naslov {
     font-size: 44px;
   }
+}
 
+@media (max-width: 640px) {
   .pomoc-clanek__naslov {
     font-size: 32px;
   }
@@ -31714,6 +31857,272 @@ html.uvod-tece {
   .pomoc-sosedje__povezava--desno {
     text-align: left;
   }
+}
+
+/* ---------- Izobraževalni videi (DESIGN.md 5o) ----------
+   Naslovnica je naslovna kartica, s katero se film začne: iste mere v cqw, le
+   da ima vsaka še najmanjšo velikost za telefon. Okvir YouTuba zasede isto
+   mesto, zato se ob kliku na »Predvajaj« na strani nič ne premakne. */
+.video {
+  container-type: inline-size;
+}
+
+.video-naslovnica,
+.video-okvir {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--barva-crnilo);
+  background: var(--barva-papir);
+}
+
+/* Okvir se ob kliku pomakne v celoti na zaslon; namizno glavo odšteje <html>. */
+.video-okvir {
+  display: block;
+  scroll-margin: var(--r2) 0;
+}
+
+/* Telefon: lepljiva glava zgoraj in spodnja vrstica (59 px). */
+.vsebina--telefon .video-okvir {
+  scroll-margin: calc(var(--visina-glave-telefon, 0px) + var(--r2)) 0
+    calc(59px + env(safe-area-inset-bottom, 0px) + var(--r2));
+}
+
+/* Položen telefon: čez vso širino bi bil okvir višji od zaslona. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .video-okvir {
+    width: auto;
+    max-width: 100%;
+    height: calc(100vh - 150px);
+  }
+}
+
+.video-naslovnica {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(12px, 3.4cqw, 44px) clamp(14px, 5cqw, 64px);
+}
+
+.video-naslovnica__glava {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--r2);
+  padding-bottom: clamp(8px, 1.6cqw, 16px);
+  border-bottom: 3px solid var(--barva-crnilo);
+}
+
+.video-naslovnica__znamka {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font: 750 clamp(16px, 2.4cqw, 24px) / 1 var(--pisava-display);
+  letter-spacing: -0.02em;
+}
+
+.video-naslovnica .logo-znak {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.video-naslovnica__za {
+  font: 500 clamp(12px, 1.7cqw, 15px) / 1.3 var(--pisava-mono);
+  color: var(--barva-crnilo-3);
+}
+
+.video-naslovnica__sredina {
+  margin: auto 0;
+}
+
+.video-naslovnica__nad {
+  display: block;
+  font: 500 clamp(12px, 1.9cqw, 17px) / 1.3 var(--pisava-mono);
+  color: var(--barva-glavna-tekst);
+}
+
+.video-naslovnica__naslov {
+  margin: 0.12em 0 0;
+  font: 800 clamp(30px, 7.4cqw, 80px) / 0.96 var(--pisava-display);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.video-naslovnica__noga {
+  display: flex;
+  align-items: center;
+  gap: var(--r3);
+  padding-top: clamp(8px, 2cqw, 20px);
+  border-top: 1px solid var(--barva-crta);
+}
+
+.video-naslovnica__opis {
+  flex: 1;
+  font: 400 clamp(15px, 2.3cqw, 19px) / 1.35 var(--pisava-telo);
+  color: var(--barva-crnilo-2);
+}
+
+.video-naslovnica__dolzina {
+  font: 500 var(--tip-drobno) / 1 var(--pisava-mono);
+  color: var(--barva-crnilo-3);
+}
+
+/* Gumb je klikljiv čez vso naslovnico: tja bralec pri videu tudi pritisne. */
+.video-naslovnica__gumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* Vrstica videa: v seznamu na strani Pomoč in v članku. */
+.video-vrstica {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto 80px;
+  gap: var(--r2);
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--barva-crta);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.video-vrstica:hover {
+  background: var(--barva-vrstica-hover);
+}
+
+.video-vrstica__st {
+  font: 300 32px / 1 var(--pisava-display);
+  color: var(--barva-glavna);
+}
+
+.video-vrstica__besedilo {
+  display: grid;
+  gap: 2px;
+}
+
+.video-vrstica__besedilo strong {
+  font: 700 18px / 1.3 var(--pisava-telo);
+}
+
+.video-vrstica:hover strong {
+  color: var(--barva-glavna-tekst);
+}
+
+.video-vrstica__opis {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--barva-crnilo-3);
+}
+
+.video-vrstica__nad,
+.video-vrstica__dejanje {
+  font: 500 var(--tip-mono) / 1.4 var(--pisava-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--barva-glavna-tekst);
+}
+
+.video-vrstica__dejanje {
+  text-align: right;
+}
+
+.video-vrstica__dolzina {
+  font: 500 var(--tip-drobno) / 1 var(--pisava-mono);
+  color: var(--barva-crnilo-3);
+}
+
+.video-vrstica + .video-okvir {
+  margin: var(--r2) 0;
+}
+
+/* Ozko mesto (telefon, predal pomoči, povabilo na nadzorni plošči): naslovnici
+   ostanejo naslov, dolžina in gumb, ker je visoka le še 200 px; vrstici gresta
+   dolžina in dejanje pod opis, sicer bi opis stal v stolpcu treh besed. */
+@container (max-width: 560px) {
+  .video-naslovnica__glava,
+  .video-naslovnica__opis {
+    display: none;
+  }
+
+  .video-naslovnica__noga {
+    justify-content: space-between;
+  }
+
+  .video-vrstica {
+    grid-template-columns: 32px auto minmax(0, 1fr);
+    gap: 4px 12px;
+    align-items: baseline;
+  }
+
+  .video-vrstica__st {
+    font-size: 24px;
+  }
+
+  .video-vrstica__besedilo {
+    grid-column: 2 / -1;
+  }
+
+  .video-vrstica__dolzina {
+    grid-column: 2;
+  }
+
+  .video-vrstica__dejanje {
+    text-align: left;
+  }
+}
+
+/* V članku stoji ena sama vrstica; modri levi rob kot pri vrstici »Naslednje« na
+   nadzorni plošči: tu je nekaj, kar lahko narediš takoj. */
+.pomoc-vsebina > .video {
+  margin: 12px 0 var(--r3);
+}
+
+.pomoc-vsebina > .video:first-child {
+  margin-top: 0;
+}
+
+.video--clanek .video-vrstica {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding-left: 12px;
+  border-top: 1px solid var(--barva-crta);
+  border-left: 4px solid var(--barva-glavna);
+}
+
+.video--clanek .video-vrstica__besedilo,
+.video--clanek .video-vrstica__dolzina {
+  grid-column: auto;
+}
+
+/* Razdelek na vrhu strani Pomoč */
+.pomoc-videi > .video {
+  margin-top: var(--r3);
+}
+
+.pomoc-videi__skupina {
+  margin-top: var(--r4);
+}
+
+.pomoc-videi__naslov {
+  margin: 0;
+  padding-bottom: var(--r1);
+  border-bottom: 1px solid var(--barva-crnilo);
+  font: 500 var(--tip-mono) / 1.4 var(--pisava-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--barva-crnilo-3);
+}
+
+.pomoc-videi__seznam {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 /* ---------- Narisani prikazi (.sh-*) ---------- */
@@ -32664,7 +33073,9 @@ html.uvod-tece {
   .namig-gumb,
   .namig-oblacek,
   .namig-zastor,
-  .pomoc-predal {
+  .pomoc-predal,
+  .pomoc-videi,
+  .video {
     display: none !important;
   }
 }

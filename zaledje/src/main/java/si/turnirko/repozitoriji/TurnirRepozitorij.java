@@ -193,6 +193,18 @@ public interface TurnirRepozitorij extends JpaRepository<Turnir, Long> {
             """)
     Optional<Turnir> najdiZLastnistvomPoKadru(Long idKader);
 
+    /* Nezakljuceni turnirji s stikalom »Sodniki slikajo listke« - izklop branja na
+       racunu organizatorja pregleda, katerim ga mora ugasniti (DostopDoBranja). */
+    @Query("""
+            SELECT t FROM Turnir t
+            LEFT JOIN FETCH t.ustvaril
+            LEFT JOIN FETCH t.klubLastnik
+            WHERE t.sodnikiListki IS NOT NULL
+              AND t.status <> si.turnirko.modeli.StatusTekmovanja.ZAKLJUCEN
+            ORDER BY t.id
+            """)
+    List<Turnir> najdiKjerSodnikiSlikajo();
+
     /* Vsi turnirji, ki jih je racun USTVARIL ali mu jih je admin DODELIL (ne tudi
        klubski), s krajem - vir organizatorskega pregleda. Isto merilo kot meja
        paketa (ustvaril + dodeljeno), ne kot pravica urejanja (ta zajame se

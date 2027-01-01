@@ -4,7 +4,10 @@
    Nacela:
    - Naslov steje sele, ko lastnik vpise kodo, ki jo je dobil nanj. Do takrat
      je racun samo rezervacija, ki jo nova registracija z istim naslovom
-     zamenja, nocno ciscenje pa po 48 urah pobrise.
+     zamenja, nocno ciscenje pa po 48 urah pobrise. Naslova z ocitno
+     tipkarsko napako v domeni (gmail.con) zato sploh ne sprejmemo.
+   - Racun z narocnino ni rezervacija, tudi ce kode se ni: nova registracija ga
+     ne zamenja, ampak lastniku naslova poslje novo kodo zanj.
    - Odgovori ne povedo, ali naslov ze obstaja (registracija, ponovno
      posiljanje, pozabljeno geslo vrnejo vedno isto). Lastnika obstojecega
      racuna obvesti posta, klicatelja ne.
@@ -44,6 +47,7 @@ import si.turnirko.dto.PotrditevKodeVnos;
 import si.turnirko.dto.PotrditevOdgovorDto;
 import si.turnirko.dto.PredogledZapisaDto;
 import si.turnirko.dto.PredogledZapisaVnos;
+import si.turnirko.dto.PrejsnjaRegistracija;
 import si.turnirko.dto.RegistracijaOdgovorDto;
 import si.turnirko.dto.RegistracijaVnos;
 import si.turnirko.izjeme.NeveljavenVnosIzjema;
@@ -53,13 +57,16 @@ import si.turnirko.modeli.Igralec;
 import si.turnirko.modeli.Klub;
 import si.turnirko.modeli.KodaPopusta;
 import si.turnirko.modeli.NamenKode;
+import si.turnirko.modeli.Narocnina;
 import si.turnirko.modeli.StatusRacuna;
 import si.turnirko.modeli.Uporabnik;
 import si.turnirko.modeli.VirPovezave;
 import si.turnirko.modeli.Vloga;
+import si.turnirko.pomozno.ZatipkanaEposta;
 import si.turnirko.posta.PostaStoritev;
 import si.turnirko.posta.SporocilaPoste;
 import si.turnirko.repozitoriji.KlubRepozitorij;
+import si.turnirko.repozitoriji.NarocninaRepozitorij;
 import si.turnirko.repozitoriji.UporabnikRepozitorij;
 
 @Service
@@ -85,11 +92,15 @@ public class RegistracijaStoritev {
        (ime in priimek sta itak javna). Meja je zato izrecno nizja od splosne
        IP meje zgoraj. */
     static final int NA_IP_NA_URO_PREDOGLED = 30;
+    /* Zamenjave registracije z napacnim naslovom: preverijo geslo, zato imajo
+       svojo mejo - sicer bi bile obvoz okoli omejitve prijav. */
+    static final int NA_IP_NA_URO_ZAMENJAVA = 20;
     private static final Duration MINUTA = Duration.ofMinutes(1);
     private static final Duration URA = Duration.ofHours(1);
 
     private final UporabnikRepozitorij uporabnikRepozitorij;
     private final KlubRepozitorij klubRepozitorij;
+    private final NarocninaRepozitorij narocninaRepozitorij;
     private final PasswordEncoder kodirnik;
     private final KodeStoritev kode;
     private final PostaStoritev posta;
@@ -103,6 +114,7 @@ public class RegistracijaStoritev {
 
     public RegistracijaStoritev(UporabnikRepozitorij uporabnikRepozitorij,
                                 KlubRepozitorij klubRepozitorij,
+                                NarocninaRepozitorij narocninaRepozitorij,
                                 PasswordEncoder kodirnik,
                                 KodeStoritev kode,
                                 PostaStoritev posta,
@@ -115,6 +127,7 @@ public class RegistracijaStoritev {
                                 PovezavaRacunaStoritev povezava) {
         this.uporabnikRepozitorij = uporabnikRepozitorij;
         this.klubRepozitorij = klubRepozitorij;
+        this.narocninaRepozitorij = narocninaRepozitorij;
         this.kodirnik = kodirnik;
         this.kode = kode;
         this.posta = posta;
@@ -150,6 +163,20 @@ public class RegistracijaStoritev {
         return new PreverjenVnos(datumRojstva, emailSkrbnika);
     }
 
+    /* Zatipkana domena (gmail.con): koda ne bi prisla nikoli. Loceno od preveriPolja,
+       ker ta tece tudi PO placilu (registrirajPoPlacilu) - takrat zavrnitev ne bi
+       vec varovala, ampak bi placanemu racunu vzela narocnino. */
+    void preveriDomenoNaslovov(RegistracijaVnos v, PreverjenVnos preverjen) {
+        ZatipkanaEposta.napaka(v.email(), "e-pošti").ifPresent(n -> {
+            throw new NeveljavenVnosIzjema(n);
+        });
+        if (preverjen.emailSkrbnika() != null) {
+            ZatipkanaEposta.napaka(preverjen.emailSkrbnika(), "e-pošti skrbnika").ifPresent(n -> {
+                throw new NeveljavenVnosIzjema(n);
+            });
+        }
+    }
+
     /* Ustvari racun v stanju CAKA in poslje kodo za potrditev naslova (pri
        mlajsih od 15 let se kodo skrbniku). Odgovor je enak, ce naslov ze
        pripada potrjenemu racunu - takrat nov racun ne nastane, lastnik pa
@@ -158,6 +185,9 @@ public class RegistracijaStoritev {
     public RegistracijaOdgovorDto registriraj(RegistracijaVnos v, String naslovIp) {
         String email = normalizirajEmail(v.email());
         PreverjenVnos preverjen = preveriPolja(v);
+        preveriDomenoNaslovov(v, preverjen);
+        // pred kodo popusta: stara registracija drzi njeno mesto (najvec uporab)
+        pobrisiPrejsnjo(v.prejsnja(), email, naslovIp);
         /* Koda popusta se preveri PRED omejitvijo posiljanja: napacna koda ne sme
            porabiti minute, ki jo oseba potem potrebuje za nov poskus. Odgovor je
            odvisen samo od vnosa (ne od naslova), zato ne razkrije, ali racun obstaja;
@@ -176,6 +206,83 @@ public class RegistracijaStoritev {
         return new RegistracijaOdgovorDto(email, preverjen.emailSkrbnika() != null);
     }
 
+    /* Popravek naslova na koraku s kodo: racun z napacnim naslovom ne sme cakati
+       48 ur na ciscenje - drzi mesto kode popusta, admin vidi osebo dvakrat, tujec,
+       ki je dobil kodo, pa bi ga lahko potrdil. Izbrise se samo rezervacija brez
+       potrjenega naslova in placila, in samo s svojim geslom. Neuspeh je tih
+       (racun pobrise ciscenje): odgovor ne sme povedati, ali racun obstaja in
+       ali je geslo pravo. */
+    private void pobrisiPrejsnjo(PrejsnjaRegistracija prejsnja, String noviEmail, String naslovIp) {
+        String email = prejsnja == null ? "" : normalizirajEmail(prejsnja.email());
+        // isti naslov zamenja ze ustvariRacunInPosljiKodo
+        if (email.isEmpty() || prejsnja.geslo() == null || email.equals(noviEmail)
+                || !omejevalnik.dovoliInZabelezi("zamenjava-ip:" + (naslovIp == null ? "?" : naslovIp),
+                        NA_IP_NA_URO_ZAMENJAVA, URA)) {
+            return;
+        }
+        Uporabnik u = najdi(email);
+        if (u == null || jeZaseden(u) || imaNarocnino(u)) {
+            // enak strosek kot primerjava gesla
+            kode.preveriNeznanega(prejsnja.geslo());
+            return;
+        }
+        if (kodirnik.matches(prejsnja.geslo(), u.getGesloHash())) {
+            izbrisiRezervacijo(u);
+        }
+    }
+
+    /* Potrjen naslov, administrator ali racun, ki ga je admin zavrnil (zavrnitev
+       je odlocitev, ki je nova registracija ne sme obiti), ostane zaseden. */
+    private static boolean jeZaseden(Uporabnik u) {
+        return u.jeEmailPotrjen() || u.getVloga() == Vloga.ADMIN || u.getStatus() == StatusRacuna.ZAVRNJEN;
+    }
+
+    /* Placan, a nepotrjen racun. Izbris bi odnesel narocnino (ON DELETE CASCADE),
+       Stripe pa bi placniku zaracunaval naprej. Velja vsaka vrstica, tudi
+       preklicana - isto merilo ima nocno ciscenje (najdiNepotrjeneStarejseOd). */
+    private boolean imaNarocnino(Uporabnik u) {
+        return narocninaRepozitorij.findByUporabnikId(u.getId()).isPresent();
+    }
+
+    /* Placan racun ostane tak, kot je, z geslom vred: novo geslo bi veljalo,
+       se preden klicatelj dokaze lastnistvo naslova, in lastnik bi s svojo kodo
+       potrdil racun s tujim geslom. */
+    private void posljiKodeZaPlacanRacun(Uporabnik u) {
+        posta.poslji(u.getUporabniskoIme(),
+                SporocilaPoste.potrditevPlacaneRegistracije(kode.ustvari(u, NamenKode.EPOSTA)));
+        if (u.cakaSkrbnika()) {
+            posljiKodo(u, NamenKode.SKRBNIK);
+        }
+        racunDnevnik.zabelezi(u.getId(), "Ponovna registracija s tem naslovom: plačan račun ostane, "
+                + "poslana je nova koda");
+    }
+
+    /* Zacetek placila za naslov, katerega registracija je ze placana in caka samo
+       se kodo: true pomeni, da se novo placilo ne sme zaceti (druga narocnina bi
+       tekla vzporedno). Omejitev posiljanja tu ni napaka - prejsnja koda je se
+       na poti in oseba gre na isti korak. */
+    @Transactional
+    public boolean posljiKodoZePlacani(String vnosEmail, String naslovIp) {
+        String email = normalizirajEmail(vnosEmail);
+        Uporabnik u = najdi(email);
+        if (u == null || jeZaseden(u) || !imaNarocnino(u)) {
+            return false;
+        }
+        try {
+            preveriOmejitevPosiljanja(email, naslovIp);
+        } catch (PrevecZahtevIzjema prejsnjaKodaVelja) {
+            return true;
+        }
+        posljiKodeZaPlacanRacun(u);
+        return true;
+    }
+
+    private void izbrisiRezervacijo(Uporabnik u) {
+        kode.pobrisiVse(u);
+        uporabnikRepozitorij.delete(u);
+        uporabnikRepozitorij.flush();
+    }
+
     /* Isto kot registriraj(), a za placljiv paket: geslo je ze zgosceno
        (izracunano ob zacetku Stripe placila) in racuna se ne sme ustvariti,
        dokler PlacilaStoritev ne dobi potrditve placila prek webhooka - zato
@@ -185,7 +292,7 @@ public class RegistracijaStoritev {
        med placilom je lahko admin racun ze povezal ali zavrnil.
 
        Vrne prazno, ce racun NI nastal (naslov je medtem postal potrjen,
-       admin ali zavrnjen - glej ustvariRacunInPosljiKodo): PlacilaStoritev
+       admin, zavrnjen ali ze placan - glej ustvariRacunInPosljiKodo): PlacilaStoritev
        takrat placane narocnine noce obesiti na tuj racun in placilo pusti
        za rocno obravnavo. */
     @Transactional
@@ -209,21 +316,19 @@ public class RegistracijaStoritev {
         Optional<Uporabnik> obstojeci = uporabnikRepozitorij.findByUporabniskoImeIgnoreCase(email);
         if (obstojeci.isPresent()) {
             Uporabnik o = obstojeci.get();
-            /* Potrjen naslov, administrator ali racun, ki ga je admin zavrnil
-               (zavrnitev je odlocitev, ki je nova registracija ne sme obiti),
-               ostane zaseden. */
-            if (o.jeEmailPotrjen() || o.getVloga() == Vloga.ADMIN
-                    || o.getStatus() == StatusRacuna.ZAVRNJEN) {
+            if (jeZaseden(o)) {
                 posta.poslji(email, SporocilaPoste.obstojeciRacun());
                 // enak strosek kot zgostitev kode, ki bi sicer nastala
                 kode.preveriNeznanega("000000");
                 return Optional.empty();
             }
+            if (imaNarocnino(o)) {
+                posljiKodeZaPlacanRacun(o);
+                return Optional.empty();
+            }
             /* Nepotrjen ostanek prejsnjega poskusa: lastnistva naslova ni
                dokazal nihce, zato ga nova registracija zamenja. */
-            kode.pobrisiVse(o);
-            uporabnikRepozitorij.delete(o);
-            uporabnikRepozitorij.flush();
+            izbrisiRezervacijo(o);
         }
 
         Uporabnik u = new Uporabnik(email, gesloHash, vloga);
@@ -264,8 +369,7 @@ public class RegistracijaStoritev {
        registriraj) - klicatelj se odloci, kaj z odgovorom. */
     boolean jeEmailProstZaRegistracijo(String email) {
         return uporabnikRepozitorij.findByUporabniskoImeIgnoreCase(email)
-                .map(o -> !(o.jeEmailPotrjen() || o.getVloga() == Vloga.ADMIN
-                        || o.getStatus() == StatusRacuna.ZAVRNJEN))
+                .map(o -> !jeZaseden(o))
                 .orElse(true);
     }
 
@@ -490,9 +594,13 @@ public class RegistracijaStoritev {
     }
 
     private PotrditevOdgovorDto odgovor(Uporabnik u, boolean povezan) {
+        // preizkus in paket iz kode popusta nista placana: Stripove narocnine nimata
+        Optional<Narocnina> placana = narocninaRepozitorij.findByUporabnikId(u.getId())
+                .filter(n -> n.getStripeNarocninaId() != null);
         return new PotrditevOdgovorDto(povezan, u.cakaSkrbnika(), u.getVloga() == Vloga.ORGANIZATOR,
                 u.jePovezanIgralec() ? preizkus.veljaDo(u, LocalDateTime.now()) : null, u.jePotrjenNavijac(),
-                u.jeZacasnoPovezan());
+                u.jeZacasnoPovezan(), placana.map(Narocnina::getPaket).orElse(null),
+                placana.map(Narocnina::getCiklus).orElse(null));
     }
 
     private void posljiKodo(Uporabnik u, NamenKode namen) {

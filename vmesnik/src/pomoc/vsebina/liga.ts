@@ -579,6 +579,11 @@ export const LIGA: Clanek[] = [
         besedilo:
           'Bralnik bere samo zapisnike, natisnjene iz Turnirka z obliko »za bralnik« (koda QR zgoraj desno). Uradni obrazec NTZS in ležeči zapisnik Turnirko vpišeš ročno.',
       },
+      {
+        tip: 'pazi',
+        besedilo:
+          'Branje zapisnikov je v preizkusu in se vklopi vsakemu računu posebej, hkrati z [branjem listkov](branje-listkov). Povezavi **Zapisniki kola** in **Branje zapisnikov** ima liga z razporedom in dvema igralcema na ekipo; če ju tam ne vidiš, za tvoj račun še ni vklopljeno: piši na info@turnirko-nt.si.',
+      },
     ],
     povezani: ['zapisnik-srecanja', 'razveljavitev-zapisnika', 'branje-listkov'],
   },

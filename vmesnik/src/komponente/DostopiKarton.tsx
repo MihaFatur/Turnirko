@@ -38,7 +38,7 @@ import { SporociloNapake } from './SporociloNapake'
 const NAJVEC_ZADETKOV = 5
 const NAJMANJ_ZNAKOV_GESLA = 8
 
-type Potrditev = 'zavrni' | 'razvezi' | 'izbrisi'
+type Potrditev = 'zavrni' | 'razvezi' | 'izbrisi' | 'izklopi-branje'
 
 /* Igralec iz iskanja: strežnik ga z navedenim datumom ni primerjal, zato karton
    ne ve, ali ga bo potrditev dopolnila (letnik se mora ujemati). */
@@ -149,7 +149,7 @@ export function DostopiKarton({
         ? racuniApi.potrdiOrganizatorja(racun.id, izbraniKlub)
         : racuniApi.potrdi(racun.id, izbraniIgralec as number),
     onSuccess: () => {
-      naObvestilo(jeIgralec ? `Dostop potrjen: ${ime}. Obvestilo gre na e-pošto.` : `Dostop potrjen: ${ime}`)
+      naObvestilo(`Dostop potrjen: ${ime}. Obvestilo gre na e-pošto.`)
       nastaviPotrditev(null)
       osvezi()
     },
@@ -180,6 +180,15 @@ export function DostopiKarton({
   const preklop = useMutation({
     mutationFn: () => racuniApi.nastaviAktiven(racun.id, !racun.aktiven),
     onSuccess: osvezi,
+  })
+  const branje = useMutation({
+    /* Vrednost je izrecna, ne nasprotje trenutne: če račun medtem spremeni drug zavihek,
+       »Izklopi branje« ne sme vklopiti. */
+    mutationFn: (vrednost: boolean) => racuniApi.nastaviBranjeListkov(racun.id, vrednost),
+    onSuccess: () => {
+      nastaviPotrditev(null)
+      return osvezi()
+    },
   })
   const nastaviGeslo = useMutation({
     mutationFn: () => racuniApi.nastaviGeslo(racun.id, gesloVnos),
@@ -279,14 +288,24 @@ export function DostopiKarton({
       ? `Zavrnem zahtevo za ${racun.email}? Račun ostane (da se ista e-pošta ne registrira znova), a brez dostopa.${zacasno ? ' Dostop, ki ga ima med čakanjem, izgubi takoj.' : ''}`
       : potrditev === 'razvezi'
         ? `Razvežem račun ${racun.email} od igralca ${racun.imeIgralca}? Račun se vrne med čakajoče.`
-        : brezKode
-          ? `Izbrišem registracijo ${racun.email}? Naslov se sprosti takoj.`
-          : `Izbrišem račun ${racun.email}? E-pošta se sprosti za novo registracijo. Igralec in njegove tekme ostanejo.`
-  const besedaPotrditve = potrditev === 'zavrni' ? 'Zavrni' : potrditev === 'razvezi' ? 'Razveži' : 'Izbriši'
+        : potrditev === 'izklopi-branje'
+          ? `Izklopim branje listkov za ${racun.email}? Dostop izgine takoj, z njim tudi slikanje sodnikov na turnirjih tega računa. Vpisani izidi ostanejo.`
+          : brezKode
+            ? `Izbrišem registracijo ${racun.email}? Naslov se sprosti takoj.`
+            : `Izbrišem račun ${racun.email}? E-pošta se sprosti za novo registracijo. Igralec in njegove tekme ostanejo.`
+  const besedaPotrditve =
+    potrditev === 'zavrni'
+      ? 'Zavrni'
+      : potrditev === 'razvezi'
+        ? 'Razveži'
+        : potrditev === 'izklopi-branje'
+          ? 'Izklopi branje'
+          : 'Izbriši'
   const izvediPotrditev = () => {
     if (potrditev === 'zavrni') zavrni.mutate()
     else if (potrditev === 'razvezi') razvezi.mutate()
     else if (potrditev === 'izbrisi') izbrisi.mutate()
+    else if (potrditev === 'izklopi-branje') branje.mutate(false)
   }
 
   const skupine = skupinePodatkov(racun)
@@ -455,6 +474,27 @@ export function DostopiKarton({
             </button>
           </div>
 
+          {/* Branje listkov je v preizkusu: admin ga odpira po računih (V89). Vklop
+              velja takoj, izklop pa vpraša — sredi turnirja ustavi tudi sodnike. */}
+          {jeOrganizator && racun.status === 'POTRJEN' && (
+            <>
+              <button
+                type="button"
+                className={'dostopi-stikalo' + (racun.branjeListkov ? ' dostopi-stikalo--vklopljeno' : '')}
+                aria-pressed={racun.branjeListkov}
+                disabled={branje.isPending}
+                onClick={() => (racun.branjeListkov ? nastaviPotrditev('izklopi-branje') : branje.mutate(true))}
+              >
+                <span className="dostopi-stikalo__kvadratek" />
+                Branje listkov
+              </button>
+              <div className="dostopi-karton__namig">
+                Odpre branje sodniških listkov in ligaških zapisnikov s fotografije na tekmovanjih, ki jih ureja ta
+                račun.
+              </div>
+            </>
+          )}
+
           {gesloUrejanje && (
             <div className="dostopi-karton__geslo-ured">
               <input
@@ -495,7 +535,9 @@ export function DostopiKarton({
               <span>Izroči ga lastniku, kasneje ga ni več mogoče prebrati.</span>
             </div>
           )}
-          <SporociloNapake napaka={preklop.error ?? nastaviGeslo.error ?? generiraj.error ?? razvezi.error} />
+          <SporociloNapake
+            napaka={preklop.error ?? branje.error ?? nastaviGeslo.error ?? generiraj.error ?? razvezi.error}
+          />
         </div>
       )}
 

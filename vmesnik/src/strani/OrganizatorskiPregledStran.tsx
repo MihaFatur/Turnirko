@@ -33,6 +33,8 @@ import { LikNaPalici } from '../komponente/MaskotaPrizori'
 import { ModalnoOkno } from '../komponente/ModalnoOkno'
 import { NapakaPoizvedbe } from '../komponente/NapakaPoizvedbe'
 import { Namig } from '../pomoc/Namig'
+import { objavljenVideo, UVODNI_VIDEO, type Video } from '../pomoc/videi'
+import { NaslovnicaVidea } from '../pomoc/VideoPredvajalnik'
 import { ZnackaStatusa } from '../komponente/Znacka'
 import { oblikujCeno, oblikujDanMesec, oblikujDatum } from '../pomozno/oblikovanje'
 import {
@@ -186,6 +188,29 @@ function LikKvote({
         ) : (
           lik
         )}
+      </div>
+    </div>
+  )
+}
+
+/* Uvodni video za organizatorja, ki še nima nobenega tekmovanja (v nobeni sezoni);
+   po prvem tekmovanju ga ni več. Prazno tudi, dokler video ni objavljen. */
+function videoPovabila(pregled: OrganizatorPregledDto): Video | null {
+  return pregled.skupajTekmovanj === 0 ? objavljenVideo(UVODNI_VIDEO) : null
+}
+
+/* Povabilo stoji pred številkami, ker so te brez tekmovanj same ničle. Na namizju
+   nosi še gumba za ustvarjanje: video pokaže pot, gumb jo začne. */
+function PovabiloNaVideo({ video, children }: { video: Video; children?: ReactNode }) {
+  return (
+    <div className="org-pregled__povabilo">
+      <NaslovnicaVidea video={video} raven="h2" />
+      <div className="org-pregled__povabilo-besedilo">
+        <p>
+          Uvodni video pokaže vso pot, od praznega obrazca do razglasitve. Navodila za posamezne
+          korake so na strani <Link to="/pomoc">Pomoč</Link>.
+        </p>
+        {children}
       </div>
     </div>
   )
@@ -462,6 +487,17 @@ function Namizje({
     { naslov: 'Žreb čaka', vrstice: pregled.caka.filter((c) => c.vrsta === 'ZREB') },
   ].filter((s) => s.vrstice.length > 0)
   const arhivSezona = pregled.arhiv.find((a) => a.sezona === sezona)
+  const povabilo = videoPovabila(pregled)
+  const gumbaUstvari = (
+    <div className="org-pregled__gumbi">
+      <button type="button" className="gumb gumb--glavni" onClick={() => odpri('liga')}>
+        + Nova liga
+      </button>
+      <button type="button" className="gumb" onClick={() => odpri('turnir')}>
+        + Nov turnir
+      </button>
+    </div>
+  )
 
   return (
     <section className="org-pregled">
@@ -478,6 +514,8 @@ function Namizje({
               .join(' · ')}
             .
           </p>
+
+          {povabilo && <PovabiloNaVideo video={povabilo}>{gumbaUstvari}</PovabiloNaVideo>}
 
           <div className="org-pregled__pas">
             <PasCelica
@@ -499,14 +537,7 @@ function Namizje({
 
           <Naslednje termin={pregled.naslednje} />
 
-          <div className="org-pregled__gumbi">
-            <button type="button" className="gumb gumb--glavni" onClick={() => odpri('liga')}>
-              + Nova liga
-            </button>
-            <button type="button" className="gumb" onClick={() => odpri('turnir')}>
-              + Nov turnir
-            </button>
-          </div>
+          {!povabilo && gumbaUstvari}
         </div>
 
         <KolofonPaketa pregled={pregled} narocnina={narocnina} telefon={false} merilo={1.4} />
@@ -771,11 +802,13 @@ function Telefon({
   const izbrana = poTelefonskemVrstnemRedu(tekmovanjaSezone(pregled, sezona))
   const najnovejsaPretekla = pregled.arhiv[0]
   const pretekleSezone = pregled.arhiv.length
+  const povabilo = videoPovabila(pregled)
 
   return (
     <section className="org-pregled org-pregled--telefon">
       <div>
         <Naslov ime={imeOrganizatorja(pregled, uporabnik?.uporabniskoIme)} />
+        {povabilo && <PovabiloNaVideo video={povabilo} />}
         <div className="org-pregled__telefon-paket">
           <KolofonPaketa pregled={pregled} narocnina={narocnina} telefon merilo={1.05} />
         </div>
@@ -852,7 +885,7 @@ function Telefon({
 function pretekleSezoneBesedilo(n: number): string {
   const mod100 = n % 100
   if (mod100 === 1) return 'pretekla sezona'
-  if (mod100 === 2) return 'preteki sezoni'
+  if (mod100 === 2) return 'pretekli sezoni'
   if (mod100 === 3 || mod100 === 4) return 'pretekle sezone'
   return 'preteklih sezon'
 }

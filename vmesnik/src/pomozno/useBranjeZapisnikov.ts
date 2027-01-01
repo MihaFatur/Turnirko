@@ -1,6 +1,7 @@
-/* Ali prijavljeni sme uporabljati zapisnike za bralnik (V79): organizator ali admin,
-   strežnik ima mrežo števk, preizkus samo za admina je izklopljen. Povezavi
-   »Zapisniki kola« in »Branje zapisnikov« se brez tega ne pokažeta. */
+/* Ali prijavljeni sme uporabljati zapisnike za bralnik (V79). Pove strežnik, po istem
+   pravilu kot za listke (useBranjeListkov): med preizkusom admin in organizator z
+   vklopom na računu. Povezavi »Zapisniki kola« in »Branje zapisnikov« se brez tega
+   ne pokažeta. */
 import { useQuery } from '@tanstack/react-query'
 
 import { zapisnikiApi } from '../api/zahteve'

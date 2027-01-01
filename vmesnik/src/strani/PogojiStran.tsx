@@ -23,6 +23,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { GlavaZavihki } from '../komponente/GlavaTelefona'
 import { useNaslovStrani } from '../pomozno/naslovStrani'
 import { CENA_NAVIJAC_LETNO } from '../api/tipi'
+import { imaObjavljeneVidee } from '../pomoc/videi'
 import { oblikujCeno, oblikujDatum } from '../pomozno/oblikovanje'
 import { PONUDNIK, POGOJI_VELJAJO_OD } from '../pomozno/pravno'
 import { useTelefon } from '../pomozno/telefon'
@@ -35,6 +36,9 @@ interface Tocka {
   okvir?: ReactNode
   vsebina: ReactNode
 }
+
+/* YouTube omenimo šele, ko ima Turnirko kakšen video: dotlej ga nikjer ne naloži. */
+const Z_VIDEI = imaObjavljeneVidee()
 
 const V_KRATKEM: [string, string][] = [
   [
@@ -244,7 +248,10 @@ const ZASEBNOST: Tocka[] = [
         paketom lahko vklopi obvestila v napravo: hranimo naslov potisne storitve brskalnika in
         ključa za šifriranje (ne vsebine) in ju izbrišemo ob izpisu naprave ali ko storitev
         pove, da naprave ni več. Osebni koledar (.ics) se bere prek skrite povezave z
-        žetonom; povezavo lahko kadar koli zamenjaš. Podlaga je pogodba (uporaba računa).
+        žetonom; povezavo lahko kadar koli zamenjaš. Podlaga je pogodba (uporaba računa). Ko se
+        ti brezplačni preizkus Premium izteče, ti enkrat pošljemo ponudbo za naročnino s kodo za
+        popust; podlaga je zakoniti interes trženja lastne storitve, ugovarjaš pa lahko kadar
+        koli na naš e-poštni naslov. Računom mlajših od 15 let je ne pošljemo.
       </>
     ),
   },
@@ -274,6 +281,15 @@ const ZASEBNOST: Tocka[] = [
         <a href="/?statistika=izklop">turnirko-nt.si/?statistika=izklop</a>. Strežnik zaradi
         varnosti kratek čas hrani dnevnik zahtev z naslovi IP, nato se prepiše. V brskalniku
         ostanejo le nastavitve (npr. nazadnje ogledane lige) in prijava za trenutno sejo.
+        {Z_VIDEI && (
+          <>
+            {' '}
+            Videe z navodili za organizatorje predvaja YouTube (Google). Naloži se šele, ko
+            pritisneš »Predvajaj«, v načinu s povečano zasebnostjo (youtube-nocookie.com): takrat
+            prejme tvoj naslov IP in podatke o brskalniku ter lahko v brskalnik shrani svoje
+            podatke.
+          </>
+        )}
       </>
     ),
   },
@@ -287,6 +303,13 @@ const ZASEBNOST: Tocka[] = [
         potrditvenimi kodami)
         {PONUDNIK.gostovanje ? ` in ${PONUDNIK.gostovanje} (strežnik)` : ' in ponudnik strežnika'}.
         Podatkov ne prodajamo in jih ne posredujemo za oglaševanje.
+        {Z_VIDEI && (
+          <>
+            {' '}
+            Če predvajaš video, podatke iz točke 2.5 prejme YouTube in jih obdeluje po{' '}
+            <a href="https://policies.google.com/privacy?hl=sl">Googlovih pravilih o zasebnosti</a>.
+          </>
+        )}
       </>
     ),
   },
@@ -352,7 +375,8 @@ const NA_KRATKO = [
     oznaka: 'Piškotki',
     vrednost: 'Ne uporabljamo',
     pojasnilo:
-      'Statistika obiska teče na našem strežniku, brez piškotkov in brez osebnih podatkov.',
+      'Statistika obiska teče na našem strežniku, brez piškotkov in brez osebnih podatkov.' +
+      (Z_VIDEI ? ' YouTube se naloži šele, ko predvajaš video.' : ''),
   },
   { oznaka: 'Podatki', vrednost: 'Ne prodajamo', pojasnilo: 'Ne posredujemo jih za oglaševanje.' },
   {

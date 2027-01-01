@@ -87,6 +87,12 @@ public class Uporabnik {
     @Column(name = "ni_moj_zapis", nullable = false)
     private boolean niMojZapis;
 
+    /* Administrator je organizatorju odprl branje listkov in zapisnikov s
+       fotografije, dokler je v preizkusu (V89). Ali dostop res ima, pove
+       DostopDoBranja, ne to polje. */
+    @Column(name = "branje_listkov", nullable = false)
+    private boolean branjeListkov;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_klub_zelja")
     private Klub klubZelja;
@@ -215,6 +221,9 @@ public class Uporabnik {
     public void setPrijavljeniDatumRojstva(LocalDate datum) { this.prijavljeniDatumRojstva = datum; }
     public boolean isNiMojZapis() { return niMojZapis; }
     public void setNiMojZapis(boolean niMojZapis) { this.niMojZapis = niMojZapis; }
+
+    public boolean isBranjeListkov() { return branjeListkov; }
+    public void setBranjeListkov(boolean branjeListkov) { this.branjeListkov = branjeListkov; }
 
     public Klub getKlubZelja() { return klubZelja; }
     public void setKlubZelja(Klub klubZelja) { this.klubZelja = klubZelja; }

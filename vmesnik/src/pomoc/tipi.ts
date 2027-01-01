@@ -45,6 +45,10 @@ export type Blok =
   /* Pot klikov do funkcije: ['Turnir', 'kategorija', 'Izvedi žreb']. */
   | { tip: 'kje'; pot: string[] }
   | { tip: 'tabela'; glava: string[]; vrstice: string[][] }
+  /* Številka izobraževalnega videa (`videi.json`). Dokler video ni objavljen, se blok
+     ne izriše, zato besedilo članka nanj ne sme kazati (»kot vidiš v videu«). Stoji
+     prvi v članku ali takoj za naslovom razdelka. */
+  | { tip: 'video'; video: number }
 
 export interface Clanek {
   id: string

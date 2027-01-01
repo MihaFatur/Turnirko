@@ -62,7 +62,13 @@
   `type="number"` v `.tsx` je napaka.
 - **Namizje in telefon imata ločeni navigaciji.** Nad 640 px je masthead mreža
   (`grid-template-areas`, `.glava`): logotip, navigacija, kontekst uporabnika;
-  1 px in 3 px črto nosi `.glava__crta`. **Namizna glava je lepljiva**
+  1 px in 3 px črto nosi `.glava__crta`. Navigacija vedno obdrži svojo
+  širino, predolgo ime uporabnika se konča z »…« (celo je v njegovem meniju).
+  **Pod 1024 px** ima navigacija organizatorja in admina
+  (`.glava--urejevalec`) svojo vrsto pod logotipom, ker ob njem zanjo ni
+  prostora; gost in igralec ostaneta v eni vrsti. Nova povezava v navigaciji:
+  preveri 1024 px kot admin, tam ostane za ime le še 70 px (8 znakov).
+  **Namizna glava je lepljiva**
   (`position: sticky`, neprosojna papirna podlaga, `z-index: 30`: nad predlogi
   izbirnika 20, pod modalnim oknom 50). Kar se samo prilepi na vrh strani
   (`.podnavigacija` dogodka, `.lestvica--globalna thead th`) in skoki na fokus

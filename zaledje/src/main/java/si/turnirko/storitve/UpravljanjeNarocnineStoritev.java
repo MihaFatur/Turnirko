@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import si.turnirko.dto.NarocninaDto;
+import si.turnirko.dto.PonudbaPremiumDto;
 import si.turnirko.dto.SpremembaPaketaDto;
 import si.turnirko.izjeme.DomenskaIzjema;
 import si.turnirko.izjeme.NeveljavenVnosIzjema;
@@ -285,7 +286,8 @@ public class UpravljanjeNarocnineStoritev {
     // ---------- Pomozno ----------
 
     private NarocninaDto dto(Narocnina n) {
-        boolean aktivna = n.jeVeljavna(LocalDateTime.now());
+        LocalDateTime zdaj = LocalDateTime.now();
+        boolean aktivna = n.jeVeljavna(zdaj);
         return new NarocninaDto(
                 n.getPaket(),
                 aktivna,
@@ -299,7 +301,11 @@ public class UpravljanjeNarocnineStoritev {
                 dan(n.getTrenutnoObdobjeDo()),
                 n.getNaslednjiCiklus(),
                 n.getNaslednjiPaket(),
-                n.getStripeNarocninaId() != null);
+                n.getStripeNarocninaId() != null,
+                n.imaPonudbo(zdaj)
+                        ? new PonudbaPremiumDto(n.getPonudbaKoda(), PonudbaPoPreizkusuStoritev.ODSTOTEK,
+                                PonudbaPoPreizkusuStoritev.slovenskiCas(n.getPonudbaVeljaDo()))
+                        : null);
     }
 
     /* Cas iz baze je v casovnem pasu streznika (LocalDateTime brez pasu). */

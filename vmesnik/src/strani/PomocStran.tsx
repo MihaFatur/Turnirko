@@ -1,9 +1,10 @@
 /* Stran Pomoč (/pomoc in /pomoc/:clanek#razdelek): navodila za organizatorje.
 
-   Zgradba po odločitvi lastnika: zgoraj vodiči po opravilih (od začetka do
-   konca), spodaj priročnik po funkcijah, na katerega kažejo gumbi »?«; čez
-   vse iskalnik. Na namizju stoji kazalo levo in ostane na mestu, na telefonu
-   je kazalo vstopna stran in članek svoja podstran (puščica nazaj vodi vanj).
+   Zgradba po odločitvi lastnika: na vrhu izobraževalni videi (objavljeni), nato
+   vodiči po opravilih (od začetka do konca), spodaj priročnik po funkcijah, na
+   katerega kažejo gumbi »?«; čez vse iskalnik. Na namizju stoji kazalo levo in
+   ostane na mestu, na telefonu je kazalo vstopna stran in članek svoja podstran
+   (puščica nazaj vodi vanj).
 
    Vidita jo organizator in admin (pot je v App za SamoUrejevalec); poglavje
    za admina samo admin. */
@@ -12,9 +13,11 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useNazaj } from '../komponente/GlavaTelefona'
 import { Besedilo, potDoClanka, SkokPomociKontekst } from '../pomoc/Besedilo'
-import { isciPomoc } from '../pomoc/iskanje'
+import { golBesedilo, isciPomoc } from '../pomoc/iskanje'
 import { IkonaPomoci } from '../pomoc/Namig'
 import { usePomoc } from '../pomoc/PomocKontekst'
+import { VideiPomoci } from '../pomoc/VideoPredvajalnik'
+import { vidniVidei } from '../pomoc/videi'
 import { idRazdelka, VsebinaClanka } from '../pomoc/VsebinaClanka'
 import type { Clanek } from '../pomoc/tipi'
 import {
@@ -28,6 +31,7 @@ import {
 } from '../pomoc/vsebina'
 import { useNaslovStrani } from '../pomozno/naslovStrani'
 import { useTelefon } from '../pomozno/telefon'
+import { useBranjeListkovNaVoljo } from '../pomozno/useBranjeListkov'
 
 const PREDPONA = 'stran'
 
@@ -64,27 +68,31 @@ export function PomocStran() {
 
   const kazalo = <Kazalo iskanje={iskanje} nastaviIskanje={nastaviIskanje} izbran={dovoljen?.id} />
 
-  if (jeTelefon) {
-    return (
-      <section className="pomoc-stran pomoc-stran--telefon">
-        {idClanka ? <Clanek clanek={dovoljen} /> : <Vstop kazalo={kazalo} iskanjeAktivno={!!iskanje.trim()} />}
-      </section>
-    )
-  }
-
+  /* Vsebina ima na telefonu in na namizju isto mesto v drevesu: zasuk telefona zamenja
+     postavitev, video, ki ob tem teče, pa mora teči naprej (na novo izrisan okvir bi ga
+     zaprl). */
   return (
-    <section className="pomoc-stran">
-      <aside ref={stranskoKazalo} className="pomoc-stran__kazalo">
-        {kazalo}
-      </aside>
+    <section className={'pomoc-stran' + (jeTelefon ? ' pomoc-stran--telefon' : '')}>
+      {!jeTelefon && (
+        <aside ref={stranskoKazalo} className="pomoc-stran__kazalo">
+          {kazalo}
+        </aside>
+      )}
       <div className="pomoc-stran__vsebina">
-        {idClanka ? <Clanek clanek={dovoljen} /> : <Vstop />}
+        {idClanka ? (
+          <Clanek clanek={dovoljen} />
+        ) : (
+          <Vstop
+            kazalo={jeTelefon ? kazalo : undefined}
+            iskanjeAktivno={jeTelefon && !!iskanje.trim()}
+          />
+        )}
       </div>
     </section>
   )
 }
 
-/* Vstopna stran: naslov, kratko kako, vodiči in poglavja. */
+/* Vstopna stran: naslov, kratko kako, videi, vodiči in poglavja. */
 function Vstop({ kazalo, iskanjeAktivno }: { kazalo?: ReactNode; iskanjeAktivno?: boolean }) {
   const { jeAdmin, namigiVklopljeni, nastaviNamige } = usePomoc()
   const vodici = clankiPoglavja('vodici', jeAdmin)
@@ -117,6 +125,8 @@ function Vstop({ kazalo, iskanjeAktivno }: { kazalo?: ReactNode; iskanjeAktivno?
 
       {!iskanjeAktivno && (
         <>
+          <VideiPomoci />
+
           <section className="pomoc-sklop">
             <div className="naslovna-vrstica">
               <h2>Vodiči</h2>
@@ -129,7 +139,7 @@ function Vstop({ kazalo, iskanjeAktivno }: { kazalo?: ReactNode; iskanjeAktivno?
                     <span className="pomoc-vodici__st">{String(i + 1).padStart(2, '0')}</span>
                     <span className="pomoc-vodici__besedilo">
                       <strong>{v.naslov}</strong>
-                      <span>{v.kratko}</span>
+                      <span>{golBesedilo(v.kratko)}</span>
                     </span>
                     <span className="pomoc-vodici__puscica" aria-hidden="true">
                       →
@@ -151,7 +161,7 @@ function Vstop({ kazalo, iskanjeAktivno }: { kazalo?: ReactNode; iskanjeAktivno?
                   <li key={c.id}>
                     <Link to={potDoClanka({ clanek: c.id })} className="pomoc-clanki__vrstica">
                       <strong>{c.naslov}</strong>
-                      <span>{c.kratko}</span>
+                      <span>{golBesedilo(c.kratko)}</span>
                     </Link>
                   </li>
                 ))}
@@ -178,7 +188,11 @@ function Kazalo({
   const jeTelefon = useTelefon()
   const navigiraj = useNavigate()
   const vidni = useMemo(() => CLANKI.filter((c) => smeVideti(c, jeAdmin)), [jeAdmin])
-  const zadetki = useMemo(() => isciPomoc(vidni, iskanje), [vidni, iskanje])
+  const branjeListkov = useBranjeListkovNaVoljo()
+  const zadetki = useMemo(
+    () => isciPomoc(vidni, iskanje, vidniVidei(branjeListkov)),
+    [vidni, iskanje, branjeListkov],
+  )
   const [aktiven, nastaviAktiven] = useState(0)
   useEffect(() => nastaviAktiven(0), [iskanje])
 

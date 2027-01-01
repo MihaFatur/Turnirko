@@ -29,6 +29,7 @@ package si.turnirko.storitve;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Base64;
 import java.util.Map;
 import java.util.Optional;
@@ -102,8 +103,8 @@ public class PlacilaStoritev {
         NI_CAKAJOCE("Čakajoče registracije s tem žetonom ni več (potekla je ali pa je seja starejša od"
                 + " uvedbe žetonov), zato računa ni iz česa ustvariti."),
         NASLOV_ZASEDEN("E-naslov je med plačilom zasedel drug potrjen račun (ali pa je bil račun s tem"
-                + " naslovom zavrnjen), zato novi račun ni nastal. Plačane naročnine aplikacija ne obesi na"
-                + " obstoječi račun sama."),
+                + " naslovom zavrnjen oziroma že plačan), zato novi račun ni nastal. Plačane naročnine"
+                + " aplikacija ne obesi na obstoječi račun sama."),
         RACUNA_NI_VEC("Plačana je nadgradnja računa, ki ne obstaja več (izbrisan med plačilom)."),
         NAPAKA_OBDELAVE("Obdelava plačila je že drugič padla z napako. Stripe dogodek ponavlja do 3 dni;"
                 + " če napaka ostane, račun oziroma paket ne bo nastal. Če se medtem uredi samo, je to"
@@ -136,6 +137,7 @@ public class PlacilaStoritev {
     private final KodePopustaStoritev kodePopusta;
     private final Zaklepi zaklepi;
     private final PodporaKlubaStoritev podporaKluba;
+    private final PonudbaPoPreizkusuStoritev ponudbaPoPreizkusu;
     private final ObvestiloAdminuStoritev obvestiloAdminu;
     private final TransactionTemplate transakcija;
     private final TransactionTemplate novaTransakcija;
@@ -162,6 +164,7 @@ public class PlacilaStoritev {
             KodePopustaStoritev kodePopusta,
             Zaklepi zaklepi,
             PodporaKlubaStoritev podporaKluba,
+            PonudbaPoPreizkusuStoritev ponudbaPoPreizkusu,
             ObvestiloAdminuStoritev obvestiloAdminu,
             PlatformTransactionManager upravljalecTransakcij) {
         Stripe.apiKey = tajniKljuc;
@@ -179,6 +182,7 @@ public class PlacilaStoritev {
         this.kodePopusta = kodePopusta;
         this.zaklepi = zaklepi;
         this.podporaKluba = podporaKluba;
+        this.ponudbaPoPreizkusu = ponudbaPoPreizkusu;
         this.obvestiloAdminu = obvestiloAdminu;
         this.transakcija = new TransactionTemplate(upravljalecTransakcij);
         this.novaTransakcija = new TransactionTemplate(upravljalecTransakcij);
@@ -189,8 +193,12 @@ public class PlacilaStoritev {
 
     /* Preveri vnos (isti validatorji kot brezplacna registracija - da ne
        zaracuna vnosa, ki bi ga tako ali tako zavrnili) in vrne naslov Stripe
-       Checkouta. Racun se ustvari sele v webhooku. */
+       Checkouta. Racun se ustvari sele v webhooku. Ce je registracija s tem
+       naslovom ze placana in caka samo kodo, placila ni: oseba dobi novo kodo. */
     public PlacilnaSejaDto zacniRegistracijskoPlacilo(PlacanaRegistracijaVnos vnos, String naslovIp) {
+        if (registracija.posljiKodoZePlacani(vnos.racun().email(), naslovIp)) {
+            return PlacilnaSejaDto.brezPlacila();
+        }
         PripravljenaRegistracija pripravljena = pripraviRegistracijo(vnos, naslovIp);
         try {
             return new PlacilnaSejaDto(ustvariSejo(pripravljena.seja()));
@@ -215,6 +223,7 @@ public class PlacilaStoritev {
         }
         RegistracijaVnos racun = vnos.racun();
         RegistracijaStoritev.PreverjenVnos preverjen = registracija.preveriPolja(racun);
+        registracija.preveriDomenoNaslovov(racun, preverjen);
         String email = RegistracijaStoritev.normalizirajEmail(racun.email());
         if (!registracija.jeEmailProstZaRegistracijo(email)) {
             throw new NeveljavenVnosIzjema("Ta e-posta je ze v uporabi.");
@@ -331,7 +340,10 @@ public class PlacilaStoritev {
             throw new NeveljavenVnosIzjema("Ta paket je za organizatorja.");
         }
 
-        narocninaRepozitorij.findByUporabnikId(jaz.getId()).ifPresent(PlacilaStoritev::zavrniCeJeNarocninaZiva);
+        Narocnina obstojeca = narocninaRepozitorij.findByUporabnikId(jaz.getId()).orElse(null);
+        if (obstojeca != null) {
+            zavrniCeJeNarocninaZiva(obstojeca);
+        }
 
         // Starost za ceno je VEDNO iz vpisanega datuma ob registraciji - isto
         // pravilo kot pri novi registraciji, ne iz kasneje povezanega igralca.
@@ -356,6 +368,12 @@ public class PlacilaStoritev {
             seja.addDiscount(SessionCreateParams.Discount.builder()
                     .setCoupon(podporaKluba.stripeKupon(popustKluba)).build());
         }
+        /* Popust po izteku preizkusa Premium (V90): na prvo placilo, seja pa se zapre z rokom
+           ponudbe. Popusta se ne srecata: klubski je za organizatorja, ta za igralca. */
+        ponudbaPoPreizkusu.zaNakup(obstojeca, vnos.paket(), vnos.koda(), LocalDateTime.now())
+                .ifPresent(popust -> seja
+                        .addDiscount(SessionCreateParams.Discount.builder().setCoupon(popust.kupon()).build())
+                        .setExpiresAt(popust.sejaDo().atZone(ZoneId.systemDefault()).toEpochSecond()));
         return seja.build();
     }
 
@@ -457,7 +475,8 @@ public class PlacilaStoritev {
                in placnik je ostal brez sledi. */
             c.zabeleziZastoj(session.getId(), Zastoj.NASLOV_ZASEDEN.name(), LocalDateTime.now());
             cakajoce.save(c);
-            javiZastoj(Zastoj.NASLOV_ZASEDEN, session, meta.get(M_PAKET), c.getEmail(), c.getId(), null);
+            javiZastoj(Zastoj.NASLOV_ZASEDEN, session, meta.get(M_PAKET), c.getEmail(), c.getId(),
+                    opisDvojnegaPlacila(c.getEmail()));
             return;
         }
         // podatki so zdaj v racunu - kopija ne ostane
@@ -469,6 +488,16 @@ public class PlacilaStoritev {
                 Paket.valueOf(meta.get(M_PAKET)),
                 prazenVNull(meta.get(M_CIKLUS)) == null ? null : CiklusPlacila.valueOf(meta.get(M_CIKLUS)),
                 Boolean.parseBoolean(meta.get(M_STAREJSI_OD_21)));
+    }
+
+    /* Dve hkrati odprti Stripovi strani, obe placani: admin mora vedeti, da placnik
+       narocnino ze ima in da je treba eno ustaviti in vrniti. */
+    private String opisDvojnegaPlacila(String email) {
+        return uporabnikRepozitorij.findByUporabniskoImeIgnoreCase(email)
+                .flatMap(u -> narocninaRepozitorij.findByUporabnikId(u.getId()))
+                .map(Narocnina::getStripeNarocninaId)
+                .map(prva -> "račun s tem naslovom že ima naročnino " + prva + ", plačilo je verjetno dvojno")
+                .orElse(null);
     }
 
     private void obdelajNadgradnjo(Session session, Map<String, String> meta) {

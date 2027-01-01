@@ -633,11 +633,16 @@ vsake faze (razdelek 2).
 
 ### F9 — Uvedba na turnirjih
 
+**Kdo bere med uvedbo** (V89, 29. 12. 2026): `samo-admin` ostane vklopljen do koraka 3, do
+takrat admin branje odpira po računih (Dostopi → karton organizatorja → »Branje
+listkov«). Komu in kdaj, odloči lastnik. Izklop sredi turnirja ustavi tudi sodnike; pravila v
+`docs/pravila/branje-listkov.md`, »Dostop, hramba, merilo«.
+
 | Korak | Kako | Merilo za naprej |
 |---|---|---|
 | 1. V senci | Sodniki slikajo in potrdijo (stopnja *predpregled*), organizator pregleda vsak listek; listki brez sodnikove fotografije na pultu. Drugi organizator je še zraven za varnost. | 150–300 listkov v zlatem naboru, meritve F1. |
 | 2. Velja takoj | Sodnikova potrditev velja takoj (stopnja *velja takoj*), organizator nadzira; na pultu zanesljivi listki z enim dotikom, kontrole tečejo. | Merila iz razdelka 1 na vsaj dveh turnirjih. |
-| 3. Za vse | Izklop `samo-admin`, članek pomoči, kratek video. Meritve po organizatorjih. | Merila veljajo tudi za druge organizatorje. |
+| 3. Za vse | Izklop `samo-admin`, članek pomoči, kratek video. Meritve po organizatorjih. Stikalo na računu takrat nima več učinka: odstrani ga iz kartona, stavek »za tvoj račun še ni vklopljeno« pa iz pomoči. | Merila veljajo tudi za druge organizatorje. |
 | 4. Morda | Samodejna potrditev izjemno zanesljivih listkov; organizator vidi samo izjeme. | Kontrole skozi mesece kažejo ~0 tihih napak. Posebna odločitev lastnika. |
 
 **Kontrolni seznam za dan turnirja** (gre v pomoč):
@@ -684,7 +689,7 @@ vsake faze (razdelek 2).
 | Nov listek + F2.3 + F2.4 + vadnica v2 + učenje | na testu od 25. 11. 2026 (V77 OK, 0 napak; lastnik 25. 11. 2026: »ja prosim vse commitaj in objavi na test«; zaledje 1572 testov, vmesnik 406, lint brez napak, build; lastnik 24. 11. 2026 po generalki: na pravih listkih 59 % brez napake proti »98 %« pri učenju; »začni z novim listkom … brez črte, ki razdeli enice od desetic … nato naredi tudi« 2–4). **Listek:** celice 17 mm, 10/9/~6,8 mm visoke (≤4/5/7 nizov, prej 35 × ~6 mm), brez črte med deseticami in enicami, stalne vrstice, dvopičje na sredini (pregib med celicama), znački ob 1. in 2. nizu, tanka obroba rezultata (`GeometrijaListka.TABELA`, stari listki `TABELA_SIROKA` se še berejo). **Bralnik:** števka čez črto ostane cela (okolica 1,5 mm, črta izbrisana razen prečkanj, deli ≥ 50 % v jedru), do trije rezi sklenjenega zapisa, prečrtanje ni črta (konca stolpca), guba čez celico se združi, meje popravljene celice glede na višino (6 × višina, ozka celica največ 2 skupini). **Vadnica v2:** okenca 17 × 9 mm kot listek, 16 × 8 (+ 11, 10), obe različici se bereta. **Učenje:** števke listkov ×8 namesto ×4, izbira reza po mreži, stran učenja pokaže oceno »listki brez napake« (natančnost^števk na listek). Simulacija novega listka: običajne in zahtevne 100 %, 0 tihih; neugodne 96,9 %, 0,8 % tihih; prepognjen 100 %; star listek ≥ 95 %. Odprto: prečrtano vrednost v ozki celici oblika ujame le v 6–24 % (lažno popravljenih 0,6–3 %); preverba na pravih fotografijah po tisku novih listkov | 25. 11. 2026 | `40bb92f` |
 | M3 skupne mize turnirjev + strogo po kolih, V78 | commitano 25. 11. 2026 (lastnik: »okej commitaj in pushaj na test in zgradi na test«; 25. 11. 2026: v isti dvorani pod istim organizatorjem pogosto hkrati dva turnirja, npr. U21 m+ž in U15 m+ž, na istih mizah; »pogled na mize in tiskanje listkov iz organizatorjevega vidika kot ena celota, gledalec … kot je zdaj«; odločitve v `docs/pravila/mize.md`; »Da, začni«). Povezava na strani Mize (Uredi dvorano → Turnirji in kategorije), glavni turnir nosi nastavitve, vrsto in vrstni red kategorij; klic, sodnik, branje na pultu, zaslon in en tisk listkov vseh kategorij (`/turnirji/:id/listki`) čez vse povezane turnirje; predlog povsod strogo po kolih (preklic »večja skupina prej«), izločilni del kot naslednja kola, v kolu počitek in red kategorij. Zaledje: PredlogTekemTest 35, MizeStoritevTest 21 (5 novih), BranjeListkovStoritevTest 32 (1 nov); vmesnik 411 testov, lint, build. E2E (brezglavi Chrome, lokalno): povezava prek okna, premik kategorije, skupna vrsta s turnirjem ob enako imenovanih kategorijah, dvojni klic na mizo 1 zavrnjen (409), »Na vrsti: 1. kolo« = 13 listkov štirih kategorij, zaslon za igralce | 25. 11. 2026 | — |
 | F7, F8 postaja in škatla | ustavljeno 22. 11. 2026 (sodnik slika s svojim telefonom) | — | — |
-| F9 | načrtovano | — | — |
+| F9 | načrtovano; pripravljen vklop po računih (V89, privzeto izklopljeno vsem): organizatorju ga odpre admin v kartoteki računa | 29. 12. 2026 | — |
 
 **F0 — odstopanja od načrta in dodatno:**
 - Meja fotografije je 6000 px / 20 Mpx (ne 4096 / 16 Mpx). Pri 16 Mpx bi bila zavrnjena
@@ -781,8 +786,8 @@ deli že zdaj; migracija V70):
   /api/v1/vadnice` s strežniškimi id-ji: list, natisnjen na testnem okolju, tako velja
   tudi v produkciji (baza testa se ob osvežitvi prepiše), tisk ne potrebuje strežnika.
   Zapis lista nastane ob prvi fotografiji. Meja *n* ≤ 50 velja za stran tiska.
-- **Samo admin** (načrt: admin ali organizator): branje je še samo za admina, liste
-  deli lastnik. Ko se izklopi `samo-admin` (F9.3), se vadnica odpre organizatorjem.
+- **Samo admin** (načrt: admin ali organizator): liste deli lastnik. Tako ostane tudi, ko
+  organizator branje ima (vklop na računu, V89) ali ko se izklopi `samo-admin` (F9.3).
 - **Brez stolpca `vir`** v `stevka_listka`: vir je `id_vadnica` (ni NULL) ali
   `id_branje`; CHECK prepove oboje. Dodana `celica` (okence) za pregled po vrsticah.
 - **Shrani se poravnan list s samimi okenci** (kot zlati nabor, ~0,4 MB), da se števke

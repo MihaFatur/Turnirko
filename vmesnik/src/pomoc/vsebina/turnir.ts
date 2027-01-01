@@ -10,6 +10,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['ustvari turnir', 'nov turnir', 'raven', 'datum', 'kraj', 'dvorana'],
     shemaNamiga: 'raven',
     vsebina: [
+      { tip: 'video', video: 2 },
       { tip: 'kje', pot: ['Turnirji', '+ Nov turnir'] },
       {
         tip: 'koraki',
@@ -68,6 +69,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['dogodek', 'kategorija', 'nov dogodek', 'disciplina', 'nizi', 'starostna kategorija', 'prijavnina', 'rok prijave', 'izbriši kategorijo', 'odvečna kategorija'],
     shemaNamiga: 'sistemi',
     vsebina: [
+      { tip: 'video', video: 2 },
       { tip: 'kje', pot: ['Turnir', '+ Nov dogodek'] },
       {
         tip: 'tabela',
@@ -126,6 +128,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['sistem', 'izločilni', 'krožni', 'vsak z vsakim', 'skupine', 'TOP', 'single elimination', 'round robin'],
     shemaNamiga: 'sistemi',
     vsebina: [
+      { tip: 'video', video: 12 },
       { tip: 'shema', shema: 'sistemi', opis: 'Šest sistemov tekmovanja na prvi pogled.' },
       {
         tip: 'tabela',
@@ -174,6 +177,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['prijava', 'dodaj igralce', 'prilepi', 'seznam imen', 'prenesi', 'odjava', 'odjavi'],
     shemaNamiga: 'prijava',
     vsebina: [
+      { tip: 'video', video: 3 },
       { tip: 'kje', pot: ['Turnir', 'kategorija', 'Dodaj igralce'] },
       { tip: 'shema', shema: 'prijava', opis: 'Trije načini prijave in kje so na zaslonu.' },
       {
@@ -240,6 +244,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['par', 'pari', 'soigralec', 'mešane dvojice', 'poveži v par', 'razdruži'],
     shemaNamiga: 'par',
     vsebina: [
+      { tip: 'video', video: 12 },
       { tip: 'shema', shema: 'par', opis: 'Dve posamični prijavi postaneta ena prijava para.' },
       {
         tip: 'koraki',
@@ -271,6 +276,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['nosilec', 'nosilci', 'seed', 'vrstni red', 'jakost', 'rating', 'črta reza', 'rezerve'],
     shemaNamiga: 'vrstni-red',
     vsebina: [
+      { tip: 'video', video: 4 },
       { tip: 'kje', pot: ['Turnir', 'kategorija', 'Jakostni vrstni red'] },
       { tip: 'shema', shema: 'vrstni-red', opis: 'Igralca brez ratinga premakneš s puščicama, nato shraniš.' },
       {
@@ -314,6 +320,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['žrebanje', 'izvedi žreb', 'ponovi žreb', 'klubska ločitev', 'skupine', 'mreža', 'prosti krog', 'bye'],
     shemaNamiga: 'pasovi',
     vsebina: [
+      { tip: 'video', video: 4 },
       { tip: 'kje', pot: ['Turnir', 'kategorija', 'Izvedi žreb'] },
       {
         tip: 'odstavek',
@@ -389,6 +396,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['ročno', 'ročni žreb', 'papir', 'vpis skupin', 'ročna mreža', 'popravi skupine', 'popravi mrežo', 'pozicija'],
     shemaNamiga: 'rocne-skupine',
     vsebina: [
+      { tip: 'video', video: 4 },
       { tip: 'kje', pot: ['Turnir', 'kategorija', 'Ročni vpis skupin / Ročna mreža'] },
       { tip: 'razdelek', id: 'skupine', naslov: 'Ročni vpis skupin' },
       {
@@ -430,6 +438,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['izločilni del', 'mreža po skupinah', 'zmagovalci skupin', 'drugouvrščeni', 'računalniški žreb', 'ročna razporeditev', 'popravi ročno'],
     shemaNamiga: 'iz-skupin',
     vsebina: [
+      { tip: 'video', video: 7 },
       {
         tip: 'odstavek',
         besedilo:
@@ -466,6 +475,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['SV regija', 'severovzhodna', 'skupina 1', 'nivo', 'žreb za vsa mesta', 'A1 B1'],
     shemaNamiga: 'sv-regija',
     vsebina: [
+      { tip: 'video', video: 12 },
       { tip: 'shema', shema: 'sv-regija', opis: 'Skupina 16 igralcev: štiri skupine po 4, nato žreb za mesta 1–8 in 9–16.' },
       { tip: 'razdelek', id: 'priprava', naslov: 'Priprava' },
       {
@@ -515,6 +525,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['ekipno', 'ekipe', 'ekipni turnir', 'kader', 'ekipna tekma', 'DŠI', 'corbillon'],
     shemaNamiga: 'ekipna-tekma',
     vsebina: [
+      { tip: 'video', video: 12 },
       {
         tip: 'koraki',
         postavke: [
@@ -546,6 +557,7 @@ export const TURNIR: Clanek[] = [
     kljucne: ['zaključi', 'konec', 'zaključek', 'končna mesta', 'ne morem zaključiti', 'prazna kategorija'],
     shemaNamiga: 'statusi',
     vsebina: [
+      { tip: 'video', video: 7 },
       { tip: 'kje', pot: ['Turnir', 'Zaključi turnir'] },
       {
         tip: 'odstavek',

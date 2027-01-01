@@ -5,6 +5,9 @@ package si.turnirko.dto;
 
 import java.time.LocalDate;
 
+import si.turnirko.modeli.CiklusPlacila;
+import si.turnirko.modeli.Paket;
+
 public record PotrditevOdgovorDto(
         /* Racun je bil samodejno povezan z igralcem in je pripravljen. */
         boolean povezan,
@@ -21,5 +24,10 @@ public record PotrditevOdgovorDto(
         /* Racun caka na admina, a do odlocitve ze deluje kot povezan z igralcem
            (natanko en mozen zapis - PovezavaRacunaStoritev). Racun brez moznega
            zapisa caka kot gost. */
-        boolean zacasno
+        boolean zacasno,
+        /* Paket, ki ga racun ze placuje; null brez Stripove narocnine. Nova
+           registracija z naslovom placanega racuna tega ne zamenja, zato vmesnik po
+           kodi pokaze dejanski racun in ne tistega, ki ga je oseba ravnokar izpolnila. */
+        Paket placanPaket,
+        CiklusPlacila placanCiklus
 ) {}

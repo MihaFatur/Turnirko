@@ -208,6 +208,24 @@
   - **Obvestilo o koncu** (`posljiOpomnike`, dnevno ob 10.00, `opomnik_poslan_ob`):
     enkrat, ko so do konca ≤ 3 dnevi; račun z naslovom skrbnika (mlajši od 15 let) ga ne
     dobi (sporočilo navaja ceno), zabeleži pa se, da se ne preverja vsak dan.
+  - **E-pošta ob izteku s kodo −10 % za 24 ur** (naročilo lastnika 30. 12. 2026, V90,
+    `PonudbaPoPreizkusuStoritev`, `SporociloIztekaPreizkusa`): vsako uro od 8.05 do 20.05
+    (`turnirko.preizkus.iztek-urnik`), enkrat na račun (`iztek_obvescen_ob`). Pove, kaj je
+    zaklenjeno, kaj ostane, kodo `PREMIUM-XXXX`, rok na minuto in obe ceni. **Seznam
+    zaklenjenega je pravica iz `NarocninaStoritev`**: ob spremembi pravic Premium popravi
+    tudi sporočilo.
+    - **Rok je pravi** (ZVPot-1 prepoveduje lažno časovno omejitev): ponudbe ne podaljšaj in
+      ne ponovi. Koda je vezana na vrstico preizkusa (`ponudba_koda`, `ponudba_velja_do`),
+      ne na `koda_popusta`; po nakupu je ni več (`Narocnina.imaPonudbo`).
+    - **Pošte ne dobi**: račun z naslovom skrbnika (< 15 let), neaktiven račun, račun brez
+      igralca, kdor ima Premium prek družine, in preizkus, potekel pred več kot 3 dnevi (ob
+      uvedbi zato ni množičnega pošiljanja).
+    - **Kode ni treba vpisati**: `NarocninaDto.ponudba` jo da strani Naročnina, ta pokaže
+      znižano prvo plačilo in redno ceno obnove. Popust pri nakupu glej
+      `narocnine-in-placila.md`.
+    - **Ugovor zoper ponudbo** (Pogoji, točka 2.3) pride na info@; kdor ugovarja pred koncem
+      preizkusa, mu nastavi `narocnina.iztek_obvescen_ob`. Testi: `PonudbaPoPreizkusuTest`,
+      `SporociloIztekaPreizkusaTest`, `NarocninaIgralec.test.tsx`.
   - **Testi, ki po povezavi ročno podelijo Premium**, vrstico preizkusa prepišejo
     (`findByUporabnikId(...).orElseGet(...)`), ne ustvarijo druge — `id_uporabnik` je
     UNIQUE. Regresije: `PreizkusPremiumTest`.
@@ -232,7 +250,8 @@
   - **Dogodki Umami** (`zabelezi`, brez osebnih podatkov; vrsta počaka na `defer`
     skript do 10 s): `poziv-prikazan`, `poziv-izid`, `to-si-ti-klik`,
     `registracija-zacetek|korak|placilo|potrjena|opuscena` (lastnost `izvor`: meni,
-    prijava, maskota, oglas, poziv, profil), `premium-nakup-zacetek`. Nakup sam je ogled
+    prijava, maskota, oglas, poziv, profil), `premium-nakup-zacetek` (lastnost `ponudba`:
+    nakup z znižano ceno po izteku preizkusa). Nakup sam je ogled
     `/narocnina?stanje=uspeh`.
   - **Dogodki oglasa, maskote in izračuna kroga** (14. 12. 2026):
     `premium-oglas-prikazan` (`kontekst`, `razlicica` 1a/1b/1c, `prijavljen`; enkrat na

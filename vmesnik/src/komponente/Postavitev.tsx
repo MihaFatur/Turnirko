@@ -282,7 +282,10 @@ export function Postavitev() {
             <Maskota />
           </header>
         ) : (
-          <header className="glava" ref={glavaNamizja}>
+          <header
+            className={'glava' + (jeUrejevalec ? ' glava--urejevalec' : '')}
+            ref={glavaNamizja}
+          >
             <NavLink to="/" className="glava__logotip">
               <ZnakTurnirko />
               Turnirko

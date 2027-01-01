@@ -73,6 +73,12 @@ public class RacuniKontroler {
         return racuniStoritev.nastaviAktiven(id, vrednost);
     }
 
+    /* Branje listkov s fotografije za tega organizatorja (V89). */
+    @PostMapping("/{id}/branje-listkov")
+    public RacunIgralcaDto nastaviBranjeListkov(@PathVariable Long id, @RequestParam boolean vrednost) {
+        return racuniStoritev.nastaviBranjeListkov(id, vrednost);
+    }
+
     /* Izbrise racun (npr. zavrnjeno ali testno registracijo) in s tem
        sprosti e-posto za novo registracijo. Igralca in njegovih tekem ne
        briše - te ostanejo nedotaknjene. */

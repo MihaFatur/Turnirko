@@ -20,7 +20,8 @@ const RACUN: RacunIgralcaDto = {
   prijavljeniDatumRojstva: '2006-03-15', emailPotrjen: true, skrbnikPotrjen: null, virPovezave: null,
   povezanOb: null, ustvarjenOb: '2026-12-29T10:00:00',
   narocnina: { paket: 'BREZPLACNO', status: null, ciklus: null, obdobjeDo: null, veljavna: false },
-  predlogi: [PREDLOG], razlogCakanja: 'V šifrantu je samo letnik 2006.', niMojZapis: false, zadnjaPrijava: null,
+  predlogi: [PREDLOG], razlogCakanja: 'V šifrantu je samo letnik 2006.', niMojZapis: false, branjeListkov: false,
+  zadnjaPrijava: null,
   prijavNaZadnjih30Dni: 0, poraba: null, dnevnik: [],
 }
 
@@ -37,8 +38,17 @@ async function izrisi(racun: RacunIgralcaDto) {
   })
 }
 
-const potrdi = () =>
-  [...vsebnik.querySelectorAll('button')].find((g) => g.textContent === 'Potrdi dostop') as HTMLButtonElement
+const gumb = (napis: string) =>
+  [...vsebnik.querySelectorAll('button')].find((g) => g.textContent === napis) as HTMLButtonElement
+const potrdi = () => gumb('Potrdi dostop')
+const klikni = (napis: string) => act(async () => gumb(napis).click())
+
+/* Klici, ki računu kaj spremenijo (branja seznamov ne štejejo). */
+const spremembe = () =>
+  vi
+    .mocked(fetch)
+    .mock.calls.filter(([, nastavitve]) => nastavitve?.method === 'POST')
+    .map(([naslov]) => String(naslov).replace(/^.*\/racuni/, '/racuni'))
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => [] }) as unknown as Response))
@@ -76,5 +86,55 @@ describe('karton zahteve igralca', () => {
   it('zapisa, ki ga je oseba ob registraciji zavrnila, ne izbere vnaprej', async () => {
     await izrisi({ ...RACUN, niMojZapis: true })
     expect(potrdi().disabled).toBe(true)
+  })
+})
+
+/* Branje listkov je v preizkusu: admin ga odpira po računih (V89). */
+describe('stikalo Branje listkov', () => {
+  const ORGANIZATOR: RacunIgralcaDto = { ...RACUN, id: 7, vloga: 'ORGANIZATOR', status: 'POTRJEN', predlogi: [] }
+
+  it('je samo pri potrjenem organizatorju', async () => {
+    await izrisi(ORGANIZATOR)
+    expect(gumb('Branje listkov').getAttribute('aria-pressed')).toBe('false')
+    for (const drug of [
+      { ...ORGANIZATOR, status: 'CAKA' as const },
+      { ...ORGANIZATOR, status: 'ZAVRNJEN' as const },
+      { ...ORGANIZATOR, vloga: 'IGRALEC' as const },
+      { ...ORGANIZATOR, vloga: 'ADMIN' as const },
+    ]) {
+      await izrisi(drug)
+      expect(gumb('Branje listkov'), `${drug.vloga} ${drug.status}`).toBeUndefined()
+    }
+  })
+
+  it('vklopi z enim klikom', async () => {
+    await izrisi(ORGANIZATOR)
+    await klikni('Branje listkov')
+    expect(spremembe()).toEqual(['/racuni/7/branje-listkov?vrednost=true'])
+  })
+
+  it('izklopi šele po potrditvi, ki pove za sodnike', async () => {
+    await izrisi({ ...ORGANIZATOR, branjeListkov: true })
+    expect(gumb('Branje listkov').getAttribute('aria-pressed')).toBe('true')
+    await klikni('Branje listkov')
+    expect(spremembe()).toEqual([])
+    expect(vsebnik.textContent).toContain('tudi slikanje sodnikov')
+
+    await klikni('Prekliči')
+    expect(gumb('Izklopi branje')).toBeUndefined()
+
+    await klikni('Branje listkov')
+    await klikni('Izklopi branje')
+    expect(spremembe()).toEqual(['/racuni/7/branje-listkov?vrednost=false'])
+    expect(gumb('Izklopi branje')).toBeUndefined()
+  })
+
+  it('potrjen izklop ostane izklop, tudi če je branje medtem že izklopljeno', async () => {
+    await izrisi({ ...ORGANIZATOR, branjeListkov: true })
+    await klikni('Branje listkov')
+    // izklop iz drugega zavihka: seznam se osveži, vprašanje v kartonu še stoji
+    await izrisi({ ...ORGANIZATOR, branjeListkov: false })
+    await klikni('Izklopi branje')
+    expect(spremembe()).toEqual(['/racuni/7/branje-listkov?vrednost=false'])
   })
 })

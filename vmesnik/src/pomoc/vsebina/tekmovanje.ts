@@ -10,6 +10,7 @@ export const TEKMOVANJE: Clanek[] = [
     kljucne: ['logotip', 'slika', 'grb', 'logo', 'znak kluba'],
     shemaNamiga: 'logotip',
     vsebina: [
+      { tip: 'video', video: 2 },
       { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Logotip'] },
       { tip: 'kje', pot: ['Liga', 'Logotip'] },
       {
@@ -41,6 +42,7 @@ export const TEKMOVANJE: Clanek[] = [
       'Seznam pokroviteljev turnirja ali lige: ime, povezava in logotip. Prikažejo se na strani tekmovanja in v nogi natisnjenih rezultatov; glavni pokrovitelj je poudarjen.',
     kljucne: ['pokrovitelj', 'sponzor', 'donator', 'partner'],
     vsebina: [
+      { tip: 'video', video: 2 },
       { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Pokrovitelji'] },
       { tip: 'kje', pot: ['Liga', 'Pokrovitelji'] },
       {

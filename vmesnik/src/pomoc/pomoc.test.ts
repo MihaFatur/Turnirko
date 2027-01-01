@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { isciPomoc } from './iskanje'
 import { CLANKI, najdiClanek, POGLAVJA, razdelkiClanka, vsebinaNamiga } from './vsebina'
 import type { Blok, Clanek } from './tipi'
+import { VIDEI, VIDEO_BRANJE_LISTKOV } from './videi'
 
 const POVEZAVA = /\[([^\]]+)\]\(([^)]+)\)/g
 
@@ -66,6 +67,22 @@ describe('vsebina pomoči', () => {
 
   it('poglavje za admina je samo za admina', () => {
     for (const c of CLANKI) expect(c.samoAdmin ?? false, c.id).toBe(c.poglavje === 'admin')
+  })
+
+  /* Dokler video nima oznake, bloka ni na zaslonu: zato stoji na začetku članka ali
+     razdelka, kjer se praznina ne pozna. */
+  it('video stoji na začetku članka ali razdelka in obstaja', () => {
+    const uporabljeni = new Set<number>()
+    for (const c of CLANKI) {
+      c.vsebina.forEach((blok, i) => {
+        if (blok.tip !== 'video') return
+        expect(i === 0 || c.vsebina[i - 1].tip === 'razdelek', `${c.id}: video ${blok.video}`).toBe(true)
+        expect(c.samoAdmin ?? false, c.id).toBe(false)
+        uporabljeni.add(blok.video)
+      })
+    }
+    /* Vsak video je povezan z vsaj enim člankom — tudi tak, ki ga kdo doda pozneje. */
+    expect([...uporabljeni].sort((a, b) => a - b)).toEqual(VIDEI.map((v) => v.stevilka))
   })
 
   it('oblaček razdelka vzame naslov in besedilo razdelka', () => {
@@ -157,6 +174,35 @@ describe('iskanje po pomoči', () => {
 
   it('ključne besede najdejo izraze, ki jih v besedilu ni', () => {
     expect(isciPomoc(CLANKI, 'seed').map((z) => z.clanek.id)).toContain('nosilci')
+  })
+
+  it('»video« najde članke z videom, ki ga bralec vidi, »video žreb« pravega', () => {
+    const vidni = VIDEI.filter((v) => v.stevilka !== VIDEO_BRANJE_LISTKOV)
+    const clanki = CLANKI.filter((c) => !c.samoAdmin)
+    const zVideom = clanki
+      .filter((c) => c.vsebina.some((b) => b.tip === 'video' && b.video !== VIDEO_BRANJE_LISTKOV))
+      .map((c) => c.id)
+    for (const beseda of ['video', 'videi', 'posnetek']) {
+      expect(isciPomoc(clanki, beseda, vidni).map((z) => z.clanek.id)).toEqual(zVideom)
+    }
+    /* Prvi video stoji na vrhu članka, drugi v razdelku. */
+    expect(isciPomoc(clanki, 'video zreb', vidni)[0]).toMatchObject({
+      clanek: { id: 'zreb' },
+      razdelek: undefined,
+      odlomek: 'Video: Nosilci in žreb',
+    })
+    expect(isciPomoc(clanki, 'video tablice', vidni)[0]).toMatchObject({
+      clanek: { id: 'mize' },
+      razdelek: 'naprave',
+      odlomek: 'Video: Tablice na mizah',
+    })
+  })
+
+  it('brez objavljenih videov »video« ne najde nič, drugih iskanj videi ne spremenijo', () => {
+    expect(isciPomoc(CLANKI, 'video')).toEqual([])
+    for (const iskanje of ['klicanje', 'žreb skupin', 'prijava igralcev', 'nosilci']) {
+      expect(isciPomoc(CLANKI, iskanje, VIDEI), iskanje).toEqual(isciPomoc(CLANKI, iskanje))
+    }
   })
 
   it('prazno iskanje ne vrne ničesar', () => {

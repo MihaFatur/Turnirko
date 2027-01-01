@@ -232,16 +232,22 @@ public class LastnistvoStoritev {
     }
 
     private void preveriTurnirskoLastnistvo(Turnir turnir) {
-        preveri(turnir.getUstvaril(), turnir.getKlubLastnik(), "turnirja",
-                idRacun -> dostopRepozitorij.existsByIdTurnirAndIdRacun(turnir.getId(), idRacun));
+        preveri("turnirja", jaz -> smeOrganizator(jaz, turnir));
     }
 
     private void preveriLigaskoLastnistvo(Liga liga) {
-        preveri(liga.getUstvaril(), liga.getKlubLastnik(), "lige",
-                idRacun -> dostopRepozitorij.existsByIdLigaAndIdRacun(liga.getId(), idRacun));
+        preveri("lige", jaz -> smeUrejati(jaz, liga.getUstvaril(), liga.getKlubLastnik())
+                || dostopRepozitorij.existsByIdLigaAndIdRacun(liga.getId(), jaz.getId()));
     }
 
-    private void preveri(Uporabnik lastnik, Klub klubLastnik, String kaj, Predicate<Long> imaDodeljenDostop) {
+    /* Ali organizator sme urejati turnir. Loceno od preverbe prijavljenega, ker
+       izklop branja listkov (DostopDoBranja) isto vprasa za racun, ki ni prijavljen. */
+    boolean smeOrganizator(Uporabnik organizator, Turnir turnir) {
+        return smeUrejati(organizator, turnir.getUstvaril(), turnir.getKlubLastnik())
+                || dostopRepozitorij.existsByIdTurnirAndIdRacun(turnir.getId(), organizator.getId());
+    }
+
+    private void preveri(String kaj, Predicate<Uporabnik> smeOrganizator) {
         Uporabnik jaz = trenutni();
         if (jaz == null) {
             return; // ni varnostnega konteksta - produkcijo varuje veriga
@@ -249,8 +255,7 @@ public class LastnistvoStoritev {
         if (jaz.getVloga() == Vloga.ADMIN) {
             return; // administrator sme vse
         }
-        if (jaz.getVloga() == Vloga.ORGANIZATOR
-                && (smeUrejati(jaz, lastnik, klubLastnik) || imaDodeljenDostop.test(jaz.getId()))) {
+        if (jaz.getVloga() == Vloga.ORGANIZATOR && smeOrganizator.test(jaz)) {
             return;
         }
         throw new PrepovedanoIzjema("Nimate pravice urejati tega " + kaj + ".");

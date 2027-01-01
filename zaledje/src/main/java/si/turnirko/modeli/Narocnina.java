@@ -97,6 +97,18 @@ public class Narocnina {
     @Column(name = "opomnik_poslan_ob")
     private LocalDateTime opomnikPoslanOb;
 
+    /* Kdaj je bil iztek preizkusa obdelan (V90): e-posta s ponudbo gre najvec enkrat.
+       Zapisano tudi, kadar racun e-poste ne dobi (glej PonudbaPoPreizkusuStoritev). */
+    @Column(name = "iztek_obvescen_ob")
+    private LocalDateTime iztekObvescenOb;
+
+    /* Koda popusta po izteku preizkusa in do kdaj velja (V90); oboje ali nic. */
+    @Column(name = "ponudba_koda")
+    private String ponudbaKoda;
+
+    @Column(name = "ponudba_velja_do")
+    private LocalDateTime ponudbaVeljaDo;
+
     @Column(name = "ustvarjena_ob", nullable = false, updatable = false)
     private LocalDateTime ustvarjenaOb;
 
@@ -165,6 +177,24 @@ public class Narocnina {
 
     public LocalDateTime getOpomnikPoslanOb() { return opomnikPoslanOb; }
     public void setOpomnikPoslanOb(LocalDateTime opomnikPoslanOb) { this.opomnikPoslanOb = opomnikPoslanOb; }
+
+    public LocalDateTime getIztekObvescenOb() { return iztekObvescenOb; }
+    public void setIztekObvescenOb(LocalDateTime iztekObvescenOb) { this.iztekObvescenOb = iztekObvescenOb; }
+
+    public String getPonudbaKoda() { return ponudbaKoda; }
+    public LocalDateTime getPonudbaVeljaDo() { return ponudbaVeljaDo; }
+
+    public void nastaviPonudbo(String koda, LocalDateTime veljaDo) {
+        this.ponudbaKoda = koda;
+        this.ponudbaVeljaDo = veljaDo;
+    }
+
+    /* Ponudba velja samo, dokler je vrstica preizkus: nakup jo prepise v AKTIVNA, zato
+       popusta po njem (tudi po poznejsem preklicu) ni vec. */
+    public boolean imaPonudbo(LocalDateTime zdaj) {
+        return status == StatusNarocnine.PREIZKUS
+                && ponudbaVeljaDo != null && ponudbaVeljaDo.isAfter(zdaj);
+    }
 
     /* Zacetek tekocega obdobja za prikaz. Vrstice izpred V35 ga nimajo
        zapisanega: izpelje se kot konec obdobja minus en cikel (Stripe obdobje

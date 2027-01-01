@@ -23,10 +23,45 @@
     Napačna, potekla in neobstoječa koda dobijo isto sporočilo
     (`NAPACNA_KODA`), tudi čas je enak (`KodeStoritev.preveriNeznanega`).
     Drži `AvtentikacijaDostopTest`.
-  - **Nepotrjen naslov nova registracija zamenja**, potrjen, adminov in
+  - **Nepotrjen naslov nova registracija zamenja** (razen plačanega, spodaj), potrjen, adminov in
     **zavrnjen** račun pa naslov zasedejo. Nočno čiščenje
     (`CiscenjeRacunovStoritev`, 3.45) po 48 urah pobriše nepotrjene, po 30
     dneh račune brez skrbnikovega soglasja; zavrnjenih ne (adminova odločitev).
+  - **Zatipkana domena se zavrne že ob vnosu** (30. 12. 2026: ista oseba je naredila računa z
+    `gmail.co` in `gmail.con`, kode ni dobila na nobenega). Vmesnik (`komponente/PoljeEposte`,
+    `pomozno/eposta.ts`) napako pove, ko oseba polje zapusti ali klikne Naprej, in ponudi popravek z
+    enim klikom; velja za račun in skrbnika. Zaledje ima isto preverbo (`pomozno/ZatipkanaEposta`,
+    `RegistracijaStoritev.preveriDomenoNaslovov`). Pravila, ki jih ne razbij:
+    - Seznama in primeri v obeh testih (`eposta.test.ts`, `ZatipkanaEpostaTest`) morajo biti enaki.
+    - Odloča seznam, ne DNS: `gamil.com` in `hotmai.com` sta registrirani in pošto sprejemata, koda bi
+      prišla tujcu. Nasprotno so `siol.com`, `siol.si`, `yahoo.si` in `outlook.si` prave. Pred
+      dodajanjem ponudnika preveri, katere prave domene so od njega oddaljene eno črko (`PRAVE`).
+    - Preverba teče **samo pred** nastankom računa oz. plačilom (`registriraj`, `pripraviRegistracijo`),
+      nikoli v `registrirajPoPlacilu`: plačan račun mora nastati.
+    - Napake pred afno (`jnez@gmail.com`) ne ujame nič; popravi jo oseba sama (naslednja točka).
+  - **»Napačen naslov? Popravi«** (30. 12. 2026) na koraku s kodo pokaže naslov, na katerega je šla koda, in
+    osebo vrne na podatke, vse vpisano ostane. Pravila, ki jih ne razbij:
+    - Popravljena registracija zamenja staro (`RegistracijaVnos.prejsnja`, `RegistracijaStoritev.pobrisiPrejsnjo`):
+      stara bi 48 ur držala mesto kode popusta, admin bi osebo videl dvakrat, tujec s kodo pa bi račun lahko potrdil.
+    - Izbriše se samo rezervacija brez potrjenega naslova in brez naročnine, in samo z **njenim geslom** (naslov
+      lahko navede kdorkoli). Neuspeh je tih, zamenjave so omejene po IP (`NA_IP_NA_URO_ZAMENJAVA`).
+    - Brez spremembe vmesnik nove registracije ne pošlje in se vrne na kodo, ki še velja.
+    - Po plačilu (vrnitev s Stripa) povezave ni: naslov je vezan na plačan račun.
+  - **Plačan račun brez vpisane kode se nikoli ne izbriše** (1. 1. 2027). Nova registracija z istim naslovom je prej
+    izbrisala račun skupaj z naročnino (`ON DELETE CASCADE`), Stripe pa je zaračunaval naprej. Merilo je vrstica v
+    `narocnina` (`RegistracijaStoritev.imaNarocnino`), isto kot v nočnem čiščenju. Pravila, ki jih ne razbij:
+    - Račun ostane tak, kot je bil ob plačilu, **tudi geslo**: novo geslo bi veljalo, še preden klicatelj dokaže
+      lastništvo naslova. Na naslov gre nova koda (`SporocilaPoste.potrditevPlacaneRegistracije`), pri mlajšem od 15 let
+      tudi skrbniku.
+    - Brezplačna registracija odgovori enako kot za prost naslov; da je račun plačan, pove samo pošta. Novo plačilo se
+      ne začne (`PlacilnaSejaDto.zePlacana`, `posljiKodoZePlacani`), vmesnik gre naravnost na vpis kode.
+    - Dve hkrati odprti Stripovi strani, obe plačani: prva naročnina ostane, druga je `Zastoj.NASLOV_ZASEDEN`, v
+      e-pošti adminu pa piše, katera že teče. Eno je treba ustaviti in vrniti ročno v Stripu.
+    - Zaključek v vmesniku pokaže **dejanski** račun (`PotrditevOdgovorDto.placanPaket`), ne ravnokar izpolnjenega, in pri
+      drugem geslu napoti na »Pozabljeno geslo«. Datuma obnove ne izpiše, ker ga ne pozna.
+    Držita `PlacanaNepotrjenaRegistracijaTest` in `RegistracijaPlacana.test.tsx`.
+  - **Vrnitev s Stripa pri mlajšem od 15 let** odpre vpis kode: datuma rojstva po vrnitvi ni, zato korak »skrbnik«
+    drži `ShranjenoStanjePlacila.potrebnaKodaSkrbnika`. Brez tega je okno pokazalo »Račun je pripravljen« brez kode.
   - **Kode** (`potrditvena_koda`) so BCrypt zgostitve, žive so največ ena na
     račun in namen (`NamenKode`: EPOSTA 10 min, SKRBNIK 24 h, GESLO 10 min),
     po 5 napačnih vnosih propadejo. Milijon možnosti brez teh mej ni nič —
@@ -105,7 +140,14 @@
     točnega datuma dobi navedenega (`dopolniDatumRojstva`, samo če mu ne
     nasprotuje; datuma ni v dnevniku računa), igralec pa **e-pošto »račun je
     potrjen«** (`SporocilaPoste.racunPotrjen`, samo pri računu, ki je čakal, in
-    na potrjen naslov). Zavrnitev in potrditev organizatorja e-pošte ne pošljeta.
+    na potrjen naslov). Zavrnitev e-pošte ne pošlje.
+  - **Ob adminovi potrditvi organizatorja** (`RacuniStoritev.potrdiOrganizatorja`,
+    29. 12. 2026) gre organizatorju enako kratka e-pošta s povezavo do nadzorne plošče in do
+    uvodnega videa (`SporocilaPoste.organizatorPotrjen`; brez objavljenega videa samo do
+    plošče, `pomoc.md`). Pogoja sta ista kot pri igralcu: račun je čakal in naslov je
+    potrjen. Zamenjava kluba gre po isti poti in pošte ne pošlje, prav tako ne povratek
+    zavrnjenega računa. Sporočilo ne trdi, da račun že ustvarja tekmovanja: za to potrebuje
+    paket. Drži `RacuniOrganizatorTest`.
   - **Admin dobi e-pošto, ko račun začne čakati nanj**
     (`ObvestiloAdminuStoritev`, `posta/SporociloAdminu`, okt 2026): kdo (ime,
     naslov, želeni klub), kateri paket (plačan paket je v zadevi in na vrhu;
@@ -267,7 +309,7 @@
     preizkusi).
   - **Dnevnik računa** (`racun_dogodek`, V45): besedilo se zapiše ob dogodku in
     se ne računa nazaj (registracija, e-pošta, skrbnik, povezava, potrditev,
-    zavrnitev, razvezava, izklop/vklop, geslo, plačilo). V45 je za obstoječe
+    zavrnitev, razvezava, izklop/vklop, branje listkov, geslo, plačilo). V45 je za obstoječe
     račune napolnila le dogodke z znanim datumom; zavrnitve, izklopa in gesla
     datuma nista hranila, zato ju ni. Karton nosi največ 8, najnovejši prvi.
   - **Poraba paketa** v kartonu je ista številka kot pri ustvarjanju
@@ -288,6 +330,16 @@
     letnik«, »datum ni znan«; `pomozno/datumRojstva.ts`), nasprotje je rdeče.
     Igralca z drugim datumom karton **ne izbere vnaprej**: potrditev v enem kliku
     bi ga povezala s soimenjakom. Drži `DostopiKarton.test.tsx`.
+  - **Stikalo »Branje listkov«** (V89, 29. 12. 2026) stoji pod dejanji, samo pri
+    potrjenem organizatorju (`POST /racuni/{id}/branje-listkov?vrednost=`,
+    `RacuniStoritev.nastaviBranjeListkov`): z njim admin branje listkov in ligaških
+    zapisnikov odpira po računih, dokler je v preizkusu. Komu, odloči lastnik; privzeto ga
+    nima nihče. Vklop je en klik, **izklop vpraša v kartonu**, ker sredi turnirja ustavi
+    tudi sodnike, ki slikajo listke. Dnevnik zapiše vsako spremembo, ob izklopu še
+    turnirje, na katerih sodniki ne slikajo več; ponovljen klic z isto vrednostjo ne
+    zapiše ničesar. Pravilo dostopa in posledice: `branje-listkov.md`, »Dostop, hramba,
+    merilo«. Ko bo `samo-admin` izklopljen za vse, stikalo nima več učinka: odstrani ga.
+    Držita `DostopDoBranjaTest` in `DostopiKarton.test.tsx`.
   - **Klub organizatorja v zahtevi je `IzbirnikKluba`** (`vObrazcu={false}`: brez
     vidne oznake, ker jo nosi rjava oznaka bloka), ne žetoni iz prototipa: v
     registru je 70+ klubov.
@@ -316,4 +368,5 @@
   zanašanjem nanj ga naj pregleda nekdo, ki pozna ZVOP-2 in ZVPot-1. Povezave:
   kljukica v registraciji (nov zavihek — okno bi se sicer zaprlo), dno okna
   prijave (noge strani ni; okno prijave je z vsake strani en dotik) in pripis
-  »Plačilo prek Stripe« na straneh naročnine.
+  »Plačilo prek Stripe« na straneh naročnine. YouTube omenijo (povzetek, točki 2.5 in 2.6)
+  šele, ko je objavljen kakšen izobraževalni video (`pomoc.md`); drži `PogojiStran.test.tsx`.

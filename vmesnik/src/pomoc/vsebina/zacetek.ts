@@ -119,6 +119,7 @@ export const ZACETEK: Clanek[] = [
     kljucne: ['pravice', 'lastnik', 'klub', 'dostop', 'urejanje', 'organizatorji'],
     shemaNamiga: 'dostop',
     vsebina: [
+      { tip: 'video', video: 1 },
       { tip: 'shema', shema: 'dostop', opis: 'Tri poti do pravice urejanja.' },
       {
         tip: 'koraki',
@@ -151,6 +152,7 @@ export const ZACETEK: Clanek[] = [
     kljucne: ['pregled', 'moj profil', 'čaka te', 'kvota', 'domov'],
     shemaNamiga: 'paket',
     vsebina: [
+      { tip: 'video', video: 1 },
       { tip: 'kje', pot: ['Navigacija', 'Nadzorna plošča'] },
       {
         tip: 'seznam',

@@ -10,6 +10,7 @@ export const REZULTATI: Clanek[] = [
     kljucne: ['rezultat', 'vnos', 'nizi', 'brez boja', 'predaja', 'diskvalifikacija', 'walkover', 'b. b.'],
     shemaNamiga: 'vnos-rezultata',
     vsebina: [
+      { tip: 'video', video: 6 },
       { tip: 'kje', pot: ['Kategorija', 'Tekme ali mreža', 'klik na tekmo'] },
       { tip: 'shema', shema: 'vnos-rezultata', opis: 'Okno vnosa: nizi, neobvezne točke, Shrani rezultat.' },
       {
@@ -77,6 +78,7 @@ export const REZULTATI: Clanek[] = [
       'obojestransko',
     ],
     vsebina: [
+      { tip: 'video', video: 10 },
       { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Branje listkov'] },
       { tip: 'kje', pot: ['Kategorija', 'Branje listkov'] },
       {
@@ -190,7 +192,7 @@ export const REZULTATI: Clanek[] = [
       {
         tip: 'pazi',
         besedilo:
-          'Branje listkov je v preizkusu. Če povezave **Branje listkov** ne vidiš, za tvoj račun še ni vklopljeno. Fotografije se po 30 dneh od turnirja izbrišejo.',
+          'Branje listkov je v preizkusu in se vklopi vsakemu računu posebej. Če povezave **Branje listkov** ne vidiš, čeprav kategorija že teče, za tvoj račun še ni vklopljeno: piši na info@turnirko-nt.si. Fotografije se po 30 dneh od turnirja izbrišejo.',
       },
     ],
     povezani: ['vnos-rezultata', 'listki', 'popravek-rezultata', 'mize'],
@@ -244,6 +246,7 @@ export const REZULTATI: Clanek[] = [
       'time-out',
     ],
     vsebina: [
+      { tip: 'video', video: 9 },
       { tip: 'kje', pot: ['Turnir', 'Odpri mize'] },
       {
         tip: 'koraki',
@@ -338,6 +341,7 @@ export const REZULTATI: Clanek[] = [
         kratko:
           'Na vsaki mizi je tablica ali telefon sodnika. Tekma, ki jo pokličeš na mizo, se pokaže na njeni napravi; sodnik vpisuje nize (ali šteje točke), time-oute in kartone, ob koncu tekme izid velja takoj in miza se sprosti.',
       },
+      { tip: 'video', video: 11 },
       {
         tip: 'koraki',
         postavke: [
@@ -496,6 +500,7 @@ export const REZULTATI: Clanek[] = [
     kljucne: ['točke', 'nizi', 'set', 'potek tekme', '11:9'],
     shemaNamiga: 'tocke-po-nizih',
     vsebina: [
+      { tip: 'video', video: 6 },
       { tip: 'shema', shema: 'tocke-po-nizih', opis: 'Vsak niz ima dve okenci; kazalec gre sam naprej.' },
       {
         tip: 'seznam',
@@ -558,6 +563,7 @@ export const REZULTATI: Clanek[] = [
     kljucne: ['popravi', 'napaka', 'napačen zmagovalec', 'zamenjava zmagovalca', 'popravek'],
     shemaNamiga: 'popravek',
     vsebina: [
+      { tip: 'video', video: 8 },
       { tip: 'kje', pot: ['Kategorija', 'klik na odigrano tekmo', 'Popravek rezultata'] },
       {
         tip: 'odstavek',
@@ -622,6 +628,7 @@ export const REZULTATI: Clanek[] = [
       'Igralec, ki med turnirjem odstopi: odigrane tekme obveljajo, vse preostale dobijo nasprotniki brez boja in ne štejejo v rating. Dejanja ni mogoče razveljaviti.',
     kljucne: ['odstop', 'poškodba', 'odšel domov', 'brez boja', 'odstopil'],
     vsebina: [
+      { tip: 'video', video: 8 },
       { tip: 'kje', pot: ['Kategorija', 'Udeleženci', 'Odstopil'] },
       {
         tip: 'koraki',
@@ -651,6 +658,7 @@ export const REZULTATI: Clanek[] = [
     kljucne: ['lestvica', 'krog', 'izenačeni', 'tie break', 'razlika nizov', 'medsebojno', 'mesto v skupini'],
     shemaNamiga: 'krog',
     vsebina: [
+      { tip: 'video', video: 6 },
       { tip: 'shema', shema: 'krog', opis: 'Trije izenačeni z 2 zmagama: odloči razlika nizov med njimi.' },
       {
         tip: 'koraki',

@@ -18,9 +18,9 @@
    fotografijo nalozil (kotNalagalec): branje dobi natanko njegove pravice, nic
    vec. Tudi natis, do katerega nalagalec nima dostopa, se zavrne.
 
-   Dostop: organizator in admin; dokler je turnirko.branje-listkov.samo-admin
-   vklopljen, samo admin (isto stikalo kot branje listkov). Branje vidi samo, kdor
-   ga je nalozil, in admin. Fotografija ostane 30 dni. */
+   Dostop: isto pravilo kot branje listkov (DostopDoBranja): admin in organizator,
+   ki mu je branje vklopljeno. Branje vidi samo, kdor ga je nalozil, in admin.
+   Fotografija ostane 30 dni. */
 package si.turnirko.storitve;
 
 import java.awt.image.BufferedImage;
@@ -42,7 +42,6 @@ import javax.imageio.ImageIO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -117,6 +116,7 @@ public class BranjeZapisnikovStoritev {
     private final UporabnikRepozitorij uporabniki;
     private final StevkaListkaRepozitorij stevke;
     private final LastnistvoStoritev lastnistvo;
+    private final DostopDoBranja dostop;
     private final BranjeListkovStoritev branjeListkov;
     private final BralnikZapisnika bralnik;
     private final SkrivnostListka skrivnost;
@@ -124,7 +124,6 @@ public class BranjeZapisnikovStoritev {
     private final VirMrezeStevk vir;
     private final Executor izvajalec;
     private final TransactionTemplate transakcija;
-    private boolean samoAdmin;
     /* Zakljucek branja, samodejni zapis, potrditev, zavrzenje in ponovno branje po
        eno naenkrat (kot pri listkih): dvojniki se vidijo, potrditev in samodejni zapis
        istega srecanja se ne prehitita. */
@@ -134,11 +133,11 @@ public class BranjeZapisnikovStoritev {
                                     NatisZapisnikaRepozitorij natisi, KaderEkipeRepozitorij kadri,
                                     TekmaSrecanjaRepozitorij tekmeSrecanj, UporabnikRepozitorij uporabniki,
                                     StevkaListkaRepozitorij stevke, LastnistvoStoritev lastnistvo,
+                                    DostopDoBranja dostop,
                                     BranjeListkovStoritev branjeListkov, BralnikZapisnika bralnik,
                                     SkrivnostListka skrivnost, ZapisZapisnikaStoritev zapis, VirMrezeStevk vir,
                                     @Qualifier("branjeListkovIzvajalec") Executor izvajalec,
-                                    PlatformTransactionManager upraviteljTransakcij,
-                                    @Value("${turnirko.branje-listkov.samo-admin:true}") boolean samoAdmin) {
+                                    PlatformTransactionManager upraviteljTransakcij) {
         this.branja = branja;
         this.slike = slike;
         this.natisi = natisi;
@@ -147,6 +146,7 @@ public class BranjeZapisnikovStoritev {
         this.uporabniki = uporabniki;
         this.stevke = stevke;
         this.lastnistvo = lastnistvo;
+        this.dostop = dostop;
         this.branjeListkov = branjeListkov;
         this.bralnik = bralnik;
         this.skrivnost = skrivnost;
@@ -154,31 +154,12 @@ public class BranjeZapisnikovStoritev {
         this.vir = vir;
         this.izvajalec = izvajalec;
         this.transakcija = new TransactionTemplate(upraviteljTransakcij);
-        this.samoAdmin = samoAdmin;
-    }
-
-    /* Samo za teste. */
-    void nastaviSamoAdmin(boolean samoAdmin) {
-        this.samoAdmin = samoAdmin;
     }
 
     // ---------- Dostop ----------
 
     public StanjeBranjaListkovDto stanje() {
-        Uporabnik jaz = lastnistvo.trenutni();
-        if (jaz == null) {
-            return new StanjeBranjaListkovDto(false, "Za branje zapisnikov se prijavi.");
-        }
-        if (jaz.getVloga() != Vloga.ADMIN && jaz.getVloga() != Vloga.ORGANIZATOR) {
-            return new StanjeBranjaListkovDto(false, "Branje zapisnikov je namenjeno organizatorjem lig.");
-        }
-        if (!bralnik.jeNastavljen()) {
-            return new StanjeBranjaListkovDto(false, "Branje zapisnikov na tem strežniku ni nastavljeno.");
-        }
-        if (samoAdmin && jaz.getVloga() != Vloga.ADMIN) {
-            return new StanjeBranjaListkovDto(false, "Branje zapisnikov je v preizkusu in še ni na voljo.");
-        }
-        return new StanjeBranjaListkovDto(true, null);
+        return dostop.stanje("zapisnikov", bralnik.jeNastavljen());
     }
 
     private Uporabnik preveriDostop() {

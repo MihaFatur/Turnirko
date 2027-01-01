@@ -8,6 +8,7 @@ package si.turnirko.dto;
 
 import java.time.LocalDate;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -51,8 +52,19 @@ public record RegistracijaVnos(
 
         /* true = oseba je v registraciji pri najdenem zapisu izbrala »Ni moj zapis«
            (V88): racuna ne povezemo sami, odloci admin. Velja samo za igralca. */
-        Boolean niMojZapis
+        Boolean niMojZapis,
+
+        /* Neobvezno: registracija z napacnim naslovom, ki jo ta zamenja. */
+        @Valid PrejsnjaRegistracija prejsnja
 ) {
+
+    /* Registracija, ki ne popravlja prejsnje. */
+    public RegistracijaVnos(String ime, String priimek, Long idKlub, String email, String geslo,
+                            Boolean organizator, LocalDate datumRojstva, String emailSkrbnika,
+                            String kodaPopusta, Boolean navijac, Boolean niMojZapis) {
+        this(ime, priimek, idKlub, email, geslo, organizator, datumRojstva, emailSkrbnika, kodaPopusta, navijac,
+                niMojZapis, null);
+    }
 
     /* Registracija brez odlocitve o najdenem zapisu. */
     public RegistracijaVnos(String ime, String priimek, Long idKlub, String email, String geslo,

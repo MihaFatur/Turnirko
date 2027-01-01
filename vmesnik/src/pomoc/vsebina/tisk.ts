@@ -20,6 +20,7 @@ export const TISK: Clanek[] = [
     ],
     shemaNamiga: 'listki-a4',
     vsebina: [
+      { tip: 'video', video: 5 },
       { tip: 'kje', pot: ['Kategorija', 'Listki za tiskanje'] },
       { tip: 'shema', shema: 'listki-a4', opis: 'Šest listkov na A4 brez robov; črtkane črte so za rez.' },
       {
@@ -94,6 +95,7 @@ export const TISK: Clanek[] = [
     kljucne: ['žreb skupin', 'skupine tisk', 'oglasna deska', 'vrata', 'križna tabela'],
     shemaNamiga: 'skupine-a4',
     vsebina: [
+      { tip: 'video', video: 5 },
       { tip: 'kje', pot: ['Kategorija', 'Žreb skupin za tiskanje'] },
       { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Žreb skupin za tiskanje'] },
       { tip: 'shema', shema: 'skupine-a4', opis: 'Skupina: križna tabela in razpored, list A4 v šestinah.' },
@@ -118,6 +120,7 @@ export const TISK: Clanek[] = [
     kljucne: ['mreža tisk', 'izločilni žreb', 'bracket', 'vrata dvorane'],
     shemaNamiga: 'mreza-a4',
     vsebina: [
+      { tip: 'video', video: 7 },
       { tip: 'kje', pot: ['Kategorija', 'Izločilni žreb za tiskanje'] },
       { tip: 'kje', pot: ['Turnir', 'Uredi turnir', 'Izločilni žreb za tiskanje'] },
       { tip: 'shema', shema: 'mreza-a4', opis: 'Mreža na ležečem A4.' },
@@ -138,6 +141,7 @@ export const TISK: Clanek[] = [
     kljucne: ['izpis', 'rezultati', 'razvrstitev', 'natisni rezultate', 'poročilo', 'PDF', 'SVR'],
     shemaNamiga: 'izpis',
     vsebina: [
+      { tip: 'video', video: 7 },
       { tip: 'kje', pot: ['Kategorija (zaključena)', 'Natisni rezultate'] },
       { tip: 'shema', shema: 'izpis', opis: 'Izpis v treh delih: razvrstitev, skupine, mreža.' },
       {

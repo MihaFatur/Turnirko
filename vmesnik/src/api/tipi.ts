@@ -901,6 +901,9 @@ export interface RegistracijaVnos {
   kodaPopusta?: string | null
   /* true = pri najdenem zapisu izbrano »Ni moj zapis«: strežnik računa ne poveže sam. */
   niMojZapis?: boolean
+  /* Popravek naslova na koraku s kodo: registracija z napačnim naslovom, ki jo ta zamenja
+     (geslo je dokaz, da jo zamenja ista oseba). */
+  prejsnja?: { email: string; geslo: string } | null
 }
 
 /* Kaj koda popusta prinese (V53). Vrsta pove, na kateri poti registracije velja:
@@ -1019,6 +1022,9 @@ export interface PlacanaRegistracijaVnos {
 export interface NadgradnjaVnos {
   paket: Paket
   ciklus: CiklusPlacila | null
+  /* Koda ponudbe (PonudbaPremiumDto), s katero je stran pokazala znižano ceno. Če je medtem
+     potekla, strežnik nakup zavrne, namesto da bi Stripe pokazal drugo ceno. */
+  koda?: string | null
 }
 
 /* Družina (V59, paket Navijač): navijač poveže do dva igralca do 21 let in vidi njuno zasebno
@@ -1087,6 +1093,12 @@ export interface PlacilnaSejaDto {
   url: string
 }
 
+/* Začetek plačila nove registracije. `zePlacana`: račun s to e-pošto je že plačan in čaka samo
+   kodo, ki je ravnokar odšla na naslov; novega plačila ni. */
+export type PlaciloRegistracijeDto =
+  | { url: string; zePlacana: false }
+  | { url: null; zePlacana: true }
+
 /* Socialni dokaz v oglasu Igralec Premium (PremiumDokazDto na zaledju):
    koliko igralcev že plačuje Premium. `stevilo` 0 = vrstice ni. `izKluba` pove,
    ali je to število iz kluba prijavljenega igralca ali vseh igralcev. */
@@ -1099,6 +1111,14 @@ export interface PremiumDokazDto {
    zaledju). Kdor naročnine nima, dobi `aktivna: false` in prazna polja - ne
    404. Datumi so koledarski dnevi (ISO), berejo jih oblikujDatum in izračuni
    dni v NarocninaIgralec. */
+/* Popust na prvo plačilo Premium, ki velja en dan po izteku preizkusa (V90). `veljaDo` je
+   slovenski čas brez pasu (»2026-12-31T09:05:00«). */
+export interface PonudbaPremiumDto {
+  koda: string
+  odstotek: number
+  veljaDo: string
+}
+
 export interface NarocninaDto {
   paket: Paket
   /* Ali naročnina zdaj daje pravice - preklicana ostane true do konca
@@ -1125,6 +1145,8 @@ export interface NarocninaDto {
   /* Ali naročnino vodi Stripe (preklic, obnova, zamenjava paketa). Brezplačno
      leto Pro obstoječih organizatorjev ga nima. */
   upravljiva: boolean
+  /* null = ponudbe ni ali ne velja več. */
+  ponudba: PonudbaPremiumDto | null
 }
 
 /* PREIZKUS = prvi mesec Premium brez plačila in brez Stripa (V49): velja do
@@ -1288,6 +1310,10 @@ export interface PotrditevOdgovorDto {
   navijac: boolean
   /* Račun čaka na administratorja, do odločitve pa že deluje kot povezan. */
   zacasno: boolean
+  /* Paket, ki ga račun že plačuje (Stripe), sicer null. Ob registraciji z naslovom plačanega
+     računa velja tisti račun, ne ravnokar izpolnjeni. */
+  placanPaket: Paket | null
+  placanCiklus: CiklusPlacila | null
 }
 
 export type NamenKode = 'EPOSTA' | 'SKRBNIK' | 'GESLO'
@@ -1346,6 +1372,8 @@ export interface RacunIgralcaDto {
   razlogCakanja: string | null
   /* Oseba je najdeni zapis ob registraciji zavrnila (»Ni moj zapis«). */
   niMojZapis: boolean
+  /* Samo organizator: administrator mu je odprl branje listkov s fotografije (V89). */
+  branjeListkov: boolean
   /* Zadnja prijava: prva overjena zahteva po vsaj 30 minutah mirovanja. */
   zadnjaPrijava: string | null
   prijavNaZadnjih30Dni: number

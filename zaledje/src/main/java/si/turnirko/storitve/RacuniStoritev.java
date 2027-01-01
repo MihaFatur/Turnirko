@@ -62,6 +62,7 @@ public class RacuniStoritev {
     private final KodePopustaStoritev kodePopusta;
     private final UpravljanjeNarocnineStoritev upravljanjeNarocnine;
     private final PovezavaRacunaStoritev povezava;
+    private final DostopDoBranja dostopDoBranja;
     private final PostaStoritev posta;
     private final String koren;
 
@@ -79,6 +80,7 @@ public class RacuniStoritev {
                           KodePopustaStoritev kodePopusta,
                           UpravljanjeNarocnineStoritev upravljanjeNarocnine,
                           PovezavaRacunaStoritev povezava,
+                          DostopDoBranja dostopDoBranja,
                           PostaStoritev posta,
                           @Value("${turnirko.stripe.vrni-na}") String koren) {
         this.uporabnikRepozitorij = uporabnikRepozitorij;
@@ -95,6 +97,7 @@ public class RacuniStoritev {
         this.kodePopusta = kodePopusta;
         this.upravljanjeNarocnine = upravljanjeNarocnine;
         this.povezava = povezava;
+        this.dostopDoBranja = dostopDoBranja;
         this.posta = posta;
         this.koren = koren;
     }
@@ -264,7 +267,8 @@ public class RacuniStoritev {
        pripadnost klubu, po katerem se doloci klubsko soupravljanje tekmovanj.
        Za razliko od igralca se ne poveze z zapisom v sifrantu igralcev.
        Organizator s kodo popusta za paket brez placila (ORGANIZATOR_MESECI) ga
-       dobi ob tej potrditvi. */
+       dobi ob tej potrditvi. O prvi potrditvi dobi e-posto; ponovna (zamenjava
+       kluba) in povratek zavrnjenega racuna sta brez nje, enako kot pri igralcu. */
     @Transactional
     public RacunIgralcaDto potrdiOrganizatorja(Long idRacuna, Long idKlub) {
         Uporabnik u = najdiRacun(idRacuna);
@@ -278,6 +282,7 @@ public class RacuniStoritev {
         } else {
             u.setKlub(null); // organizator brez kluba upravlja samo svoja tekmovanja
         }
+        boolean jeCakal = u.getStatus() == StatusRacuna.CAKA;
         u.setStatus(StatusRacuna.POTRJEN);
         u.setAktiven(true);
         // pri organizatorju je to datum potrditve (karton ga kaze kot »Potrjen«)
@@ -287,6 +292,9 @@ public class RacuniStoritev {
                 + (u.getKlub() != null ? " (" + u.getKlub().getIme() + ")" : ""));
         // paket brez placila iz kode popusta (V53) zacne teci sele zdaj, ne ze ob registraciji
         kodePopusta.uveljaviZaOrganizatorja(u, LocalDateTime.now());
+        if (jeCakal && u.jeEmailPotrjen()) {
+            posta.poslji(u.getUporabniskoIme(), SporocilaPoste.organizatorPotrjen(koren + "/moj-profil"));
+        }
         return racunDto(u, List.of());
     }
 
@@ -313,6 +321,27 @@ public class RacuniStoritev {
         u.setAktiven(aktiven);
         uporabnikRepozitorij.save(u);
         dnevnik.zabelezi(u.getId(), aktiven ? "Administrator vklopil račun" : "Administrator izklopil račun");
+        return racunDto(u, List.of());
+    }
+
+    /* Branje listkov in zapisnikov s fotografije za enega organizatorja, dokler je
+       v preizkusu (V89, DostopDoBranja). Velja od naslednje zahteve. Izklop ustavi
+       tudi sodnike, ki slikajo listke na njegovih turnirjih; dnevnik pove, na
+       katerih, ker se slikanje ob ponovnem vklopu ne vrne samo. */
+    @Transactional
+    public RacunIgralcaDto nastaviBranjeListkov(Long idRacuna, boolean vklopljeno) {
+        Uporabnik u = najdiRacun(idRacuna);
+        if (!u.jePotrjenOrganizator()) {
+            throw new DomenskaIzjema("Branje listkov se vklopi samo potrjenemu organizatorju.");
+        }
+        if (u.isBranjeListkov() == vklopljeno) {
+            return racunDto(u, List.of());
+        }
+        u.setBranjeListkov(vklopljeno);
+        uporabnikRepozitorij.save(u);
+        List<String> brezSodnikov = vklopljeno ? List.of() : dostopDoBranja.ugasniSodnike(u);
+        dnevnik.zabelezi(u.getId(), "Administrator " + (vklopljeno ? "vklopil" : "izklopil") + " branje listkov"
+                + (brezSodnikov.isEmpty() ? "" : "; sodniki ne slikajo več: " + String.join(", ", brezSodnikov)));
         return racunDto(u, List.of());
     }
 

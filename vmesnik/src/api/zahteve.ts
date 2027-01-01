@@ -124,6 +124,7 @@ import type {
   NovoGesloVnos,
   PlacanaRegistracijaVnos,
   PlacilnaSejaDto,
+  PlaciloRegistracijeDto,
   PotrditevKodeVnos,
   PotrditevOdgovorDto,
   PremiumDokazDto,
@@ -624,7 +625,7 @@ export const placilaApi = {
   /* Brez prijave; račun (šele) nastane, ko Stripe webhook potrdi plačilo.
      Odgovor je naslov Stripe Checkouta - vmesnik nanj preusmeri brskalnik. */
   registracija: (vnos: PlacanaRegistracijaVnos) =>
-    api.objavi<PlacilnaSejaDto>('/placila/registracija', vnos),
+    api.objavi<PlaciloRegistracijeDto>('/placila/registracija', vnos),
   /* Nadgradnja že prijavljenega (brezplačnega) računa. */
   nadgradnja: (vnos: NadgradnjaVnos) => api.objavi<PlacilnaSejaDto>('/placila/nadgradnja', vnos),
   /* Stripe Billing Portal - upravljanje/preklic obstoječe naročnine. */
@@ -736,6 +737,9 @@ export const racuniApi = {
   zavrni: (id: number) => api.objavi<RacunIgralcaDto>(`/racuni/${id}/zavrni`),
   nastaviAktiven: (id: number, vrednost: boolean) =>
     api.objavi<RacunIgralcaDto>(`/racuni/${id}/aktiven?vrednost=${vrednost}`),
+  /* Branje listkov s fotografije za enega organizatorja, dokler je v preizkusu. */
+  nastaviBranjeListkov: (id: number, vrednost: boolean) =>
+    api.objavi<RacunIgralcaDto>(`/racuni/${id}/branje-listkov?vrednost=${vrednost}`),
   ponastaviGeslo: (id: number) =>
     api.objavi<{ geslo: string }>(`/racuni/${id}/ponastavi-geslo`),
   /* Admin nastavi geslo po svoji izbiri; strežnik shrani le zgostitev. */

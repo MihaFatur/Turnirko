@@ -37,6 +37,7 @@ import si.turnirko.dto.PotrditevOdgovorDto;
 import si.turnirko.dto.PotrditevRacunaVnos;
 import si.turnirko.dto.PredogledZapisaDto;
 import si.turnirko.dto.PredogledZapisaVnos;
+import si.turnirko.dto.PrejsnjaRegistracija;
 import si.turnirko.dto.RegistracijaVnos;
 import si.turnirko.izjeme.NeveljavenVnosIzjema;
 import si.turnirko.izjeme.PrevecZahtevIzjema;
@@ -63,6 +64,7 @@ class RegistracijaTest {
 
     private static final String IP = "10.0.0.1";
     private static final LocalDate ODRASEL = LocalDate.of(1990, 5, 20);
+    private static final String GESLO = "geslo1234";
     private static final Pattern KODA = Pattern.compile("\\b(\\d{6})\\b");
 
     @Autowired RegistracijaStoritev registracija;
@@ -217,6 +219,111 @@ class RegistracijaTest {
         }
         registracija.potrdiEposto(new PotrditevKodeVnos("ana@test.si", druga));
         assertTrue(racun("ana@test.si").jeEmailPotrjen());
+    }
+
+    // ---------- Zatipkana domena ----------
+
+    /* Dec 2026: ista oseba je naredila racuna z gmail.co in gmail.con, kode ni
+       dobila na nobenega in oba sta se izbrisala. */
+    @Test
+    void zatipkanaDomenaNeUstvariRacuna() {
+        for (String email : List.of("ana@gmail.con", "ana@gmail.co")) {
+            NeveljavenVnosIzjema napaka = assertThrows(NeveljavenVnosIzjema.class,
+                    () -> registracija.registriraj(igralec("Ana", "Novak", email), IP));
+            assertTrue(napaka.getMessage().contains("»gmail.com«"), napaka.getMessage());
+            assertTrue(uporabnikRepozitorij.findByUporabniskoImeIgnoreCase(email).isEmpty());
+        }
+        // zavrnitev ne porabi omejitve posiljanja: popravljen naslov gre takoj skozi
+        registracija.registriraj(igralec("Ana", "Novak", "ana@gmail.com"), IP);
+        assertNotNull(koda("ana@gmail.com"));
+    }
+
+    @Test
+    void zatipkanaDomenaSkrbnikaNeUstvariRacuna() {
+        NeveljavenVnosIzjema napaka = assertThrows(NeveljavenVnosIzjema.class,
+                () -> registracija.registriraj(new RegistracijaVnos("Tim", "Mali", null, "tim@test.si",
+                        "geslo1234", false, LocalDate.now().minusYears(10), "stars@gmial.com"), IP));
+        assertTrue(napaka.getMessage().contains("skrbnika"), napaka.getMessage());
+        assertTrue(uporabnikRepozitorij.findByUporabniskoImeIgnoreCase("tim@test.si").isEmpty());
+    }
+
+    /* Po placilu je prepozno: placan racun mora nastati, tudi ce bi seznam
+       zatipkanih domen med placilom postal strozji. */
+    @Test
+    void poPlaciluDomenaRacunaNeUstavi() {
+        assertTrue(registracija.registrirajPoPlacilu(igralec("Ana", "Novak", "ana@gmail.con"), "zgostitev")
+                .isPresent());
+    }
+
+    // ---------- Popravek naslova na koraku s kodo ----------
+
+    @Test
+    void popravekNaslovaZamenjaPrejsnjoRegistracijo() {
+        registracija.registriraj(igralec("Ana", "Novak", "aan@test.si"), IP);
+        String staraKoda = koda("aan@test.si");
+
+        registracija.registriraj(popravek("ana@test.si", " Aan@Test.si ", GESLO), IP);
+        em.flush();
+        em.clear();
+
+        assertTrue(uporabnikRepozitorij.findByUporabniskoIme("aan@test.si").isEmpty(),
+                "racun z napacnim naslovom ne caka na nocno ciscenje");
+        assertThrows(NeveljavenVnosIzjema.class,
+                () -> registracija.potrdiEposto(new PotrditevKodeVnos("aan@test.si", staraKoda)));
+        registracija.potrdiEposto(new PotrditevKodeVnos("ana@test.si", koda("ana@test.si")));
+        assertTrue(racun("ana@test.si").jeEmailPotrjen());
+    }
+
+    /* Naslov tuje registracije lahko navede kdorkoli, zato brez njenega gesla ne izgine;
+       nova registracija kljub temu nastane, odgovor pa neuspeha ne pove. */
+    @Test
+    void popravekBrezPravegaGeslaPrejsnjeNeIzbrise() {
+        registracija.registriraj(igralec("Ana", "Novak", "ana@test.si"), IP);
+
+        registracija.registriraj(popravek("bor@test.si", "ana@test.si", "drugo-geslo"), IP);
+        registracija.registriraj(popravek("cene@test.si", "ana@test.si", null), IP);
+
+        registracija.potrdiEposto(new PotrditevKodeVnos("ana@test.si", koda("ana@test.si")));
+        assertTrue(racun("ana@test.si").jeEmailPotrjen());
+        assertNotNull(racun("bor@test.si"));
+        assertNotNull(racun("cene@test.si"));
+    }
+
+    @Test
+    void popravekPotrjenegaZavrnjenegaInPlacanegaRacunaNeIzbrise() {
+        registracija.registriraj(igralec("Ana", "Novak", "potrjena@test.si"), IP);
+        registracija.potrdiEposto(new PotrditevKodeVnos("potrjena@test.si", koda("potrjena@test.si")));
+        registracija.registriraj(igralec("Bor", "Novak", "zavrnjen@test.si"), IP);
+        racun("zavrnjen@test.si").setStatus(StatusRacuna.ZAVRNJEN);
+        registracija.registriraj(igralec("Cene", "Novak", "placan@test.si"), IP);
+        Narocnina placana = new Narocnina(racun("placan@test.si"), Paket.PREMIUM);
+        placana.setStatus(StatusNarocnine.AKTIVNA);
+        narocninaRepozitorij.save(placana);
+        em.flush();
+
+        for (String prejsnji : List.of("potrjena@test.si", "zavrnjen@test.si", "placan@test.si")) {
+            registracija.registriraj(popravek("nov-" + prejsnji, prejsnji, GESLO), IP);
+            assertTrue(uporabnikRepozitorij.findByUporabniskoIme(prejsnji).isPresent(), prejsnji);
+        }
+    }
+
+    /* Zamenjava preveri geslo, zato ne sme biti obvoz okoli omejitve prijav. */
+    @Test
+    void zamenjaveSoOmejenePoIp() {
+        registracija.registriraj(igralec("Ana", "Novak", "aan@test.si"), IP);
+        for (int i = 0; i < RegistracijaStoritev.NA_IP_NA_URO_ZAMENJAVA; i++) {
+            omejevalnik.zabelezi("zamenjava-ip:" + IP);
+        }
+
+        registracija.registriraj(popravek("ana@test.si", "aan@test.si", GESLO), IP);
+
+        assertTrue(uporabnikRepozitorij.findByUporabniskoIme("aan@test.si").isPresent());
+        assertNotNull(racun("ana@test.si"), "popravljena registracija nastane tudi cez mejo");
+    }
+
+    private static RegistracijaVnos popravek(String email, String prejsnjiEmail, String prejsnjeGeslo) {
+        return new RegistracijaVnos("Ana", "Novak", null, email, GESLO, null, ODRASEL, null, null, null, null,
+                new PrejsnjaRegistracija(prejsnjiEmail, prejsnjeGeslo));
     }
 
     // ---------- Naslov, ki ze obstaja ----------
@@ -419,7 +526,8 @@ class RegistracijaTest {
 
     @Test
     void mlajsiOd15PotrebujeSkrbnikaInNjegovoKodo() {
-        LocalDate otrok = LocalDate.now().minusYears(12);
+        // ne "danes pred 12 leti": 1. januarja bi to pomenilo samo letnik, ki se ne poveze sam
+        LocalDate otrok = LocalDate.of(LocalDate.now().getYear() - 12, 6, 15);
         assertThrows(NeveljavenVnosIzjema.class, () -> registracija.registriraj(
                 new RegistracijaVnos("Tim", "Mali", null, "tim@test.si", "geslo1234", false, otrok, null), IP));
         assertThrows(NeveljavenVnosIzjema.class, () -> registracija.registriraj(
@@ -702,7 +810,7 @@ class RegistracijaTest {
     }
 
     private static RegistracijaVnos igralec(String ime, String priimek, String email) {
-        return new RegistracijaVnos(ime, priimek, null, email, "geslo1234", false, ODRASEL, null);
+        return new RegistracijaVnos(ime, priimek, null, email, GESLO, false, ODRASEL, null);
     }
 
     private IgralecJavniDto igralecVSifrantu(String ime, String priimek, LocalDate datumRojstva) {

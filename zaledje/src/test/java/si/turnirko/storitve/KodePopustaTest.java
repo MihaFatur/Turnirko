@@ -53,6 +53,7 @@ import si.turnirko.dto.PlacanaRegistracijaVnos;
 import si.turnirko.dto.PotrditevKodeVnos;
 import si.turnirko.dto.PotrditevOdgovorDto;
 import si.turnirko.dto.PotrditevRacunaVnos;
+import si.turnirko.dto.PrejsnjaRegistracija;
 import si.turnirko.dto.PreveriKodoVnos;
 import si.turnirko.dto.PreverjenaKodaDto;
 import si.turnirko.dto.RegistracijaVnos;
@@ -303,6 +304,24 @@ class KodePopustaTest {
                 "mesto je ena sama, drug naslov ga ne dobi");
     }
 
+    /* Napacen naslov, popravljen na koraku s kodo: mesto drzi registracija na DRUGEM
+       naslovu, zato ga mora sprostiti ze zamenjava in ne sele ciscenje cez 48 ur. */
+    @Test
+    void popravekNaslovaSprostiMestoKode() {
+        kode.ustvari(new KodaPopustaVnos("ENA-SAMA", null, VrstaKodePopusta.PREMIUM_MESECI, 3, null, null, null,
+                null, 1));
+        registrirajIgralca("Ana", "Novak", "aan@test.si", "ENA-SAMA");
+        em.flush();
+        em.clear();
+
+        registracija.registriraj(new RegistracijaVnos("Ana", "Novak", null, "ana@test.si", "geslo1234", false,
+                ODRASEL, null, "ENA-SAMA", null, null,
+                new PrejsnjaRegistracija("aan@test.si", "geslo1234")), IP);
+
+        assertEquals(1, kode.seznam().get(0).uporab());
+        assertEquals("ENA-SAMA", kode.kodaRacuna(racun("ana@test.si")).orElseThrow().getKoda());
+    }
+
     @Test
     void nepotrjenaRegistracijaVrneMestoKodiObCiscenju() {
         kode.ustvari(new KodaPopustaVnos("VRNI-MESTO", null, VrstaKodePopusta.PREMIUM_MESECI, 3, null, null, null,
@@ -419,6 +438,12 @@ class KodePopustaTest {
         // drugi nakup z isto kodo kupona ne ustvari znova
         placila.pripraviRegistracijo(placana("jan@test.si", "PRVI20", Paket.PREMIUM), IP);
         verify(stripe, times(1)).ustvariKupon("PRVI20", 20);
+    }
+
+    @Test
+    void zatipkanaDomenaSeUstaviPredPlacilom() {
+        assertTrue(zavrnitev(() -> placila.pripraviRegistracijo(placana("maja@gmail.con", null, Paket.PREMIUM), IP))
+                .contains("»gmail.com«"));
     }
 
     @Test

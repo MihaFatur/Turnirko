@@ -2,6 +2,7 @@
 import type { Blok, Clanek } from './tipi'
 import { Besedilo } from './Besedilo'
 import { Shema } from './sheme'
+import { VideoClanka } from './VideoPredvajalnik'
 
 /* ID razdelka v DOM-u: predpona loči predal od strani, kadar sta odprta
    hkrati (predal nad stranjo Pomoč), sicer bi skok na razdelek našel napačnega. */
@@ -114,14 +115,18 @@ function IzrisBloka({ blok, predpona }: { blok: Blok; predpona: string }) {
           </table>
         </div>
       )
+    case 'video':
+      return <VideoClanka stevilka={blok.video} />
   }
 }
 
 export function VsebinaClanka({ clanek, predpona }: { clanek: Clanek; predpona: string }) {
   return (
     <div className="pomoc-vsebina">
+      {/* Ključ s člankom: ob skoku na drug članek se video ustavi in ne teče naprej v
+          njegovem prvem bloku. */}
       {clanek.vsebina.map((blok, i) => (
-        <IzrisBloka key={i} blok={blok} predpona={predpona} />
+        <IzrisBloka key={`${clanek.id}-${i}`} blok={blok} predpona={predpona} />
       ))}
     </div>
   )

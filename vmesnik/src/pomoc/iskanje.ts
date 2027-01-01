@@ -4,6 +4,7 @@
    da klik pelje točno tja in ne na vrh dolgega članka. */
 import { besedeIskanja, zaIskanje } from '../pomozno/iskanje'
 import type { Blok, Clanek } from './tipi'
+import type { Video } from './videi'
 
 /* Besedilo brez oznak: **krepko** → krepko, [besedilo](cilj) → besedilo. */
 export function golBesedilo(besedilo: string): string {
@@ -27,6 +28,9 @@ function besediloBloka(blok: Blok): string {
       return blok.opis ?? ''
     case 'razdelek':
       return [blok.naslov, blok.kratko ?? ''].join(' ')
+    /* Video ima svoj odsek (`odsekVidea`), ker ni nujno, da ga bralec vidi. */
+    case 'video':
+      return ''
   }
 }
 
@@ -36,11 +40,30 @@ interface Odsek {
   /* Za odlomek pod zadetkom: gol, s šumniki. */
   izvirno: string
   utez: number
+  video?: boolean
+}
+
+/* »Video« ali »posnetek« najde članke z videom, »video žreb« pravega. Pri vsakem drugem
+   iskanju videi molčijo: naslov videa bi v odlomku izrinil razlago. */
+const BESEDE_VIDEA = ['video', 'videi', 'videa', 'videov', 'posnetek', 'posnetki', 'film', 'youtube']
+
+function isceVideo(besede: string[]): boolean {
+  return besede.some((b) => b.length > 2 && BESEDE_VIDEA.some((v) => v.startsWith(b)))
+}
+
+function odsekVidea(video: Video, razdelek?: string): Odsek {
+  return {
+    razdelek,
+    besedilo: zaIskanje([...BESEDE_VIDEA, video.naslov].join(' ')),
+    izvirno: `Video: ${video.naslov}`,
+    utez: 1,
+    video: true,
+  }
 }
 
 /* Teže: naslov članka največ, nato ključne besede (izrazi, ki jih v besedilu
    ni), naslov razdelka, povzetka, telo. */
-function odsekiClanka(clanek: Clanek): Odsek[] {
+function odsekiClanka(clanek: Clanek, videi: Video[]): Odsek[] {
   const odseki: Odsek[] = []
   const dodaj = (besedilo: string, utez: number, razdelek?: string) => {
     const gol = golBesedilo(besedilo)
@@ -55,6 +78,9 @@ function odsekiClanka(clanek: Clanek): Odsek[] {
       razdelek = blok.id
       dodaj(blok.naslov, 6, razdelek)
       if (blok.kratko) dodaj(blok.kratko, 4, razdelek)
+    } else if (blok.tip === 'video') {
+      const video = videi.find((v) => v.stevilka === blok.video)
+      if (video) odseki.push(odsekVidea(video, razdelek))
     } else {
       dodaj(besediloBloka(blok), 1, razdelek)
     }
@@ -80,12 +106,14 @@ function odlomekOkoli(izvirno: string, beseda: string): string {
   return (zacetek > 0 ? '… ' : '') + izvirno.slice(zacetek, konec).trim() + (konec < izvirno.length ? ' …' : '')
 }
 
-export function isciPomoc(clanki: Clanek[], iskanje: string): Zadetek[] {
+/* `videi`: tisti, ki jih bralec vidi (`vidniVidei`). Brez njih iskanje o videih molči. */
+export function isciPomoc(clanki: Clanek[], iskanje: string, videi: Video[] = []): Zadetek[] {
   const besede = besedeIskanja(iskanje)
   if (besede.length === 0) return []
+  const iskaniVidei = isceVideo(besede) ? videi : []
   const zadetki: Zadetek[] = []
   for (const clanek of clanki) {
-    const odseki = odsekiClanka(clanek)
+    const odseki = odsekiClanka(clanek, iskaniVidei)
     let tocke = 0
     let najboljsi: Odsek | undefined
     let vse = true
@@ -119,7 +147,8 @@ export function isciPomoc(clanki: Clanek[], iskanje: string): Zadetek[] {
     const prva = besede.find((b) => zaOdlomek?.besedilo.includes(b)) ?? besede[0]
     zadetki.push({
       clanek,
-      razdelek,
+      /* Kdor išče video, pride k njemu in ne v razdelek z največ zadetki. */
+      razdelek: zaOdlomek?.video ? zaOdlomek.razdelek : razdelek,
       odlomek: odlomekOkoli(zaOdlomek?.izvirno ?? golBesedilo(clanek.kratko), prva),
       tocke,
     })

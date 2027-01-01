@@ -1,5 +1,6 @@
-/* Ali prijavljeni sme uporabljati branje listkov (strežnik: ključ API, preizkus
-   samo za admina). Povezava »Branje listkov« se brez tega ne pokaže. */
+/* Ali prijavljeni sme uporabljati branje listkov. Pove strežnik: dokler je branje v
+   preizkusu, ga imata admin in organizator, ki mu ga admin vklopi na računu (V89).
+   Povezava »Branje listkov« se brez tega ne pokaže. */
 import { useQuery } from '@tanstack/react-query'
 
 import { branjeListkovApi } from '../api/zahteve'

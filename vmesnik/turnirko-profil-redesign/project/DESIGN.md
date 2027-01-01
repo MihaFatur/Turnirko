@@ -257,7 +257,9 @@ iz `../api/tipi`. Poizvedbe vedno prek `@tanstack/react-query`.
 1. **Glava strani** — masthead: logotip 24 px display 800 + navigacija 15 px
    Karla + kontekst desno mono, ločeno s `1px` in nato `3px` polno črto.
    Na namizju je glava lepljiva (ostane na zaslonu med drsenjem, neprosojna
-   papirna podlaga, brez sence — loči jo debela črta).
+   papirna podlaga, brez sence — loči jo debela črta). Pod 1024 px stoji
+   navigacija organizatorja in admina v svoji vrsti, levo pod logotipom;
+   predolgo ime se konča s tropičjem, navigacija nikoli ne teče čezenj.
 2. **Naslov strani** — nadnaslov 200 / naslov 800 v dveh vrsticah, levo;
    desno bodisi blok rezultata (polna modra) bodisi kolofon. Turnir odstopa (4f).
 3. **Kolofon** — 4–5 vrstic `oznaka mono ↔ vrednost mono`, ločenih s hairline.
@@ -996,6 +998,22 @@ Odločitev lastnika (predaja `design_handoff_zdaj_na_mizah`). Velja samo za ta b
 5. **Povzetek ob naslovu je Karla 17 px**, ne mono verzalke.
 
 Zelena miza pomeni poklicano tekmo, modra tekmo v igri. Organizatorjeve mize na strani Mize ostanejo črne.
+
+### 5o. Izjema: izobraževalni videi (december 2026)
+
+Naročilo lastnika (29. 12. 2026): videi z YouTuba na strani Pomoč, v njenih člankih in v povabilu na
+nadzorni plošči. Pravila vsebine so v `docs/pravila/pomoc.md`.
+
+1. **Naslovnica je narisana** (`.video-naslovnica`), ne sličica z YouTuba: naslovna kartica, s katero se
+   film začne. Razmerje 16 : 9, rob 1 px, pod znamko črta 3 px, naslov v display 800 do 80 px. Mere
+   so v `cqw`, zato je enaka na vsaki širini; pod 560 px ostanejo naslov, dolžina in gumb.
+2. **Predvajanje je beseda »Predvajaj«** na modrem gumbu, brez ikone in brez trikotnika čez sliko.
+   Klikljiva je vsa naslovnica.
+3. **Naslovnica je samo za uvod.** Kratki videi so vrstice s tanko črto (številka display 300 v modri, naslov,
+   opis, dolžina, »Predvajaj«), ne mreža kartic; video se odpre pod vrstico. V članku stoji ena vrstica z
+   modrim levim robom 4 px, kot »Naslednje« na nadzorni plošči.
+4. **Okvir YouTuba** ima rob 1 px in zasede mesto naslovnice, zato se ob kliku nič ne premakne. Njegovih
+   barv, ikon in zaobljenih gumbov ne določamo mi; okoli njega zato ne dodajaj svojih.
 
 ---
 

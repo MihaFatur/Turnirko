@@ -227,6 +227,12 @@ in zaledje z `TURNIRKO_STRIPE_TAJNI_KLJUC`, `TURNIRKO_STRIPE_WEBHOOK_SKRIVNOST` 
 - [ ] **Podpora klubu**: organizator kluba, ki ga podpira 10 plačnikov, pri prvem nakupu ali nadgradnji
       paketa dobi kupon (`once`); preveri znesek na Checkoutu in na računu v Moj Računu ter da obnova
       poteka po polni ceni (popusta ob obnovi namenoma ni).
+- [ ] **Ponudba po izteku preizkusa Premium** (V90, 30. 12. 2026): računu s potekajočim preizkusom
+      nastavi `trenutno_obdobje_do` v preteklost, počakaj na uro in kupi Premium s strani Naročnina.
+      Checkout mora pokazati 10 % manj (letno 17,99 €) in redno ceno obnove, račun v Moj Računu znižan
+      znesek; odprta stran plačila se po roku ponudbe zapre. Stripe je po besedah lastnika
+      (30. 12. 2026) že v živo: ceno na Checkoutu lahko preveriš tudi v živem načinu brez plačila
+      (stran odpri in zapri), račun v Moj Računu pa ob prvem pravem nakupu s ponudbo.
 - [ ] Preklic Navijača: družinski Premium igralca preneha, osebni koledar vrne 403, potisna obvestila
       prenehajo (podatki ostanejo za obnovo).
 - [ ] **Potisna obvestila**: ustvari par ključev (`java -cp target/classes si.turnirko.pomozno.VapidKljuci`),

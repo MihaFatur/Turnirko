@@ -100,6 +100,84 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+describe('zatipkana e-pošta', () => {
+  async function izpolni(email: string) {
+    await vpisi('input[type=date]', '1996-03-15')
+    await vpisi('input[type=password]', 'geslo1234')
+    await vpisi('input[type=email]', email)
+  }
+
+  const zapustiPolje = () =>
+    act(async () => {
+      vsebnik.querySelector('input[type=email]')!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    })
+
+  it('med tipkanjem molči, ob izhodu iz polja napako pove in jo popravi z enim klikom', async () => {
+    await izpolni('tim@gmail.con')
+    expect(vsebnik.querySelector('[role=alert]')).toBeNull()
+    await zapustiPolje()
+    expect(vsebnik.querySelector('[role=alert]')!.textContent).toContain('»gmail.con« namesto »gmail.com«')
+    await klikni('Popravi v gmail.com')
+    expect((vsebnik.querySelector('input[type=email]') as HTMLInputElement).value).toBe('tim@gmail.com')
+    expect(vsebnik.querySelector('[role=alert]')).toBeNull()
+    await klikni('Naprej')
+    expect(vsebnik.textContent).toContain('Najden en zapis')
+  })
+
+  it('Naprej z zatipkanim naslovom ostane na koraku in pove razlog', async () => {
+    await izpolni('tim@gmail.co')
+    await klikni('Naprej')
+    expect(vsebnik.textContent).not.toContain('Najden en zapis')
+    expect(vsebnik.querySelector('[role=alert]')!.textContent).toContain('»gmail.co« namesto »gmail.com«')
+  })
+})
+
+describe('popravek naslova na koraku s kodo', () => {
+  const steviloRegistracij = () =>
+    vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/auth/registracija')).length
+  const polje = (selektor: string) => vsebnik.querySelector(selektor) as HTMLInputElement
+
+  async function doKode() {
+    await doZapisa()
+    await klikni('To sem jaz')
+    await oddaj()
+    expect(vsebnik.textContent).toContain('Kodo smo poslali na tim@primer.test.')
+  }
+
+  it('vrne na e-pošto, ohrani vpisano in nova registracija zamenja staro', async () => {
+    await doKode()
+    expect(poslano!.prejsnja).toBeNull()
+    await klikni('Napačen naslov? Popravi')
+    expect(polje('input[type=email]').value).toBe('tim@primer.test')
+    expect(document.activeElement).toBe(polje('input[type=email]'))
+    expect(polje('input[type=password]').value).toBe('geslo1234')
+    expect(polje('input[type=date]').value).toBe('1996-03-15')
+
+    await vpisi('input[type=email]', 'tim@pravi.test')
+    await klikni('Naprej')
+    await klikni('Naprej')
+    expect(polje('input[type=checkbox]').checked).toBe(true)
+    await klikni('Ustvari račun')
+    expect(poslano).toMatchObject({
+      email: 'tim@pravi.test',
+      niMojZapis: false,
+      prejsnja: { email: 'tim@primer.test', geslo: 'geslo1234' },
+    })
+    expect(vsebnik.textContent).toContain('Kodo smo poslali na tim@pravi.test.')
+    expect(steviloRegistracij()).toBe(2)
+  })
+
+  it('brez spremembe se vrne na kodo in nove ne pošlje', async () => {
+    await doKode()
+    await klikni('Napačen naslov? Popravi')
+    await klikni('Naprej')
+    await klikni('Naprej')
+    await klikni('Ustvari račun')
+    expect(vsebnik.textContent).toContain('Kodo smo poslali na tim@primer.test.')
+    expect(steviloRegistracij()).toBe(1)
+  })
+})
+
 describe('odločitev o najdenem zapisu', () => {
   it('»Ni moj zapis« gre na strežnik', async () => {
     await doZapisa()

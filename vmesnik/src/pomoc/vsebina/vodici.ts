@@ -11,6 +11,7 @@ export const VODICI: Clanek[] = [
     kljucne: ['prvi turnir', 'začetek', 'postopek', 'kako začnem'],
     shemaNamiga: 'potek-turnirja',
     vsebina: [
+      { tip: 'video', video: 0 },
       { tip: 'shema', shema: 'potek-turnirja', opis: 'Turnir v štirih delih: priprava, žreb, igra, zaključek.' },
       { tip: 'razdelek', id: 'priprava', naslov: 'Priprava (dnevi pred turnirjem)' },
       {
@@ -59,6 +60,7 @@ export const VODICI: Clanek[] = [
     shemaNamiga: 'listki-a4',
     vsebina: [
       { tip: 'razdelek', id: 'pred', naslov: 'Pred začetkom' },
+      { tip: 'video', video: 5 },
       {
         tip: 'koraki',
         postavke: [
@@ -70,6 +72,7 @@ export const VODICI: Clanek[] = [
       },
       { tip: 'shema', shema: 'listki-a4', opis: 'Šest listkov na list A4, črtkane črte za rez.' },
       { tip: 'razdelek', id: 'med', naslov: 'Med igro' },
+      { tip: 'video', video: 6 },
       {
         tip: 'koraki',
         postavke: [
@@ -80,6 +83,7 @@ export const VODICI: Clanek[] = [
         ],
       },
       { tip: 'razdelek', id: 'po', naslov: 'Ob koncu' },
+      { tip: 'video', video: 7 },
       {
         tip: 'koraki',
         postavke: [

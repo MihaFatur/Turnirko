@@ -20,6 +20,19 @@ public interface NarocninaRepozitorij extends JpaRepository<Narocnina, Long> {
     /* Preizkusi, ki obvestila o koncu se niso dobili (PreizkusPremiumStoritev). */
     List<Narocnina> findByStatusAndOpomnikPoslanObIsNull(StatusNarocnine status);
 
+    /* Preizkusi, ki so potekli po `od` in izteka se nismo obdelali (PonudbaPoPreizkusuStoritev). */
+    @Query("""
+            select n from Narocnina n
+              join fetch n.uporabnik
+            where n.paket = si.turnirko.modeli.Paket.PREMIUM
+              and n.status = si.turnirko.modeli.StatusNarocnine.PREIZKUS
+              and n.iztekObvescenOb is null
+              and n.trenutnoObdobjeDo > :od
+              and n.trenutnoObdobjeDo <= :zdaj
+            order by n.id
+            """)
+    List<Narocnina> najdiPotekleBrezObvestila(LocalDateTime od, LocalDateTime zdaj);
+
     /* Koliko igralcev Premium ZDAJ placuje - stetje v bazi namesto nalaganja
        vseh narocnin (oglas ga vprasa ob vsakem prikazu). Stejeta samo stanji
        placnika, po merilu Narocnina.jeVeljavna: AKTIVNA vedno, PREKLICANA do

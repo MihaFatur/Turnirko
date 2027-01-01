@@ -170,6 +170,14 @@
     polja za kodo nima (`allow_promotion_codes` ni vklopljen in naših kod Stripe ne pozna);
     vmesnik polje kaže samo, ko je `NarocninaDto.status === null` (račun brez vrstice), po
     uspehu pa razveljavi vse poizvedbe, ker paket odpre še spremljanje, koledar in družino.
+  - **Popust po izteku preizkusa Premium** (V90, 30. 12. 2026,
+    `PonudbaPoPreizkusuStoritev.zaNakup`) ni koda iz `koda_popusta`, ampak ponudba na vrstici
+    naročnine: 10 % na prvo plačilo (kupon `once`), 24 ur. Dobi ga **vsak nakup Premium tega
+    računa**, tudi iz oglasa brez kode. `NadgradnjaVnos.koda` pove, da je stran pokazala
+    znižano ceno: če je ponudba medtem potekla, se nakup zavrne z razlago, namesto da bi Stripe
+    pokazal višjo ceno. Seja Checkouta dobi `expires_at` = rok ponudbe (Stripe dovoli od 30 min
+    do 24 h), sicer bi odprta stran plačila popust držala še en dan. `cena_ob_sklenitvi` ostane
+    redna cena (obnova). **Proti Stripu še ni preverjeno** (`docs/NAROCNINE-V-ZIVO.md`).
   - Ni pokrito: koda `ODSTOTEK` pri nadgradnji, vnos kode pri igralcu in organizatorju ter
     opomnik ob koncu organizatorskega paketa brez plačila (obvestilo o koncu preizkusa
     navaja ceno Premium, zato `posljiOpomnike` organizatorja preskoči). Testi:

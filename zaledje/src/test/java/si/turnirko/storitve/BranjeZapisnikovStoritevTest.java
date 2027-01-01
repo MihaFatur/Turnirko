@@ -103,6 +103,7 @@ class BranjeZapisnikovStoritevTest extends IntegracijskiTest {
     }
 
     @Autowired BranjeZapisnikovStoritev storitev;
+    @Autowired DostopDoBranja dostop;
     @Autowired NatisZapisnikovStoritev natisi;
     @Autowired TestniBralnik bralnik;
     @Autowired SkrivnostListka skrivnost;
@@ -117,14 +118,14 @@ class BranjeZapisnikovStoritevTest extends IntegracijskiTest {
 
     @BeforeEach
     void pripravi() {
-        storitev.nastaviSamoAdmin(false);
+        dostop.nastaviSamoAdmin(false);
         organizator = racun("org-zapisnik-" + System.nanoTime() + "@test", Vloga.ORGANIZATOR);
         prijava(organizator);
     }
 
     @AfterEach
     void pocisti() {
-        storitev.nastaviSamoAdmin(true);
+        dostop.nastaviSamoAdmin(true);
         SecurityContextHolder.clearContext();
     }
 
@@ -439,6 +440,20 @@ class BranjeZapisnikovStoritevTest extends IntegracijskiTest {
         BranjeZapisnikaDto b = storitev.sprejmi(fotografija(), "kljuc-zapisnika-1", true);
         assertEquals(a.id(), b.id());
         pocakaj(a.id());
+    }
+
+    /* V89: dokler je branje v preizkusu, ga organizatorju odpre vklop na racunu (isti
+       kot za listke). */
+    @Test
+    void vPreizkusuBereSamoOrganizatorZVklopomNaRacunu() {
+        dostop.nastaviSamoAdmin(true);
+        assertFalse(storitev.stanje().omogoceno());
+        assertThrows(si.turnirko.izjeme.PrepovedanoIzjema.class, () -> storitev.seznam());
+
+        organizator.setBranjeListkov(true);
+        uporabniki.save(organizator);
+        assertTrue(storitev.stanje().omogoceno());
+        assertTrue(storitev.seznam().isEmpty());
     }
 
     @Test

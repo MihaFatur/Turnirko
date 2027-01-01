@@ -50,7 +50,17 @@ export const ADMIN: Clanek[] = [
     samoAdmin: true,
     kratko:
       'Zgoraj nabiralnik računov, ki čakajo nate (organizator za potrditev, igralec brez samodejne povezave). Spodaj kartoteka vseh računov z dejanji: poveži z igralcem, izklopi, nastavi geslo, izbriši.',
-    kljucne: ['računi', 'dostopi', 'potrdi organizatorja', 'nabiralnik', 'poveži z igralcem', 'geslo', 'kartoteka'],
+    kljucne: [
+      'računi',
+      'dostopi',
+      'potrdi organizatorja',
+      'nabiralnik',
+      'poveži z igralcem',
+      'geslo',
+      'kartoteka',
+      'branje listkov',
+      'preizkus',
+    ],
     shemaNamiga: 'nabiralnik',
     vsebina: [
       { tip: 'kje', pot: ['Dostopi'] },
@@ -64,7 +74,7 @@ export const ADMIN: Clanek[] = [
       {
         tip: 'seznam',
         postavke: [
-          '**Potrdi organizatorja** — račun dobi organizatorske pravice. Preveri klub: organizator s klubom ureja tudi tekmovanja kolegov iz kluba.',
+          '**Potrdi organizatorja** — račun dobi organizatorske pravice, organizator pa e-pošto, da je potrjen. Preveri klub: organizator s klubom ureja tudi tekmovanja kolegov iz kluba.',
           '**Poveži z igralcem** — račun igralca, ki ga aplikacija ni povezala sama (drugačno ime, ni datuma rojstva). Izberi pravi zapis v registru.',
           '**Zavrni** — zahteva izgine iz nabiralnika.',
         ],
@@ -73,15 +83,31 @@ export const ADMIN: Clanek[] = [
       {
         tip: 'odstavek',
         besedilo:
-          'Vsi računi z iskalnikom. Karton računa pokaže vlogo, paket, povezavo z igralcem in dnevnik. Dejanja: **Razveži**, **Izklopi**/**Vklopi**, **Nastavi geslo** (geslo se pokaže enkrat — izroči ga lastniku) in **Izbriši**.',
+          'Vsi računi z iskalnikom. Karton računa pokaže vlogo, paket, povezavo z igralcem in dnevnik. Dejanja: **Razveži**, **Izklopi**/**Vklopi**, **Nastavi geslo** (geslo se pokaže enkrat — izroči ga lastniku) in **Izbriši**; pri organizatorju še stikalo **Branje listkov**.',
       },
       {
         tip: 'nasvet',
         besedilo:
           'Račun, ki še čaka na kodo (potrditev e-naslova ali kodo skrbnika pri mladoletnem), je označen »čaka kodo«. Če lastnik kode ne vpiše, se račun po 48 urah izbriše sam.',
       },
+      { tip: 'razdelek', id: 'branje-listkov', naslov: 'Branje listkov po računih' },
+      {
+        tip: 'odstavek',
+        besedilo:
+          'Branje sodniških listkov in ligaških zapisnikov s fotografije je v preizkusu, zato ga organizator brez tebe nima. Odpreš ga v kartoteki: klikni račun organizatorja in v kartonu vklopi **Branje listkov**. Velja samo za tekmovanja, ki jih ureja ta račun.',
+      },
+      {
+        tip: 'seznam',
+        postavke: [
+          '**Vklop** velja takoj, tudi sredi turnirja. Organizator povezavo **Branje listkov** vidi, ko znova naloži stran.',
+          '**Izklop** vpraša za potrditev in velja takoj. Ustavi tudi sodnike, ki na turnirjih tega računa slikajo listke: stran jim pove, naj listek oddajo na pultu. Če turnir ureja še kdo z vklopljenim branjem, sodniki slikajo naprej.',
+          'Vpisani izidi ostanejo, ročni vnos deluje naprej. Listke, ki so čakali na potrditev, lahko potrdiš ti na strani **Branje listkov** turnirja.',
+          'Ob ponovnem vklopu organizator **Sodniki slikajo listke** vklopi znova.',
+          'Dnevnik v kartonu pove, kdaj je bilo branje vklopljeno ali izklopljeno in na katerih turnirjih sodniki ne slikajo več.',
+        ],
+      },
     ],
-    povezani: ['admin-kode', 'admin-organizatorji'],
+    povezani: ['admin-kode', 'admin-organizatorji', 'branje-listkov'],
   },
   {
     id: 'admin-kode',

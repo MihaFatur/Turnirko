@@ -53,6 +53,8 @@ public record RacunIgralcaDto(
         String razlogCakanja,
         // oseba je najdeni zapis ob registraciji zavrnila: karton igralca ne izbere vnaprej
         boolean niMojZapis,
+        // samo organizator: administrator mu je odprl branje listkov s fotografije (V89)
+        boolean branjeListkov,
         // zadnja prijava (prva overjena zahteva po 30 min mirovanja), prazno = nikoli
         LocalDateTime zadnjaPrijava,
         int prijavNaZadnjih30Dni,
@@ -88,6 +90,7 @@ public record RacunIgralcaDto(
                 predlogi,
                 razlogCakanja,
                 u.isNiMojZapis(),
+                u.isBranjeListkov(),
                 prijave == null ? null : prijave.zadnja(),
                 prijave == null ? 0 : prijave.vZadnjih30Dneh(),
                 poraba,

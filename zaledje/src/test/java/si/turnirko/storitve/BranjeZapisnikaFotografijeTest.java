@@ -56,6 +56,7 @@ import si.turnirko.repozitoriji.UporabnikRepozitorij;
 class BranjeZapisnikaFotografijeTest extends IntegracijskiTest {
 
     @Autowired BranjeZapisnikovStoritev storitev;
+    @Autowired DostopDoBranja dostop;
     @Autowired NatisZapisnikovStoritev natisi;
     @Autowired LigaStoritev ligaStoritev;
     @Autowired SrecanjeStoritev srecanjeStoritev;
@@ -72,12 +73,12 @@ class BranjeZapisnikaFotografijeTest extends IntegracijskiTest {
 
     @BeforeEach
     void pripravi() {
-        storitev.nastaviSamoAdmin(false);
+        dostop.nastaviSamoAdmin(false);
     }
 
     @AfterEach
     void pocisti() {
-        storitev.nastaviSamoAdmin(true);
+        dostop.nastaviSamoAdmin(true);
         SecurityContextHolder.clearContext();
     }
 

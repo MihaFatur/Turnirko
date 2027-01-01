@@ -90,6 +90,8 @@ class SodniskaBranjaStoritevTest extends IntegracijskiTest {
 
     @Autowired SodniskaBranjaStoritev sodnik;
     @Autowired BranjeListkovStoritev organizator;
+    @Autowired DostopDoBranja dostop;
+    @Autowired RacuniStoritev racuni;
     @Autowired BranjeListkovStoritevTest.TestniBralnik bralnik;
     @Autowired SkrivnostListka skrivnost;
     @Autowired BranjeListkaRepozitorij branjaRepozitorij;
@@ -117,7 +119,7 @@ class SodniskaBranjaStoritevTest extends IntegracijskiTest {
 
     @AfterEach
     void pocisti() {
-        organizator.nastaviSamoAdmin(true);
+        dostop.nastaviSamoAdmin(true);
         omejevalnik.pocistiVse();
         SecurityContextHolder.clearContext();
     }
@@ -311,7 +313,7 @@ class SodniskaBranjaStoritevTest extends IntegracijskiTest {
         Turnir turnir = turnirRepozitorij.findById(idTurnirja()).orElseThrow();
         turnir.setUstvaril(lastnik);
         turnirRepozitorij.save(turnir);
-        organizator.nastaviSamoAdmin(false);
+        dostop.nastaviSamoAdmin(false);
 
         prijava("tujec-sodniki@test", "ROLE_ORGANIZATOR");
         assertThrows(PrepovedanoIzjema.class, () -> organizator.nastaviSodnike(idTurnirja(), null));
@@ -320,6 +322,39 @@ class SodniskaBranjaStoritevTest extends IntegracijskiTest {
         assertEquals(SodniskaPotrditev.PREDPREGLED,
                 organizator.nastaviSodnike(idTurnirja(), SodniskaPotrditev.PREDPREGLED));
         assertNull(organizator.nastaviSodnike(idTurnirja(), null));
+    }
+
+    /* V89: admin sredi turnirja izklopi branje na racunu organizatorja. Sodnik izida,
+       ki ga je bralnik ze prebral, ne potrdi vec in novega listka ne poslje; po
+       ponovnem vklopu slikanje znova odpre organizator, ne admin. */
+    @Test
+    void izklopBranjaNaRacunuUstaviTudiSodnike() throws IOException {
+        Uporabnik lastnik = racun("lastnik-izklop@test", Vloga.ORGANIZATOR);
+        Turnir turnir = turnirRepozitorij.findById(idTurnirja()).orElseThrow();
+        turnir.setUstvaril(lastnik);
+        turnirRepozitorij.save(turnir);
+        racuni.nastaviBranjeListkov(lastnik.getId(), true);
+        bralnik.naslednji = prepis(new int[][] {{11, 7}, {11, 9}, {11, 5}}, 3, 0, null);
+        byte[] listek = fotografija(skrivnost.vsebinaQr(tekma.getId()));
+        SodnikPoslanoDto poslano = sodnik.sprejmi(listek, null, NASLOV);
+        organizator.obdelaj(poslano.idBranja());
+
+        racuni.nastaviBranjeListkov(lastnik.getId(), false);
+
+        SodniskaPotrditevVnos potrditev = new SodniskaPotrditevVnos(poslano.zeton(),
+                vnos(3, 0, new int[][] {{11, 7}, {11, 9}, {11, 5}}), null);
+        assertEquals(SodniskaBranjaStoritev.IZKLOPLJENO, assertThrows(DomenskaIzjema.class,
+                () -> sodnik.potrdi(poslano.idBranja(), potrditev, NASLOV)).getMessage());
+        assertEquals(SodniskaBranjaStoritev.IZKLOPLJENO, assertThrows(DomenskaIzjema.class,
+                () -> sodnik.sprejmi(listek, null, NASLOV)).getMessage());
+        assertEquals(StatusTekme.PRIPRAVLJENA, tekmaRepozitorij.findById(tekma.getId()).orElseThrow().getStatus());
+
+        racuni.nastaviBranjeListkov(lastnik.getId(), true);
+        assertThrows(DomenskaIzjema.class, () -> sodnik.sprejmi(listek, null, NASLOV));
+        prijava("lastnik-izklop@test", "ROLE_ORGANIZATOR");
+        organizator.nastaviSodnike(idTurnirja(), SodniskaPotrditev.VELJA_TAKOJ);
+        SecurityContextHolder.clearContext();
+        assertEquals(StanjeBranja.POTRJENO, sodnik.potrdi(poslano.idBranja(), potrditev, NASLOV).stanje());
     }
 
     @Test

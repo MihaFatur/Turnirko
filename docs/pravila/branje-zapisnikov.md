@@ -104,9 +104,14 @@
 - Samodejni zapis: `samodejno` (izbira na strani ob nalaganju) + zanesljivo + srečanje ni
   vpisano. Neuspel zapis (npr. igralec ni več v kadru) ostane v pregledu z `opomba`.
 - Dvojniki: novo prebrano branje istega srečanja zapre starejša odprta; zapis zapre ostala.
-- Branje vidi samo, kdor ga je naložil, in admin. Isto stikalo kot listki
-  (`turnirko.branje-listkov.samo-admin`). Fotografija 30 dni od nalaganja (nočno opravilo),
-  vrstica ostane; ob zagonu se branja v vrsti označijo kot napaka.
+- Branje vidi samo, kdor ga je naložil, in admin. Kdo sme brati, pove isto pravilo kot pri
+  listkih (`DostopDoBranja`: `samo-admin` ali vklop na računu organizatorja, V89;
+  `branje-listkov.md`, »Dostop, hramba, merilo«). Vklop na računu odpre oboje hkrati, po
+  izklopu odprta branja vidi samo še admin. Tisk za bralnik (`POST /zapisniki/natis`) ni
+  branje in preveri samo lastništvo; povezava »Zapisniki kola« je v vmesniku skrita skupaj z
+  branjem.
+- Fotografija 30 dni od nalaganja (nočno opravilo), vrstica ostane; ob zagonu se branja v
+  vrsti označijo kot napaka.
 - **Učenje**: števke gredo v `stevka_listka` (tretji vir `id_branje_zapisnika`) samo iz
   zapisnikov, ki jih je **potrdil organizator** (samodejni zapis bi mrežo učil na njenem
   branju); popravljena celica je močna oznaka; štejejo med »števke iz dvorane«.

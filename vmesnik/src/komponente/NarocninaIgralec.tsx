@@ -30,7 +30,8 @@ import {
   type NarocninaDto,
 } from '../api/tipi'
 import { useAvtentikacija } from '../avtentikacija/AvtentikacijaKontekst'
-import { danesIso, dniMed, oblikujCeno, oblikujDatum, sklonDni } from '../pomozno/oblikovanje'
+import { prvoPlacilo } from '../pomozno/kodePopusta'
+import { danesIso, dniMed, oblikujCeno, oblikujDatum, oblikujUro, sklonDni } from '../pomozno/oblikovanje'
 import { zabelezi } from '../pomozno/statistika'
 import { useTelefon } from '../pomozno/telefon'
 import { NapakaPoizvedbe } from './NapakaPoizvedbe'
@@ -93,10 +94,13 @@ const PREDNOSTI: { ime: string; opis: string; pot: string; cilj: string }[] = [
 
 const imeCiklusa = (c: CiklusPlacila) => (c === 'LETNO' ? 'Letno' : 'Mesečno')
 const enota = (c: CiklusPlacila) => (c === 'LETNO' ? ' / leto' : ' / mesec')
+const prvoObdobje = (c: CiklusPlacila) => (c === 'LETNO' ? 'prvo leto' : 'prvi mesec')
 const stevilka = (i: number) => String(i + 1).padStart(2, '0')
 
+/* Brez zneska plačila: `cena` je cena obnove, prvo plačilo pa je lahko znižano. */
 const uspehPoVrnitvi = (n: NarocninaDto) =>
-  `Stripe je potrdil plačilo ${oblikujCeno(n.cena ?? 0)}. Premium je vklopljen.`
+  'Plačilo je potrjeno, Premium je vklopljen.'
+  + (n.obdobjeDo && n.cena !== null ? ` Obnova ${oblikujDatum(n.obdobjeDo)}: ${oblikujCeno(n.cena)}.` : '')
 
 /* Nalaga naročnino in obravnava vrnitev s Stripe Checkouta (useVrnitevSPlacila);
    sam pogled je ločen, da ima vedno podatke (brez preverjanj na vsakem koraku). */
@@ -140,6 +144,9 @@ function PogledNarocnine({
      ne sme pokazati ponudbe nakupa (nova naročnina ob stari, ki jo Stripe še
      ponavlja, bi pomenila dvojno zaračunavanje) - pokaže, kaj popraviti. */
   const placiloNiUspelo = n.status === 'ZAPADLA' && n.upravljiva
+  /* Popust po izteku preizkusa: koda je vezana na račun in pride z naročnino, zato je ni
+     treba vpisati. Velja za prvo plačilo, obnova je po redni ceni. */
+  const ponudba = jeFree && !placiloNiUspelo ? n.ponudba : null
 
   const ciklus: CiklusPlacila = n.ciklus ?? 'MESECNO'
   const preklopNa = jePremium ? n.naslednjiCiklus : null
@@ -158,6 +165,8 @@ function PogledNarocnine({
   const dvanajstMesecno = cene.MESECNO * 12
   const prihranek = oblikujCeno(dvanajstMesecno - cene.LETNO)
   const prihranekOdstotki = prihranekLetnoOdstotki(cene.MESECNO, cene.LETNO)
+  /* Kar bo oseba plačala zdaj; brez ponudbe je to redna cena. */
+  const cenaNakupa = ponudba ? prvoPlacilo(cene[izbran], ponudba.odstotek) : cene[izbran]
 
   // ---------- Obdobje ----------
 
@@ -224,13 +233,17 @@ function PogledNarocnine({
 
   const nadgradi = useMutation({
     mutationFn: () => {
-      zabelezi('premium-nakup-zacetek', { ciklus: izbran, preizkus: jePreizkus })
-      return placilaApi.nadgradnja({ paket: 'PREMIUM', ciklus: izbran })
+      zabelezi('premium-nakup-zacetek', { ciklus: izbran, preizkus: jePreizkus, ponudba: !!ponudba })
+      return placilaApi.nadgradnja({ paket: 'PREMIUM', ciklus: izbran, koda: ponudba?.koda ?? null })
     },
     onSuccess: (seja) => {
       window.location.href = seja.url
     },
-    onError: naNapako,
+    onError: (e) => {
+      naNapako(e)
+      // ponudba je lahko medtem potekla: stran mora pokazati ceno, ki zdaj velja
+      if (ponudba) void odjemalec.invalidateQueries({ queryKey: ['narocnina'] })
+    },
   })
 
   const portal = useMutation({
@@ -272,7 +285,14 @@ function PogledNarocnine({
                 + 'ostanejo. Če Premium kupiš zdaj, plačano obdobje začne teči takoj.',
               uspeh: false,
             }
-          : null)
+          : ponudba
+            ? {
+                besedilo:
+                  `Koda ${ponudba.koda} je upoštevana: ${ponudba.odstotek} % popusta na prvo plačilo. `
+                  + `Velja do ${oblikujDatum(ponudba.veljaDo.slice(0, 10))} ob ${oblikujUro(ponudba.veljaDo)}.`,
+                uspeh: true,
+              }
+            : null)
 
   const prikaziPreklop = jePremium && !preklopNa && izbran !== ciklus
 
@@ -295,7 +315,7 @@ function PogledNarocnine({
   const trakCena = placiloNiUspelo
     ? 'Neplačano'
     : jeFree
-    ? oblikujCeno(cene[izbran]) + enota(izbran)
+    ? oblikujCeno(cenaNakupa) + (ponudba ? ` / ${prvoObdobje(izbran)}` : enota(izbran))
     : jePreklicana
       ? 'Brez obnove'
       : oblikujCeno(cene[ciklus]) + enota(ciklus)
@@ -306,7 +326,7 @@ function PogledNarocnine({
     ? [
         { oznaka: 'Paket', vrednost: placiloNiUspelo ? 'Neplačano' : jePreizkus ? 'Preizkus' : 'Free' },
         { oznaka: 'Plačevanje', vrednost: imeCiklusa(izbran) },
-        { oznaka: 'Cena', vrednost: oblikujCeno(cene[izbran]) },
+        { oznaka: ponudba ? 'Prvo plačilo' : 'Cena', vrednost: oblikujCeno(cenaNakupa) },
       ]
     : [
         { oznaka: 'Paket', vrednost: 'Premium' },
@@ -362,7 +382,9 @@ function PogledNarocnine({
   const cenaMlajsi = izbran === 'MESECNO' ? CENA_PREMIUM_MESECNO.mlajsi : CENA_PREMIUM_LETNO.mlajsi
   const cenaStarejsi = izbran === 'MESECNO' ? CENA_PREMIUM_MESECNO.starejsi : CENA_PREMIUM_LETNO.starejsi
   const enotaCene = izbran === 'MESECNO' ? 'na mesec' : 'na leto'
-  const pojasniloCene = starejsi
+  const pojasniloCene = ponudba
+    ? `Prvo plačilo ${oblikujCeno(cenaNakupa)}, nato ${oblikujCeno(cene[izbran])} ${enotaCene}. Preklic kadarkoli.`
+    : starejsi
     ? `Cena od 21. leta naprej; mlajši plačajo ${oblikujCeno(cenaMlajsi)} ${enotaCene}. Preklic kadarkoli.`
     : `Cena do 21. leta; nato ${oblikujCeno(cenaStarejsi)} ${enotaCene}. Preklic kadarkoli.`
 
@@ -559,8 +581,13 @@ function PogledNarocnine({
                     </div>
                     <div className="registracija__stolp registracija__stolp--izbran narocnina__stolp">
                       <span className="registracija__stolp-ime">Premium</span>
-                      <span className="registracija__stolp-cena">{oblikujCeno(cene[izbran])}</span>
-                      <span className="registracija__stolp-enota">{izbran === 'MESECNO' ? 'Na mesec' : 'Na leto'}</span>
+                      <span className="registracija__stolp-cena">{oblikujCeno(cenaNakupa)}</span>
+                      <span className="registracija__stolp-enota">
+                        {/* »1. mesec« in ne »prvi mesec«: stolpec na telefonu daljšega napisa ne sprejme */}
+                        {ponudba
+                          ? izbran === 'MESECNO' ? '1. mesec' : '1. leto'
+                          : izbran === 'MESECNO' ? 'Na mesec' : 'Na leto'}
+                      </span>
                       <span className="registracija__stolp-oznaka registracija__stolp-oznaka--izbran">Izbrano</span>
                     </div>
                   </div>
@@ -754,7 +781,7 @@ function PogledNarocnine({
               >
                 {nadgradi.isPending
                   ? 'Preusmerjam na plačilo …'
-                  : `${jePreizkus ? 'Kupi Premium' : 'Nadgradi na Premium'} · ${oblikujCeno(cene[izbran])}`}
+                  : `${jePreizkus ? 'Kupi Premium' : 'Nadgradi na Premium'} · ${oblikujCeno(cenaNakupa)}`}
               </button>
             ) : (
               <button

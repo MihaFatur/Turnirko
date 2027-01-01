@@ -38,7 +38,9 @@ import {
   type CiklusPlacila,
   type Paket,
   type PreverjenaKodaDto,
+  type RegistracijaVnos,
 } from '../api/tipi'
+import { napakaEposte } from '../pomozno/eposta'
 import { mesecev, opisUgodnosti, prvoPlacilo } from '../pomozno/kodePopusta'
 import { jeStarejsiOd21ZaCeno, ligaVTozilniku, oblikujCeno, oblikujDatum } from '../pomozno/oblikovanje'
 import { shraniStanjePlacila, type ShranjenoStanjePlacila } from '../pomozno/registracijaSeja'
@@ -47,6 +49,7 @@ import { useTelefon } from '../pomozno/telefon'
 import { IskalniIzbirnik } from './IskalniIzbirnik'
 import { KodaVnos } from './KodaVnos'
 import { MaskotaTabela } from './MaskotaTabela'
+import { PoljeEposte } from './PoljeEposte'
 import { ZnakTurnirko } from './Postavitev'
 
 /* Sekund, preden je mogoče zahtevati novo kodo (isto pravilo kot v
@@ -216,6 +219,11 @@ interface Stanje {
   /* Zadnji dan preizkusa Premium, ki se je začel s povezavo (ISO). */
   izidPreizkusDo: string | null
   placanoZnesek: number | null
+  /* Registracija s tem naslovom je že plačana in čaka samo kodo: novega plačila ni bilo. */
+  zePlacana: boolean
+  /* Potrjen je bil že plačan račun in ne ravnokar izpolnjeni. 'drugo-geslo': samodejna prijava
+     je padla, ker velja geslo, vpisano ob plačilu. */
+  izidPlacanPrej: 'prijavljen' | 'drugo-geslo' | null
   /* Koda popusta (V53), ki jo je strežnik v povzetku potrdil za izbrano vlogo in paket.
      Ob spremembi vloge ali paketa odpade (posodobi). */
   kodaPopusta: PreverjenaKodaDto | null
@@ -259,6 +267,8 @@ function zacetnoStanje(
       izidOrganizator: obnovljeno.vloga === 'organizator',
       izidPreizkusDo: null,
       placanoZnesek: obnovljeno.cena,
+      zePlacana: false,
+      izidPlacanPrej: null,
       kodaPopusta: null,
       kodaOdprta: false,
       kodaVnos: '',
@@ -294,6 +304,8 @@ function zacetnoStanje(
     izidOrganizator: false,
     izidPreizkusDo: null,
     placanoZnesek: null,
+    zePlacana: false,
+    izidPlacanPrej: null,
     kodaPopusta: null,
     kodaOdprta: false,
     kodaVnos: '',
@@ -353,6 +365,14 @@ export function RegistracijaTok({
   const [tabelaKoncana, nastaviTabelaKoncana] = useState(false)
   const odstevalnik = useRef<ReturnType<typeof setInterval> | null>(null)
 
+  /* Napaka v e-naslovu se pokaže, ko oseba polje zapusti ali klikne Naprej (PoljeEposte). */
+  const [epostaPreverjena, nastaviEpostaPreverjena] = useState(false)
+
+  /* Oddana brezplačna registracija, ki čaka na kodo. Po »Napačen naslov? Popravi« pove, katero
+     registracijo nova zamenja; če oseba ni spremenila ničesar, nove sploh ni. */
+  const oddana = useRef<RegistracijaVnos | null>(null)
+  const [popravljaNaslov, nastaviPopravljaNaslov] = useState(false)
+
   /* Koda popusta je preverjena za vlogo in paket, ki sta bila izbrana, ko jo je strežnik
      potrdil: drug paket ali vloga pomeni drugo pot (koda z meseci velja za brezplačno
      registracijo, odstotek za plačljivo), zato odpade in se vpiše znova.
@@ -402,7 +422,9 @@ export function RegistracijaTok({
   /* Kdor pride s »Spremljaj«, ni nujno igralec: kratka pot mu ponudi še navijača. */
   const izbiraVloge = kratko && izvor === 'spremljanje'
   const leta = !jeOrganizator ? starost(s.datumRojstva) : null
-  const potrebujeSkrbnika = leta !== null && leta < 15
+  /* Po vrnitvi s Stripa datuma rojstva ni več, korak »skrbnik« pa mora ostati v seznamu, sicer
+     okno namesto kode odpre zaključek. */
+  const potrebujeSkrbnika = leta !== null ? leta < 15 : !!obnovljenoStanje?.potrebnaKodaSkrbnika
   const danes = new Date().toISOString().slice(0, 10)
   const polnoIme = `${s.ime.trim()} ${s.priimek.trim()}`.trim()
 
@@ -580,7 +602,7 @@ export function RegistracijaTok({
 
   async function oddajPovzetek() {
     posodobi({ napaka: null, poteka: true })
-    const racun = {
+    const racun: RegistracijaVnos = {
       ime: s.ime.trim(),
       priimek: s.priimek.trim(),
       idKlub: s.idKlub ? Number(s.idKlub) : null,
@@ -597,7 +619,18 @@ export function RegistracijaTok({
       /* Brez plačila gre po navadni poti: brezplačen igralec, pa tudi organizator s kodo
          za paket brez plačila (paket nadomesti koda, ne izbira). */
       if (!placljiv) {
-        const odgovor = await authApi.registracija(racun)
+        const prejsnja = oddana.current
+        if (prejsnja && JSON.stringify(prejsnja) === JSON.stringify(racun)) {
+          posodobi({ poteka: false, korak: seznamKorakov.indexOf('koda') })
+          return
+        }
+        const odgovor = await authApi.registracija({
+          ...racun,
+          prejsnja: prejsnja && prejsnja.email !== racun.email
+            ? { email: prejsnja.email, geslo: prejsnja.geslo }
+            : null,
+        })
+        oddana.current = { ...racun, email: odgovor.email }
         posodobi({
           email: odgovor.email,
           poteka: false,
@@ -610,6 +643,19 @@ export function RegistracijaTok({
         return
       }
       const ciklusPlacila = s.paket === 'PREMIUM' ? s.ciklus : 'LETNO'
+      const seja = await placilaApi.registracija({ racun, paket: s.paket, ciklus: ciklusPlacila })
+      if (seja.zePlacana) {
+        posodobi({
+          poteka: false,
+          zePlacana: true,
+          kodaKorak: 'EPOSTA',
+          koda: '',
+          posljanaZdaj: true,
+          korak: seznamKorakov.indexOf('koda'),
+        })
+        zacniOdstevanje()
+        return
+      }
       zabelezi('registracija-placilo', { izvor, paket: s.paket })
       shraniStanjePlacila({
         vloga: jeOrganizator ? 'organizator' : jeNavijac ? 'navijac' : 'igralec',
@@ -621,7 +667,6 @@ export function RegistracijaTok({
         email: racun.email,
         potrebnaKodaSkrbnika: !!racun.emailSkrbnika,
       })
-      const seja = await placilaApi.registracija({ racun, paket: s.paket, ciklus: ciklusPlacila })
       window.location.href = seja.url
     } catch (e) {
       posodobi({ napaka: opisNapake(e), poteka: false })
@@ -643,6 +688,8 @@ export function RegistracijaTok({
          ni šlo v sessionStorage), zato uporabnik ostane gost in se prijavi
          ročno. Napaka pri samodejni prijavi (npr. streznik se ni odzval) ne
          sme ustaviti zaključka registracije. */
+      const placanPrej = odgovor.placanPaket !== null && !obnovljenoStanje
+      let drugoGeslo = false
       if (s.geslo) {
         try {
           await prijava(s.email, s.geslo)
@@ -668,8 +715,9 @@ export function RegistracijaTok({
               /* ostane nespremljan */
             }
           }
-        } catch {
+        } catch (e) {
           /* konec vseeno pokaže rezultat, prijava ostane ročna */
+          drugoGeslo = (e as { stanje?: number })?.stanje === 401
         }
       }
       zabelezi('registracija-potrjena', {
@@ -679,17 +727,31 @@ export function RegistracijaTok({
         zacasno: odgovor.zacasno,
         preizkus: odgovor.preizkusDo !== null,
       })
+      /* Plačan račun ostane tak, kot je bil ob plačilu: zaključek pokaže njegovo vlogo in paket. */
+      const vloga: Vloga = odgovor.organizator ? 'organizator' : odgovor.navijac ? 'navijac' : 'igralec'
       posodobi({
+        ...(placanPrej && odgovor.placanPaket
+          ? { vloga, paket: odgovor.placanPaket, ciklus: odgovor.placanCiklus ?? 'LETNO' }
+          : {}),
+        izidPlacanPrej: placanPrej ? (drugoGeslo ? 'drugo-geslo' : 'prijavljen') : null,
         poteka: false,
         izidPovezan: odgovor.povezan,
         izidZacasno: odgovor.zacasno,
         izidOrganizator: odgovor.organizator,
         izidPreizkusDo: odgovor.preizkusDo,
-        korak: seznamKorakov.indexOf('konec'),
+        korak: (placanPrej ? koraki(vloga, potrebujeSkrbnika, kratko, izbiraVloge) : seznamKorakov).indexOf('konec'),
       })
     } catch (e) {
       posodobi({ napaka: opisNapake(e), poteka: false })
     }
+  }
+
+  /* Koda na zatipkan naslov (jnez@gmail.com) ne pride nikoli. Vrne na podatke, vse vpisano
+     ostane; stara registracija velja, dokler je nova ne zamenja. */
+  function popraviNaslov() {
+    nastaviEpostaPreverjena(false)
+    nastaviPopravljaNaslov(true)
+    posodobi({ korak: seznamKorakov.indexOf('podatki'), koda: '', kodaPoslano: null, napaka: null })
   }
 
   async function posljiZnova() {
@@ -707,6 +769,14 @@ export function RegistracijaTok({
   }
 
   function naprej() {
+    /* Gumb ostane omogočen, da klik pove razlog: onemogočen gumb ob izpolnjenih poljih ga ne. */
+    const vpisanaEposta =
+      trenutniKorak === 'podatki' ? s.email : trenutniKorak === 'skrbnik' ? s.emailSkrbnika : null
+    if (vpisanaEposta !== null && napakaEposte(vpisanaEposta)) {
+      nastaviEpostaPreverjena(true)
+      return
+    }
+    nastaviPopravljaNaslov(false)
     if (trenutniKorak === 'povzetek') {
       void oddajPovzetek()
       return
@@ -1136,15 +1206,15 @@ export function RegistracijaTok({
                   </span>
                 </label>
               )}
-              <label className="obrazec__polje">
-                <span>E-pošta</span>
-                <input
-                  type="email"
-                  value={s.email}
-                  onChange={(d) => posodobi({ email: d.target.value })}
-                  autoComplete="email"
-                />
-              </label>
+              <PoljeEposte
+                oznaka="E-pošta"
+                vrednost={s.email}
+                naSpremembo={(email) => posodobi({ email })}
+                prikaziNapako={epostaPreverjena}
+                naPrikazNapake={nastaviEpostaPreverjena}
+                autoComplete="email"
+                autoFocus={popravljaNaslov}
+              />
               <label className="obrazec__polje">
                 <span className="registracija__moc-glava">
                   <span>Geslo</span>
@@ -1320,17 +1390,18 @@ export function RegistracijaTok({
                   <span className="registracija__kolofon-vrednost">{leta} let</span>
                 </div>
               </div>
-              <label className="obrazec__polje">
-                <span>E-pošta starša oz. skrbnika</span>
-                <input
-                  type="email"
-                  value={s.emailSkrbnika}
-                  onChange={(d) => posodobi({ emailSkrbnika: d.target.value })}
-                />
-                <span className="registracija__polje-pripis">
-                  Na ta naslov gre koda s soglasjem, ki velja 24 ur. Vpišeš jo po svoji kodi.
-                </span>
-              </label>
+              <PoljeEposte
+                oznaka="E-pošta starša oz. skrbnika"
+                vrednost={s.emailSkrbnika}
+                naSpremembo={(emailSkrbnika) => posodobi({ emailSkrbnika })}
+                prikaziNapako={epostaPreverjena}
+                naPrikazNapake={nastaviEpostaPreverjena}
+                pripis={
+                  <span className="registracija__polje-pripis">
+                    Na ta naslov gre koda s soglasjem, ki velja 24 ur. Vpišeš jo po svoji kodi.
+                  </span>
+                }
+              />
             </>
           )}
 
@@ -1452,6 +1523,26 @@ export function RegistracijaTok({
                   </span>
                 </div>
               )}
+              {s.zePlacana && s.kodaKorak === 'EPOSTA' && (
+                <div className="registracija__obvestilo registracija__obvestilo--uspeh">
+                  <span>
+                    Registracija s tem naslovom je že plačana, zato novega plačila ni. Manjka samo potrditev e-pošte.
+                  </span>
+                </div>
+              )}
+              {s.kodaKorak === 'EPOSTA' && (
+                <div className="registracija__koda-naslov">
+                  <p className="registracija__uvod">
+                    Kodo smo poslali na <strong>{s.email}</strong>.
+                  </p>
+                  {/* Po plačilu je naslov vezan na plačan račun, zato ga tu ni mogoče zamenjati. */}
+                  {!obnovljenoStanje && !s.zePlacana && (
+                    <button type="button" className="povezava-gumb" disabled={s.poteka} onClick={popraviNaslov}>
+                      Napačen naslov? Popravi
+                    </button>
+                  )}
+                </div>
+              )}
               <label className="obrazec__polje">
                 <span>{s.kodaKorak === 'EPOSTA' ? 'Koda iz e-pošte' : 'Koda skrbnika'}</span>
                 <div className="registracija__koda-polja">
@@ -1481,6 +1572,15 @@ export function RegistracijaTok({
             </>
           )}
 
+          {trenutniKorak === 'konec' && s.izidPlacanPrej && (
+            <div className="registracija__obvestilo registracija__obvestilo--uspeh">
+              <span>
+                Registracija s tem naslovom je bila že plačana, zato velja tisti račun in ne nov.
+                {s.izidPlacanPrej === 'drugo-geslo'
+                  && ' Za prijavo velja geslo, vpisano ob plačilu. Če ga ne veš več, pri prijavi izberi »Pozabljeno geslo«.'}
+              </span>
+            </div>
+          )}
           {trenutniKorak === 'konec' && jeNavijac && (
             <KonecNavijaca
               paketNapis={
@@ -1503,7 +1603,8 @@ export function RegistracijaTok({
               organizator={s.izidOrganizator}
               imePaketa={imePaketa}
               placljiv={placljiv}
-              obnovaBesedilo={obnovaBesedilo}
+              /* datum obnove je računan od danes, prej plačan račun pa ima svojega */
+              obnovaBesedilo={s.izidPlacanPrej ? 'plačano' : obnovaBesedilo}
               preizkusDo={s.izidPreizkusDo}
               meseciKode={koda?.vrsta === 'PREMIUM_MESECI' ? koda.meseci : null}
               brezPlacilaMeseci={koda?.vrsta === 'ORGANIZATOR_MESECI' ? koda.meseci : null}
@@ -1824,8 +1925,10 @@ function KonecKoraka({
                 <span className="registracija__korak-prvi-opis">
                   {povezan || zacasno
                     ? 'Rating, zgodovina tekem in forma.'
-                    : `Profil se odpre, ko administrator poveže račun. Takrat začne teči tudi ${
-                        meseciKode ? `Premium brez plačila (${mesecev(meseciKode)})` : 'mesec Premium'}.`}
+                    : placljiv
+                      ? 'Profil se odpre, ko administrator poveže račun.'
+                      : `Profil se odpre, ko administrator poveže račun. Takrat začne teči tudi ${
+                          meseciKode ? `Premium brez plačila (${mesecev(meseciKode)})` : 'mesec Premium'}.`}
                 </span>
               </span>
               {povezan || zacasno ? (

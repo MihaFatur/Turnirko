@@ -23,6 +23,12 @@
   Brez konteksta (interni klic/test) preverba ne omejuje. Organizator se
   registrira sam (vloga v `RegistracijaVnos`), vlogo in (neobvezni) klub mu
   potrdi admin (`RacuniStoritev.potrdiOrganizatorja`).
+- **Branje listkov s fotografije ni vloga, ampak lastnost računa**
+  (`uporabnik.branje_listkov`, V89): dokler je v preizkusu, ga admin vklopi posameznemu
+  potrjenemu organizatorju, ta pa bere samo tekmovanja, ki jih sme urejati. Pravilo je na
+  enem mestu (`DostopDoBranja`), lastništvo preverijo storitve posebej; veriga vklopa ne
+  pozna. Podrobno: `branje-listkov.md`, »Dostop, hramba, merilo«. Vse poti skozi verigo
+  drži `BranjePoRacunihDostopTest`.
 - **Organizatorski pregled** (`OrganizatorPregledStoritev`, `GET
   /api/v1/organizator/pregled`, samo `ORGANIZATOR`; pot mora v
   `VarnostneNastavitve` stati pred »GET je javen«, varuje ga
@@ -128,3 +134,8 @@
   - `?sezona=2025/26` prikaže pretekle sezone iz arhiva na isti strani; brez
     veljavne sezone velja tekoča. Cena 0 (prehodna doba, V34) se izpiše
     »Brezplačno«.
+  - **Povabilo na uvodni video** (29. 12. 2026) vidi organizator, ki še nima nobenega
+    tekmovanja v nobeni sezoni (`skupajTekmovanj === 0`); po prvem ga ni več. Stoji pred
+    številkami, ker so te tedaj same ničle, in na namizju nosi gumba za ustvarjanje. Dokler
+    uvodni video ni objavljen, je stran brez njega (`pomoc.md`, »Izobraževalni videi«).
+    Drži `OrganizatorskiPregledStran.test.tsx`.

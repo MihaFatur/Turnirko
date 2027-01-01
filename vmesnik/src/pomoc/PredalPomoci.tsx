@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 
-import { potDoClanka, SkokPomociKontekst } from './Besedilo'
+import { Besedilo, potDoClanka, SkokPomociKontekst } from './Besedilo'
 import { usePomoc } from './PomocKontekst'
 import { idRazdelka, VsebinaClanka } from './VsebinaClanka'
 import { najdiClanek, POGLAVJA, smeVideti } from './vsebina'
@@ -76,7 +76,9 @@ export function PredalPomoci() {
       <div ref={telo} className="pomoc-predal__telo">
         {dovoljen ? (
           <SkokPomociKontekst.Provider value={(cilj) => pomoc.odpriVPredalu(cilj, true)}>
-            <p className="pomoc-uvod">{dovoljen.kratko}</p>
+            <p className="pomoc-uvod">
+              <Besedilo besedilo={dovoljen.kratko} />
+            </p>
             <VsebinaClanka clanek={dovoljen} predpona={PREDPONA} />
             {povezani.length > 0 && (
               <div className="pomoc-povezano">

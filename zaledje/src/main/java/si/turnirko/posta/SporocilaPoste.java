@@ -31,6 +31,22 @@ public final class SporocilaPoste {
                 + "brez kode se račun v 48 urah izbriše.");
     }
 
+    /* Nova registracija z naslovom, katerega racun je ze placan, a nepotrjen
+       (RegistracijaStoritev.posljiKodeZaPlacanRacun). Geslo nove registracije ne
+       velja, zato ga sporocilo omeni. */
+    public static Besedilo potrditevPlacaneRegistracije(String koda) {
+        return new Besedilo(
+                "Turnirko: koda za potrditev e-pošte",
+                "Registracija s tem naslovom je že plačana, manjka samo potrditev e-pošte. "
+                + "Nov račun zato ni nastal, plačani pa je ostal tak, kot je bil.\n\n"
+                + "Koda za potrditev je:\n\n"
+                + "    " + koda + "\n\n"
+                + "Velja 10 minut. Vpiši jo v okno, kjer poteka registracija.\n\n"
+                + "Za prijavo velja geslo, ki je bilo vpisano ob plačilu. Če ga ne veš več, po "
+                + "potrditvi izberi »Pozabljeno geslo«.\n\n"
+                + "Če tega nisi zahteval ti, sporočilo prezri - nič se ni spremenilo.");
+    }
+
     public static Besedilo soglasjeSkrbnika(String imeOtroka, String koda) {
         return new Besedilo(
                 "Turnirko: soglasje starša oz. skrbnika",
@@ -64,6 +80,25 @@ public final class SporocilaPoste {
                 + "Rating, zgodovina tekem in statistika so na strani Moj profil:\n\n"
                 + "    " + naslovProfila + "\n\n"
                 + "Če to ni pravi igralec, piši na info@turnirko-nt.si.");
+    }
+
+    /* Administrator je potrdil racun organizatorja (RacuniStoritev.potrdiOrganizatorja).
+       Da lahko ustvarja tekmovanja, sporocilo ne trdi: za to potrebuje se paket. */
+    public static Besedilo organizatorPotrjen(String naslovPlosce) {
+        return organizatorPotrjen(naslovPlosce, UvodniVideo.naslov());
+    }
+
+    /* naslovVidea je null, dokler uvodni video ni objavljen. */
+    static Besedilo organizatorPotrjen(String naslovPlosce, String naslovVidea) {
+        return new Besedilo(
+                "Turnirko: račun je potrjen",
+                "Tvoj račun organizatorja v Turnirku je potrjen.\n\n"
+                + "Tekmovanja, termini in paket so na nadzorni plošči:\n\n"
+                + "    " + naslovPlosce + "\n\n"
+                + (naslovVidea == null ? ""
+                        : "Kako poteka cel turnir, od praznega obrazca do razglasitve, pokaže uvodni video:\n\n"
+                        + "    " + naslovVidea + "\n\n")
+                + "Če kaj ni jasno, piši na info@turnirko-nt.si.");
     }
 
     /* Nekaj dni pred koncem preizkusa Premium (PreizkusPremiumStoritev).

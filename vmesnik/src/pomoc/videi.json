@@ -1,0 +1,96 @@
+{
+  "navodilo": "V polje youtubeId vpiši oznako videa: 11 znakov za »watch?v=« oziroma za »youtu.be/« v naslovu na YouTubu. Dokler je polje prazno, se o videu v Turnirku in v e-pošti ne pokaže nič. Drugega ni treba spreminjati. Pravila: docs/pravila/pomoc.md, razdelek Izobraževalni videi.",
+  "videi": [
+    {
+      "stevilka": 0,
+      "naslov": "Cel turnir v petih minutah",
+      "opis": "Vsa pot, od praznega obrazca do razglasitve.",
+      "dolzina": "5:07",
+      "youtubeId": ""
+    },
+    {
+      "stevilka": 1,
+      "naslov": "Račun in prvi vstop",
+      "opis": "Registracija, paket, koda po e-pošti, potrditev računa in nadzorna plošča.",
+      "dolzina": "2:49",
+      "youtubeId": ""
+    },
+    {
+      "stevilka": 2,
+      "naslov": "Nov turnir in kategorije",
+      "opis": "Podatki turnirja, raven in rating, kategorija in njen sistem, logotip in pokrovitelji.",
+      "dolzina": "3:29",
+      "youtubeId": ""
+    },
+    {
+      "stevilka": 3,
+      "naslov": "Prijava igralcev",
+      "opis": "Iskalnik, prilepljen seznam, nov igralec, prenos iz druge kategorije in odjava.",
+      "dolzina": "2:15",
+      "youtubeId": ""
+    },
+    {
+      "stevilka": 4,
+      "naslov": "Nosilci in žreb",
+      "opis": "Jakostni vrstni red, žreb, popravek skupin, žreb s papirja in ročna mreža.",
+      "dolzina": "2:42",
+      "youtubeId": ""
+    },
+    {
+      "stevilka": 5,
+      "naslov": "Tisk za dvorano",
+      "opis": "Skupine za vrata, nastavitve tiskalnika, sodniški listki in prazni listki.",
+      "dolzina": "2:17",
+      "youtubeId": ""
+    },
+    {
+      "stevilka": 6,
+      "naslov": "Vnos rezultatov",
+      "opis": "Nizi in točke, tekma brez boja, predaja, diskvalifikacija in vrstni red v skupini.",
+      "dolzina": "2:18",
+      "youtubeId": ""
+    },
+    {
+      "stevilka": 7,
+      "naslov": "Od skupin do razglasitve",
+      "opis": "Žreb in tisk mreže, končna razvrstitev, izpis rezultatov in zaključek turnirja.",
+      "dolzina": "2:40",
+      "youtubeId": ""
+    },
+    {
+      "stevilka": 8,
+      "naslov": "Ko gre kaj narobe",
+      "opis": "Napačen izid, odstop igralca, popravek v skupini po žrebu mreže in napačen zmagovalec.",
+      "dolzina": "2:42",
+      "youtubeId": ""
+    },
+    {
+      "stevilka": 9,
+      "naslov": "Mize in klicanje tekem",
+      "opis": "Tloris dvorane, klic tekme, kdo sodi, zaslon za igralce in dva turnirja na istih mizah.",
+      "dolzina": "3:31",
+      "youtubeId": ""
+    },
+    {
+      "stevilka": 10,
+      "naslov": "Branje listkov s fotografije",
+      "opis": "Fotografiranje na pultu, pregled in potrditev; listek lahko slika tudi sodnik.",
+      "dolzina": "2:41",
+      "youtubeId": ""
+    },
+    {
+      "stevilka": 11,
+      "naslov": "Tablice na mizah",
+      "opis": "Povezava s kodo QR, zaklep tablice, tekma na tablici, klic organizatorja in izpad signala.",
+      "dolzina": "3:22",
+      "youtubeId": ""
+    },
+    {
+      "stevilka": 12,
+      "naslov": "Dvojice, ekipe in drugi sistemi",
+      "opis": "Pari, ekipni turnir z zapisnikom, krožni sistem, TOP, skupine za mesta in SV regija.",
+      "dolzina": "3:08",
+      "youtubeId": ""
+    }
+  ]
+}

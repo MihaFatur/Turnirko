@@ -624,8 +624,36 @@ storitev preveri še enkrat; strani `/vadnica`, `/vadnica/tisk`, `/vadnica/:id`)
 
 ## Dostop, hramba, merilo
 
-- Lastnik turnirja ali admin; dokler je `turnirko.branje-listkov.samo-admin` (privzeto
-  `true`, `TURNIRKO_BRANJE_SAMO_ADMIN`), samo admin.
+- **Kdo sme brati, je eno pravilo** (`DostopDoBranja`, V89, 29. 12. 2026), skupno listkom
+  in ligaškim zapisnikom:
+  - admin vedno;
+  - dokler je `turnirko.branje-listkov.samo-admin` (privzeto `true`,
+    `TURNIRKO_BRANJE_SAMO_ADMIN`) vklopljen, še potrjen organizator, ki mu ga admin
+    **vklopi na računu** (`uporabnik.branje_listkov`, privzeto `false`; stikalo v kartonu
+    na strani Dostopi, `racuni-in-registracija.md`);
+  - ko je `samo-admin` izklopljen, vsi potrjeni organizatorji; stikalo na računu takrat ne
+    spremeni ničesar.
+- **Vklop odpre samo svoja tekmovanja.** Čigav je turnir, preverijo storitve posebej
+  (`LastnistvoStoritev`: ustvaril, klub, dodeljen dostop). Varnostna veriga računa z
+  vklopom ne loči od drugih prijavljenih, zato gre vsaka pot branja skozi
+  `preveriDostop` svoje storitve. Vse poti našteje `BranjePoRacunihDostopTest`; nova pot v
+  `BranjeListkovKontroler` ali `BranjeZapisnikovKontroler` brez vrstice tam test podre.
+- **Vadnica, meritve, zlati nabor in mreže ostanejo samo adminove**, tudi ko račun branje
+  ima in tudi po izklopu `samo-admin`.
+- **Izklop na računu ustavi tudi sodnike** (`DostopDoBranja.ugasniSodnike`). Sodnik nima
+  prijave, pot mu odpre stikalo turnirja (`turnir.sodniki_listki`): ostal bi odprt, pri
+  stopnji »velja takoj« bi izidi šli v tekmovanje, organizator pa jih ne bi mogel ne
+  videti ne ustaviti. Izklop zato stikalo ugasne na nezaključenih turnirjih, ki jih račun
+  sme urejati, razen kjer ureja še en organizator z branjem. Sodnik ob pošiljanju in ob
+  potrditvi izve, naj listek odda na pultu; vpisani izidi ostanejo; odprta branja vidi samo
+  še admin. Imena turnirjev so v dnevniku računa.
+- **Ponovni vklop slikanja sodnikov ne vrne:** vklopi ga organizator na strani Branje
+  listkov (in natisne listke po vklopu, da imajo hrbet). Slikanja, ki ga je admin vklopil
+  pri organizatorju brez branja, izklop ne doseže. Stikala prav tako ne ugasnejo izklop,
+  zavrnitev ali izbris računa in odvzet dostop do turnirja: tak turnir prevzame admin.
+- Strežnik preveri ob vsaki zahtevi. Vmesnik povezavo »Branje listkov« pokaže ali skrije ob
+  osvežitvi strani, sicer šele ob prehodu na drugo stran po 5 minutah
+  (`useBranjeListkovNaVoljo`, `staleTime`).
 - Fotografija ostane 30 dni po turnirju (`OpravilaBranjaListkov`, 4.35), vrstica branja
   ostane. Omejitev 120 fotografij na 10 minut na uporabnika.
 - Hramba učenja (isto nočno opravilo): `stevka_listka` največ 200.000 najnovejših,

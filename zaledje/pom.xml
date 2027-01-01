@@ -169,6 +169,31 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+
+			<!-- Seznam izobrazevalnih videov pise vmesnik; zaledje iz njega
+			     vzame povezavo do uvodnega videa za e-posto organizatorju
+			     (UvodniVideo). Oznake videov se tako vpisejo na enem mestu. -->
+			<plugin>
+				<artifactId>maven-resources-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>vlozi-videe</id>
+						<phase>process-resources</phase>
+						<goals><goal>copy-resources</goal></goals>
+						<configuration>
+							<outputDirectory>${project.build.outputDirectory}/pomoc</outputDirectory>
+							<resources>
+								<resource>
+									<directory>../vmesnik/src/pomoc</directory>
+									<includes>
+										<include>videi.json</include>
+									</includes>
+								</resource>
+							</resources>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 		</plugins>
 	</build>
 
