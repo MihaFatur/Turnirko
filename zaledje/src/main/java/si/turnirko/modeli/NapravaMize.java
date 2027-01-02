@@ -1,4 +1,5 @@
-/* Tablica ali telefon sodnika, povezan z eno mizo turnirja (digitalno vodenje, V81;
+/* Tablica ali telefon sodnika, povezan z eno mizo turnirja ali ligaskega vecera (V91)
+   (digitalno vodenje, V81;
    docs/NACRT-DIGITALNO-VODENJE.md, pravila v docs/pravila/mize.md).
 
    Zapis nastane, ko organizator za mizo zahteva kodo povezave; naprava kodo zamenja
@@ -26,8 +27,12 @@ public class NapravaMize {
 
     /* Turnir, s strani katerega je bila naprava povezana; skupino skupnih miz (V78)
        storitev izracuna ob vsaki zahtevi. */
-    @Column(name = "id_turnir", nullable = false)
+    @Column(name = "id_turnir")
     private Long idTurnir;
+
+    /* Ligaski vecer (V91); natanko eden od idTurnir in idVecer je vpisan. */
+    @Column(name = "id_vecer")
+    private Long idVecer;
 
     @Column(name = "miza", nullable = false)
     private int miza;
@@ -85,6 +90,13 @@ public class NapravaMize {
         this.ustvarjenaOb = zdaj;
     }
 
+    public static NapravaMize zaVecer(Long idVecer, int miza, byte[] koda, LocalDateTime kodaVeljaDo,
+                                      LocalDateTime zdaj) {
+        NapravaMize n = new NapravaMize(null, miza, koda, kodaVeljaDo, zdaj);
+        n.idVecer = idVecer;
+        return n;
+    }
+
     /* Povezana in ne odklopljena naprava z veljavnim zetonom. */
     public boolean jeAktivna(LocalDateTime zdaj) {
         return zeton != null && odklopljenaOb == null && veljaDo != null && veljaDo.isAfter(zdaj);
@@ -98,6 +110,7 @@ public class NapravaMize {
 
     public Long getId() { return id; }
     public Long getIdTurnir() { return idTurnir; }
+    public Long getIdVecer() { return idVecer; }
     public int getMiza() { return miza; }
     public byte[] getKoda() { return koda; }
     public void setKoda(byte[] koda) { this.koda = koda; }

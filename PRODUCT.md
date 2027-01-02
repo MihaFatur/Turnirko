@@ -112,10 +112,14 @@ Trdne omejitve, ki jih prihodnje delo ne sme razbiti:
   po potrditvi admina); njena zgostitev ne sme v nobeno drugo javno polje;
 - statuse in pravice določa strežnik, vmesnik dejanja le skrije; gost sme samo
   `GET`; gesla samo kot BCrypt zgostitev, brati jih ni mogoče;
-- **edina izjema od »gost sme samo GET«** (od 22. 11. 2026): sodnik pošlje izid s
+- **izjemi od »gost sme samo GET«**: (1) od 22. 11. 2026 sodnik pošlje izid s
   svojim telefonom brez prijave (`POST /api/v1/sodnik/**`, branje listkov S2).
   Pravico mu da skrivnost v QR kodi listka (samo za to tekmo, dokler nima izida, ob
-  vklopljenem stikalu turnirja), nato enkraten žeton branja; omejitev po IP;
+  vklopljenem stikalu turnirja), nato enkraten žeton branja; omejitev po IP.
+  (2) Naprava na mizi (`POST /api/v1/naprava/**`; turnir od V81, ligaški večer od
+  V91) vpisuje izide po povezavi z enkratno kodo, ki jo pokaže organizator. Njen
+  žeton velja samo za njeno mizo in samo za tekmo oziroma srečanje, ki je tam zdaj
+  na vrsti. Postave, ki je nasprotna ekipa še ne sme videti, strežnik ne pošlje nikomur;
 - igralca se ne briše, samo arhivira — tekmovalna zgodovina ostane;
 - vsaka sprememba domenske logike (žreb, rezultati, rating) potrebuje test.
 

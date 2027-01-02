@@ -349,3 +349,16 @@ function KameraQr({ onKoda, onZapri }: { onKoda: (koda: string) => void; onZapri
     </div>
   )
 }
+
+/* »Shranjeno«, »Pošiljam …«, »Brez povezave«: desno v glavi vsakega zaslona naprave. */
+export function PovezavaZnacka({ povezava, neposlanih, preizkus = false, kratko = false }: {
+  povezava: boolean; neposlanih: number; preizkus?: boolean; kratko?: boolean
+}) {
+  const stanje = preizkus ? { razred: ' np-povezava--preizkus', besedilo: 'Se ne shranjuje' }
+    : !povezava
+    ? { razred: ' np-povezava--ne', besedilo: neposlanih === 0 ? 'Brez povezave' : kratko ? 'Brez povezave, shranjeno' : 'Brez povezave · shranjeno na napravi' }
+    : neposlanih > 0
+      ? { razred: ' np-povezava--posiljam', besedilo: 'Pošiljam …' }
+      : { razred: '', besedilo: 'Shranjeno' }
+  return <span className={`np-povezava${stanje.razred}`} role="status">{stanje.besedilo}</span>
+}

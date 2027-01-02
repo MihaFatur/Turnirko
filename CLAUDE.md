@@ -154,7 +154,7 @@ Preden spreminjaš področje, preberi ustrezni dokument v `docs/pravila/`.
 | Računi, gesla, registracija in potrditev e-pošte, stran /racuni, pogoji in zasebnost | `docs/pravila/racuni-in-registracija.md` |
 | Vloge, lastništvo zapisov, organizatorski pregled, dostop organizatorjev do tekmovanj | `docs/pravila/vloge-in-dostopi.md` |
 | Turnirji: prikazni status, sistemi, izračun kroga, nosilci, dvojice, kategorije, ročni žreb, TOP, odjava, ekipni dogodek | `docs/pravila/turnirji-in-zreb.md` |
-| Lige: format srečanja, prehodi, kvalifikacije, ekipe, razpored, termini, prestavitve, potek, lestvice, kader, menjave, brez boja, končnica | `docs/pravila/lige.md` |
+| Lige: format srečanja, prehodi, kvalifikacije, ekipe, razpored, termini, prestavitve, potek, lestvice, kader, menjave, brez boja, končnica, ligaški večer in vodenje s tablicami | `docs/pravila/lige.md` |
 | Popravek rezultata, razveljavitev zapisnika, vnos za nazaj, odstop, neodigrane tekme, točke po nizih | `docs/pravila/rezultati-in-zapisniki.md` |
 | Turnirko rating v zaledju: raven, sidra, novinci, vrnitev, dnevnik, lestvice, neaktivnost, preračun, obračun | `docs/pravila/rating.md` |
 | Rating v vmesniku: graf, profil, napoved tekme, /rating, /o-ratingu, lestvica na telefonu | `docs/pravila/rating-vmesnik.md` |

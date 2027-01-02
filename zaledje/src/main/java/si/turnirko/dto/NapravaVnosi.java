@@ -12,6 +12,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import si.turnirko.modeli.StranEkipe;
+import si.turnirko.modeli.ZapisnikSrecanja;
+
 public final class NapravaVnosi {
 
     private NapravaVnosi() {}
@@ -39,8 +42,8 @@ public final class NapravaVnosi {
 
     /* Novo stanje tekme; casNaprave = ura naprave ob posiljanju (zamik ure).
        idTekmeSrecanja = tekma ekipnega srecanja (V82), idTekme je tedaj ekipna tekma
-       turnirja na mizi. */
-    public record Potek(@NotBlank @Size(max = 100) String zeton, @NotNull Long idTekme,
+       turnirja na mizi; ligasko srecanje (V91) je nima. */
+    public record Potek(@NotBlank @Size(max = 100) String zeton, Long idTekme,
                         Long idTekmeSrecanja,
                         @NotNull @Min(1) Integer razlicica, @NotNull Long casNaprave,
                         @NotNull @Valid PotekDto potek) {
@@ -52,7 +55,7 @@ public final class NapravaVnosi {
 
     /* Konec tekme: odigrana (vsi nizi v poteku) ali predaja med igro (predal = stran,
        ki odstopi). */
-    public record Konec(@NotBlank @Size(max = 100) String zeton, @NotNull Long idTekme,
+    public record Konec(@NotBlank @Size(max = 100) String zeton, Long idTekme,
                         Long idTekmeSrecanja,
                         @NotNull @Min(1) Integer razlicica, @NotNull Long casNaprave,
                         @NotNull @Valid PotekDto potek, @NotNull VrstaKonca vrsta,
@@ -70,6 +73,33 @@ public final class NapravaVnosi {
                           @NotNull @Size(max = 6) @Valid List<PostavaVnos.MestoVnos> mesta) {}
 
     public enum VrstaKonca { IGRANO, PREDAJA }
+
+    // ---------- ligaski zapisnik (V91) ----------
+
+    /* Postava ene ekipe; ostane skrita, dokler ni vpisana tudi druga. par = igralca za
+       dvojice (nista nujno na posamicnih mestih). */
+    public record PostavaEkipe(@NotBlank @Size(max = 100) String zeton, @NotNull Long idSrecanja,
+                               @NotNull StranEkipe stran,
+                               @NotNull @Size(max = 3) @Valid List<PostavaVnos.MestoVnos> mesta,
+                               @Size(max = 2) List<Long> par) {}
+
+    /* Razkritje postav in zacetek zapisnika. */
+    public record ZacniZapisnik(@NotBlank @Size(max = 100) String zeton, @NotNull Long idSrecanja) {}
+
+    public record Zapisnik(@NotBlank @Size(max = 100) String zeton, @NotNull Long idSrecanja,
+                           @NotNull @Min(1) Integer razlicica, @NotNull Long casNaprave,
+                           @NotNull @Valid ZapisnikTablice.Stanje stanje) {}
+
+    /* Potrditev obeh ekip s celotnim stanjem. razlicicaOdlocitev = odlocitve organizatorja,
+       ki sta jih ekipi videli; ce so se medtem spremenile, potrditev ne velja. */
+    public record PotrdiZapisnik(@NotBlank @Size(max = 100) String zeton, @NotNull Long idSrecanja,
+                                 @NotNull @Min(1) Integer razlicica, @NotNull Long casNaprave,
+                                 @NotNull @Min(0) Integer razlicicaOdlocitev,
+                                 @NotNull @Valid ZapisnikTablice.Stanje stanje) {}
+
+    /* Klic organizatorja; vrsta = null ga preklice. */
+    public record Klic(@NotBlank @Size(max = 100) String zeton, @NotNull Long idSrecanja,
+                       ZapisnikSrecanja.VrstaKlica vrsta, StranEkipe stran) {}
 
     /* Odlocitev organizatorja, ko igralca ni niti po ponovnem klicu (V84): KLIC = poklici
        ga se enkrat (naprava spet caka na igralca), BREZ_BOJA = tekmo dobi nasprotnik

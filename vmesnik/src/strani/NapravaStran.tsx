@@ -107,6 +107,7 @@ import {
 import { useNaslovStrani } from '../pomozno/naslovStrani'
 import { usePreizkusSojenja } from '../pomozno/preizkusSojenja'
 import { uraIzpis, useZdaj } from '../pomozno/uraNaprave'
+import { jeZapisnikNaTablici } from '../pomozno/useZapisnik'
 import {
   prikazNaprave,
   sporociOdhod,
@@ -122,8 +123,9 @@ import {
   UraOrganizatorja,
   type StanjePovezave,
 } from './NapravaListek'
-import { PovezavaZaslon, Ura } from './NapravaPovezava'
+import { PovezavaZaslon, PovezavaZnacka, Ura } from './NapravaPovezava'
 import { OkvirNaprave, PovabiloPreizkusa, PreizkusKonec } from './NapravaPreizkus'
+import { IZID_MS, IzidSrecanja, ZapisnikNaprave } from './NapravaZapisnik'
 
 /* Naprava sprašuje strežnik na toliko (nova tekma na mizi, premik, preklic). */
 const OSVEZEVANJE_MS = 3000
@@ -151,7 +153,7 @@ export function PoveziNapravoStran() {
   )
 }
 
-const NAVODILO_POVEZAVE = 'Organizator na strani Mize odpre Naprave in pri mizi izbere Poveži napravo.'
+const NAVODILO_POVEZAVE = 'Organizator odpre kodo mize: na strani Mize pod Naprave, na ligaškem večeru pod Poveži tablico.'
 
 /* ---------- stran naprave (/naprava) ---------- */
 
@@ -228,6 +230,8 @@ export function NapravaVsebina() {
   const [sporocilo, nastaviSporocilo] = useState<string | null>(null)
   const [predaja, nastaviPredajo] = useState<Stran | null>(null)
   const [priprava, nastaviPripravo] = useState(false)
+  /* izid ligaškega srečanja, ki so ga na tablici zaprli pred potekom petih minut */
+  const [zaprtIzid, nastaviZaprtIzid] = useState<number | null>(null)
   const { preizkus, zacni: zacniPreizkus, zapri: zapriPreizkus, spremeni: spremeniPreizkus, koncaj: koncajPreizkus } =
     usePreizkusSojenja()
 
@@ -297,10 +301,10 @@ export function NapravaVsebina() {
         nastaviKljucTrenutne(k)
       } else if (s.srecanje) {
         const sr = s.srecanje
-        if (zadnjeSrecanje.current !== sr.idTekme) {
+        if (zadnjeSrecanje.current !== sr.idSrecanja) {
           // srečanje je novo na mizi: pisk kot ob novi tekmi
-          if (!nove.some((x) => x.tekma.id === sr.idTekme && x.zavrnjeno === null)) piskni(2)
-          zadnjeSrecanje.current = sr.idTekme
+          if (!nove.some((x) => x.zavrnjeno === null && sr.igre.some((i) => i.id === x.tekma.idIgre))) piskni(2)
+          zadnjeSrecanje.current = sr.idSrecanja
         }
         // tekme srečanja na napravi: novejše stanje druge naprave iste mize
         for (const [k, td] of dovoljene) {
@@ -333,6 +337,13 @@ export function NapravaVsebina() {
     },
     [shrani, zapriPreizkus],
   )
+
+  /* Odgovor na vpis v ligaški zapisnik (V91): prej poslano vprašanje ga ne sme povoziti. */
+  const poZapisniku = useCallback((s: NapravaStanjeDto) => {
+    oddanihKoncev.current += 1
+    nastaviPovezavo(true)
+    uskladi(s)
+  }, [uskladi])
 
   /* Pošiljanje: ena zahteva naenkrat; najprej konci, nato poteki. Brez povezave se
      ponavlja s čakanjem do 15 s. */
@@ -472,6 +483,16 @@ export function NapravaVsebina() {
     ?? (!povezava ? tekme.current.find((t) => t.zavrnjeno === null && !t.konec) : undefined)
   const srecanje = stanje?.srecanje ?? null
 
+  /* Ligaški večer (V91): izid končanega srečanja 5 minut, zapisnik ekip in čakanje. Tekme s
+     sodnikom tečejo po istih korakih kot na turnirju. Po ponovnem odprtju brez povezave se
+     pokaže zapisnik, ki je na tablici. */
+  const liga = stanje?.liga ?? null
+  const izidLige = liga?.zadnje && liga.zadnje.idSrecanja !== zaprtIzid
+    && (liga.nacin === null || Date.now() + zamik.current - liga.zadnje.koncanoObMs < IZID_MS) ? liga.zadnje : null
+  const zaslonLige = !trenutna && !zavrnjena && (liga
+    ? liga.nacin !== 'SODNIK' || izidLige !== null || srecanje?.igre.length === 0
+    : stanje === null && jeZapisnikNaTablici())
+
   /* Sprememba poteka trenutne tekme: zapis na napravo, nato pošiljanje. Rdeči karton
      pri štetju točk spremeni še zapis nizov rdečih (samo na napravi). */
   const spremeni = (f: (p: PotekDto) => PotekDto, rdeciVNizih?: (z: RdeciVNizih | undefined) => RdeciVNizih) => {
@@ -527,8 +548,14 @@ export function NapravaVsebina() {
     const k = kljucTekme(td)
     if (!tekme.current.some((x) => kljucTekme(x.tekma) === k && x.zavrnjeno === null && !x.konec?.poslan)) {
       const nova = novaLokalna(td, zamik.current, zacetniNacin(stanje?.porazenecSodi === true))
-      if (!td.potek) nova.potek = prenesiKartone(nova.potek, td, kartoniSrecanja(srecanje, lokalniPoteki))
+      /* Tekma je takoj zasedena: sodnika obeh miz srečanja začneta hkrati in brez tega bi
+         do prvega vpisa oba videla isto tekmo kot naslednjo. */
+      if (!td.potek) {
+        nova.potek = prenesiKartone(nova.potek, td, kartoniSrecanja(srecanje, lokalniPoteki))
+        nova.razlicica += 1
+      }
       shrani([...tekme.current.filter((x) => kljucTekme(x.tekma) !== k), nova])
+      void posiljaj()
     }
     nastaviPredajo(null)
     nastaviPosebno(null)
@@ -615,6 +642,19 @@ export function NapravaVsebina() {
     </button>
   )
 
+  if (zaslonLige) {
+    return (
+      <OkvirNaprave preizkus={false}>
+        {liga && izidLige
+          ? <IzidSrecanja liga={liga} zadnje={izidLige} zamik={zamik.current} onNaprej={() => nastaviZaprtIzid(izidLige.idSrecanja)} />
+          : <ZapisnikNaprave zeton={zapis.zeton} stanje={stanje} povezava={povezava} zamik={zamik.current} onStanje={poZapisniku}
+            onPovezava={nastaviPovezavo} opozori={opozori} onPriprava={() => nastaviPripravo(true)} />}
+        {sporociloZaslonCakanja(sporocilo, () => nastaviSporocilo(null))}
+        {priprava && <PripravaTablice prikaz={prikaz} zapri={() => nastaviPripravo(false)} />}
+      </OkvirNaprave>
+    )
+  }
+
   let oder: ReactNode
   let listek: ReactNode = null
   let vIgri = false
@@ -629,7 +669,7 @@ export function NapravaVsebina() {
   } else if (!trenutna && srecanje?.postava) {
     oder = (
       <PostavaZaslon s={srecanje} izbira={srecanje.postava} povezava={povezava}
-        onPotrdi={async (mesta) => uskladi(await napravaApi.postava(zapis.zeton, srecanje.idTekme, mesta))} />
+        onPotrdi={async (mesta) => uskladi(await napravaApi.postava(zapis.zeton, srecanje.idTekme!, mesta))} />
     )
   } else if (!trenutna && srecanje) {
     oder = <SrecanjeZaslon s={srecanje} miza={miza} lokalni={lokalniPoteki} onZacni={zacniIgro} />
@@ -842,19 +882,6 @@ function sporociloZaslonCakanja(sporocilo: string | null, zapri: () => void) {
       </button>
     </div>
   )
-}
-
-/* »Shranjeno«, »Pošiljam …«, »Brez povezave«: desno v glavi vsakega zaslona naprave. */
-function PovezavaZnacka({ povezava, neposlanih, preizkus = false }: {
-  povezava: boolean; neposlanih: number; preizkus?: boolean
-}) {
-  const stanje = preizkus ? { razred: ' np-povezava--preizkus', besedilo: 'Se ne shranjuje' }
-    : !povezava
-    ? { razred: ' np-povezava--ne', besedilo: neposlanih > 0 ? 'Brez povezave · shranjeno na napravi' : 'Brez povezave' }
-    : neposlanih > 0
-      ? { razred: ' np-povezava--posiljam', besedilo: 'Pošiljam …' }
-      : { razred: '', besedilo: 'Shranjeno' }
-  return <span className={`np-povezava${stanje.razred}`} role="status">{stanje.besedilo}</span>
 }
 
 /* vec = gumb Več desno zgoraj (štetje točk pred tekmo, kot na Listku; lastnik 14. 12. 2026) */
@@ -1663,7 +1690,8 @@ function SrecanjeZaslon({ s, miza, lokalni, onZacni }: {
         </button>
       ) : (
         <p className="np-caka__besedilo">
-          {s.igre.some((i) => i.stanje === 'CAKA') ? 'Preostale tekme se igrajo na drugi mizi.' : 'Čakam na izid srečanja.'}
+          {s.igre.some((i) => i.stanje === 'CAKA' && i.miza === null) ? 'Počakaj: igralci naslednje tekme še igrajo na drugi mizi.'
+            : s.igre.some((i) => i.stanje === 'CAKA') ? 'Preostale tekme se igrajo na drugi mizi.' : 'Čakam na izid srečanja.'}
         </p>
       )}
     </div>

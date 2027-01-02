@@ -162,6 +162,16 @@ import type {
   PrenosZrebaZahteva,
   PrepisStupaDto,
   PreverbaPrepisa,
+  StranEkipe,
+  StanjeOsnutka,
+  VrstaKlica,
+  PovzetekVeceraDto,
+  VecerDto,
+  KandidatVeceraDto,
+  SrecanjeVeceraPodrobnoDto,
+  NacinTablic,
+  DejanjeVeceraVnos,
+  SrecanjeVZivoDto,
 } from './tipi'
 
 export const turnirjiApi = {
@@ -387,17 +397,60 @@ export const napravaApi = {
       { zeton, prikaz, vidna, baterija: baterija?.odstotek, polniSe: baterija?.polniSe },
       mejaNaprave(MEJA_STANJA_MS)),
   /* idIgre = tekma ekipnega srečanja (V82), idTekme je tedaj ekipna tekma turnirja */
-  potek: (zeton: string, idTekme: number, idIgre: number | null, razlicica: number, potek: PotekDto) =>
+  potek: (zeton: string, idTekme: number | null, idIgre: number | null, razlicica: number, potek: PotekDto) =>
     api.objavi<{ razlicica: number }>('/naprava/potek',
       { zeton, idTekme, idTekmeSrecanja: idIgre, razlicica, casNaprave: Date.now(), potek },
       mejaNaprave(MEJA_STANJA_MS)),
-  konec: (zeton: string, idTekme: number, idIgre: number | null, razlicica: number, potek: PotekDto,
+  konec: (zeton: string, idTekme: number | null, idIgre: number | null, razlicica: number, potek: PotekDto,
           vrsta: 'IGRANO' | 'PREDAJA', predal: 1 | 2 | null) =>
     api.objavi<NapravaStanjeDto>('/naprava/konec',
       { zeton, idTekme, idTekmeSrecanja: idIgre, razlicica, casNaprave: Date.now(), potek, vrsta, predal },
       mejaNaprave(MEJA_KONCA_MS)),
   postava: (zeton: string, idTekme: number, mesta: PostavaVnos['mesta']) =>
     api.objavi<NapravaStanjeDto>('/naprava/postava', { zeton, idTekme, mesta }, mejaNaprave(MEJA_KONCA_MS)),
+  /* Ligaški zapisnik (V91). Vpis je celotno stanje z naraščajočo različico, kot potek. */
+  postavaEkipe: (zeton: string, idSrecanja: number, stran: StranEkipe, mesta: PostavaVnos['mesta'],
+                 par: number[] | null) =>
+    api.objavi<NapravaStanjeDto>('/naprava/postava-ekipe', { zeton, idSrecanja, stran, mesta, par },
+      mejaNaprave(MEJA_KONCA_MS)),
+  zacniZapisnik: (zeton: string, idSrecanja: number) =>
+    api.objavi<NapravaStanjeDto>('/naprava/zapisnik/zacni', { zeton, idSrecanja }, mejaNaprave(MEJA_KONCA_MS)),
+  zapisnik: (zeton: string, idSrecanja: number, razlicica: number, stanje: StanjeOsnutka) =>
+    api.objavi<{ razlicica: number }>('/naprava/zapisnik',
+      { zeton, idSrecanja, razlicica, casNaprave: Date.now(), stanje }, mejaNaprave(MEJA_STANJA_MS)),
+  potrdiZapisnik: (zeton: string, idSrecanja: number, razlicica: number, razlicicaOdlocitev: number,
+                   stanje: StanjeOsnutka) =>
+    api.objavi<NapravaStanjeDto>('/naprava/zapisnik/potrdi',
+      { zeton, idSrecanja, razlicica, casNaprave: Date.now(), razlicicaOdlocitev, stanje },
+      mejaNaprave(MEJA_KONCA_MS)),
+  klic: (zeton: string, idSrecanja: number, vrsta: VrstaKlica | null, stran: StranEkipe | null) =>
+    api.objavi<NapravaStanjeDto>('/naprava/klic', { zeton, idSrecanja, vrsta, stran }, mejaNaprave(MEJA_STANJA_MS)),
+}
+
+/* Ligaški večer (V91): organizator vodi lige s tablicami; branje in pisanje sta samo zanj. */
+export const veceriApi = {
+  seznam: () => api.vrni<PovzetekVeceraDto[]>('/veceri'),
+  /* Vrne že odprti večer tega dne ali odpre novega s srečanji dneva. */
+  odpri: (datum: string | null, idLiga: number | null, steviloParov: number | null) =>
+    api.objavi<VecerDto>('/veceri', { datum, idLiga, steviloParov }),
+  vecer: (id: number) => api.vrni<VecerDto>(`/veceri/${id}`),
+  uredi: (id: number, ime: string | null, steviloParov: number) =>
+    api.posodobi<VecerDto>(`/veceri/${id}`, { ime, steviloParov }),
+  izbrisi: (id: number) => api.izbrisi(`/veceri/${id}`),
+  zakljuci: (id: number) => api.objavi<VecerDto>(`/veceri/${id}/zakljuci`),
+  predlagaj: (id: number) => api.objavi<VecerDto>(`/veceri/${id}/predlog`),
+  kandidati: (id: number, q: string) =>
+    api.vrni<KandidatVeceraDto[]>(`/veceri/${id}/kandidati?q=${encodeURIComponent(q)}`),
+  dodaj: (id: number, idjiSrecanj: number[]) => api.objavi<VecerDto>(`/veceri/${id}/srecanja`, { idjiSrecanj }),
+  srecanje: (id: number, idSrecanja: number) =>
+    api.vrni<SrecanjeVeceraPodrobnoDto>(`/veceri/${id}/srecanja/${idSrecanja}`),
+  premakni: (id: number, idSrecanja: number, par: number | null, vrstniRed: number | null, nacin: NacinTablic) =>
+    api.posodobi<VecerDto>(`/veceri/${id}/srecanja/${idSrecanja}`, { par, vrstniRed, nacin }),
+  odstrani: (id: number, idSrecanja: number) => api.izbrisi<VecerDto>(`/veceri/${id}/srecanja/${idSrecanja}`),
+  dejanje: (id: number, idSrecanja: number, vnos: DejanjeVeceraVnos) =>
+    api.objavi<SrecanjeVeceraPodrobnoDto>(`/veceri/${id}/srecanja/${idSrecanja}/dejanje`, vnos),
+  kodaNaprave: (id: number, miza: number) => api.objavi<NapravaKodaDto>(`/veceri/${id}/mize/${miza}/naprava`),
+  odklopiNapravo: (id: number, miza: number) => api.izbrisi(`/veceri/${id}/mize/${miza}/naprava`),
 }
 
 export const tekmeApi = {
@@ -763,6 +816,10 @@ export const ligeApi = {
      sezone). Odgovor so vsa srečanja lige, ker se je spremenil razpored. */
   termini: (id: number, vnos: TerminiVnos) =>
     api.posodobi<SrecanjeDto[]>(`/lige/${id}/termini`, vnos),
+  /* Privzeti način vodenja s tablicami (V91). */
+  nacinTablic: (id: number, nacin: NacinTablic) => api.posodobi<LigaDto>(`/lige/${id}/nacin-tablic`, { nacin }),
+  /* Srečanja, ki se zdaj igrajo na tablicah (javno). */
+  vZivo: (id: number) => api.vrni<SrecanjeVZivoDto[]>(`/lige/${id}/v-zivo`),
   /* Kola, dodana na konec razporeda (V86); samo za tistega, ki ligo ureja. */
   dodatnaKola: (id: number) => api.vrni<DodatnoKoloDto[]>(`/lige/${id}/dodatna-kola`),
   /* Izbor lig za domačo stran (največ dve). Preklop in ne polje obrazca —
@@ -860,6 +917,9 @@ export const srecanjaApi = {
      spet čaka na vnos. Rating strežnik preračuna sam. */
   razveljaviZapisnik: (id: number) =>
     api.izbrisi<SrecanjePodrobnoDto>(`/srecanja/${id}/zapisnik`),
+  /* Ekipe ni bilo (V91): srečanje se registrira za prisotno; razveljavi se kot zapisnik. */
+  brezBoja: (id: number, zmagovalec: StranEkipe) =>
+    api.objavi<SrecanjePodrobnoDto>(`/srecanja/${id}/brez-boja`, { zmagovalec }),
   /* Tekma končnice ima svoj termin (redni del ga ima po kolih). */
   nastaviTermin: (id: number, zacetek: string | null) =>
     api.posodobi<SrecanjeDto>(`/srecanja/${id}/termin`, { zacetek }),

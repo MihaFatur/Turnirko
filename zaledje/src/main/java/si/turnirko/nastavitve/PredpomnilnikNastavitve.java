@@ -38,7 +38,8 @@ public class PredpomnilnikNastavitve {
        vsak drug. Tabelo sem dodaj samo, ce je NOBENA vrednost iz PredpomnilnikBranja
        ne bere. */
     private static final Pattern BREZ_VPLIVA = Pattern.compile(
-            "(insert\\s+into|update|delete\\s+from)\\s+(naprava_mize|potek_tekme|potek_tekme_srecanja)\\b",
+            "(insert\\s+into|update|delete\\s+from)\\s+(naprava_mize|potek_tekme|potek_tekme_srecanja"
+                    + "|zapisnik_srecanja)\\b",
             Pattern.CASE_INSENSITIVE);
 
     @Bean

@@ -2,12 +2,11 @@
    okno za povezovanje tablic in telefonov z mizami (QR s kodo), stanje naprave in potek
    tekme na tlorisu (nizi, točke, časovnik, kartoni ob imenih, »ni prišel« z odločitvijo
    organizatorja, klic organizatorja k mizi). */
-import { useEffect, useMemo, useReducer, useState } from 'react'
+import { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
 
 import { opisNapake } from '../api/odjemalec'
-import type { MizaDto, MizeTurnirjaDto, NapravaKodaDto, NapravaMizeDto, PotekDto, TekmaMizeDto } from '../api/tipi'
-import { mizeApi } from '../api/zahteve'
+import type { NapravaKodaDto, NapravaMizeDto, PotekDto, TekmaMizeDto } from '../api/tipi'
 import { jeNizka } from '../pomozno/baterijaNaprave'
 import { potQr } from '../pomozno/kodaListka'
 import { kliciOrganizatorja } from '../pomozno/mize'
@@ -59,7 +58,7 @@ function BaterijaNaprave({ n, casStreznika }: { n: NapravaMizeDto; casStreznika:
   )
 }
 
-export const napravaAktivna = (m: MizaDto | undefined) => m?.naprava?.stanje === 'POVEZANA'
+export const napravaAktivna = (m: { naprava: NapravaMizeDto | null } | undefined) => m?.naprava?.stanje === 'POVEZANA'
 
 /* Zamik ure strežnika proti uri prenosnika. Časovniki naprav so v milisekundah ure
    strežnika; strežnik teče v UTC, zato velja samo casStreznikaMs (casStreznika bi
@@ -321,14 +320,27 @@ function NiPriselNaMizi({ t, zamikUre, onOdloci }: {
 
 /* ---------- okno naprav ---------- */
 
+/* Mize turnirja ali ligaškega večera (V91): katere so in kako se naprava poveže, pove
+   stran. oznaka = napis namesto številke (»1 + 2« pri ligi), navodila = desni stolpec. */
 export function OknoNaprav({
-  idTurnirja,
-  podatki,
+  mize,
+  casStreznika,
+  novaKoda: zahtevajKodo,
+  odklopi: odklopiNapravo,
+  zacetnaMiza,
+  naslov: naslovOkna = 'Naprave na mizah',
+  navodila,
   onSpremenjeno,
   onZapri,
 }: {
-  idTurnirja: number
-  podatki: MizeTurnirjaDto
+  mize: { stevilka: number; naprava: NapravaMizeDto | null; oznaka?: string }[]
+  casStreznika: string
+  novaKoda: (miza: number) => Promise<NapravaKodaDto>
+  odklopi: (miza: number) => Promise<unknown>
+  /* miza, katere kodo okno pokaže takoj (gumb »Poveži tablico« ob paru miz) */
+  zacetnaMiza?: number
+  naslov?: string
+  navodila?: ReactNode
   onSpremenjeno: () => void
   onZapri: () => void
 }) {
@@ -336,7 +348,7 @@ export function OknoNaprav({
   const [napaka, nastaviNapako] = useState<string | null>(null)
 
   const novaKoda = useMutation({
-    mutationFn: (miza: number) => mizeApi.kodaNaprave(idTurnirja, miza),
+    mutationFn: zahtevajKodo,
     onSuccess: (k) => {
       nastaviKodo(k)
       nastaviNapako(null)
@@ -345,7 +357,7 @@ export function OknoNaprav({
     onError: (e) => nastaviNapako(opisNapake(e)),
   })
   const odklopi = useMutation({
-    mutationFn: (miza: number) => mizeApi.odklopiNapravo(idTurnirja, miza),
+    mutationFn: odklopiNapravo,
     onSuccess: (_, miza) => {
       if (koda?.miza === miza) nastaviKodo(null)
       onSpremenjeno()
@@ -353,13 +365,19 @@ export function OknoNaprav({
     onError: (e) => nastaviNapako(opisNapake(e)),
   })
 
+  const pokaziZacetno = novaKoda.mutate
+  useEffect(() => {
+    if (zacetnaMiza !== undefined) pokaziZacetno(zacetnaMiza)
+  }, [zacetnaMiza, pokaziZacetno])
+
   /* Ko se naprava s kodo poveže, okno pokaže naslednjo mizo brez naprave. */
-  const mizaKode = koda ? podatki.mize.find((m) => m.stevilka === koda.miza) : undefined
+  const mizaKode = koda ? mize.find((m) => m.stevilka === koda.miza) : undefined
   const povezana = koda && napravaAktivna(mizaKode) && mizaKode?.naprava?.kodaVeljaDo === null
   const naslov = koda ? `${window.location.origin}/n/${koda.koda}` : null
   const qr = naslov ? potQr(naslov, false) : null
-  const mize = podatki.mize.filter((m) => !m.izklopljena)
   const brez = mize.filter((m) => !napravaAktivna(m)).length
+  /* Ligaški večer: ena tablica na dve mizi, oznaka »3 + 4« potrebuje širši stolpec. */
+  const jePar = mize.some((m) => m.oznaka?.includes('+'))
   /* Strežnik teče v UTC: uro izpiši iz milisekund (veljaDo bi brskalnik prebral kot
      slovenski čas in pokazal uro prej). */
   const veljaDo = koda
@@ -367,7 +385,7 @@ export function OknoNaprav({
     : null
 
   return (
-    <ModalnoOkno naslov="Naprave na mizah" siroko razred="modal--naprave" onZapri={onZapri}>
+    <ModalnoOkno naslov={naslovOkna} siroko razred="modal--naprave" onZapri={onZapri}>
       <div className="mize-naprave">
         <div className="mize-naprave__glavno">
           {koda && qr && (
@@ -378,7 +396,7 @@ export function OknoNaprav({
                 <path d={qr.pot} fill="#000" />
               </svg>
               <div className="mize-naprave__koda-besedilo">
-                <span className="mize-naprave__nad">Miza {koda.miza}</span>
+                <span className="mize-naprave__nad">{mizaKode?.oznaka ? `Mizi ${mizaKode.oznaka}` : `Miza ${koda.miza}`}</span>
                 {povezana ? (
                   <p className="mize-naprave__povezano">Naprava je povezana.</p>
                 ) : (
@@ -399,15 +417,16 @@ export function OknoNaprav({
           </p>
           <ul className="mize-naprave__seznam">
             {mize.map((m) => {
-              const s = stanjeNaprave(m.naprava, podatki.casStreznika)
+              const s = stanjeNaprave(m.naprava, casStreznika)
               const aktivna = napravaAktivna(m)
               return (
-                <li key={m.stevilka} className={`mize-naprave__vrstica mize-naprave__vrstica--${s.razred}`}>
-                  <span className="mize-naprave__miza">{m.stevilka}</span>
+                <li key={m.stevilka} className={`mize-naprave__vrstica mize-naprave__vrstica--${s.razred}`
+                  + (jePar ? ' mize-naprave__vrstica--par' : '')}>
+                  <span className="mize-naprave__miza">{m.oznaka ?? m.stevilka}</span>
                   <span className="mize-naprave__stanje">
                     {s.besedilo}
                     {aktivna && m.naprava?.opis && <span className="mize-naprave__opis"> · {m.naprava.opis}</span>}
-                    {aktivna && m.naprava && <BaterijaNaprave n={m.naprava} casStreznika={podatki.casStreznika} />}
+                    {aktivna && m.naprava && <BaterijaNaprave n={m.naprava} casStreznika={casStreznika} />}
                   </span>
                   <span className="mize-naprave__gumbi">
                     <button type="button" className="gumb gumb--majhen" disabled={novaKoda.isPending}
@@ -428,6 +447,7 @@ export function OknoNaprav({
         </div>
 
         <aside className="mize-naprave__navodila" aria-label="Kako delujejo naprave na mizah">
+          {navodila ?? (
           <section className="mize-naprave__sklop">
             <h3 className="mize-naprave__sklop-naslov">Kako deluje</h3>
             <ol className="mize-naprave__koraki">
@@ -444,6 +464,7 @@ export function OknoNaprav({
               </li>
             </ol>
           </section>
+          )}
           <section className="mize-naprave__sklop">
             <h3 className="mize-naprave__sklop-naslov">Priprava tablice · enkrat</h3>
             <ol className="mize-naprave__koraki">

@@ -1017,6 +1017,20 @@ nadzorni plošči. Pravila vsebine so v `docs/pravila/pomoc.md`.
 
 ---
 
+### 5p. Ligaški večer in zapisnik na tablici (januar 2027)
+
+Lastnik je 1. 1. 2027 izbral zapisnik A »List« in večer 1 »Urnik« (`docs/NACRT-LIGA-TABLICE.md`).
+
+- **Zapisnik (`.zp-*`) je ležeči papirnati list**: vrstica na tekmo, pet okenc za nize, rezultat, stanje
+  dvoboja. Mreža s tankimi črtami, pred stolpcem »Nizi« debela navpičnica. Zmagovalec krepko, poraženec
+  siv. Spodnji pas kaže navodilo, med vpisom pa tipke; višina lista se ob tem ne spremeni.
+- Pokončno in na telefonu sta igralca drug pod drugim, glave nizov so samo številke.
+- Zastor med postavama je edina črna ploskev: pove, da tablica zamenja roke.
+- **Večer (`.vecer*`) je urnik**: par miz je vrsta, zaporedno srečanje stolpec. Leva črta kartice pove
+  stanje (siva čaka, modra teče, zelena končano, rjasta kliče).
+- »Zdaj se igra« (`.zdaj-liga*`) na strani lige je seznam s črtami brez kartic in brez zelene; zelena
+  vrstica s pozivom je bila za dvorano zavrnjena.
+
 ## 6. Tisk (listki, zapisnik NTZS)
 
 Tisk je **črno-bel** in nosi isto tipografijo: display 800 za imena, mono za

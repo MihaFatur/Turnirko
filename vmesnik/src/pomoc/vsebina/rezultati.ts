@@ -396,7 +396,7 @@ export const REZULTATI: Clanek[] = [
         postavke: [
           'Če postava še ni vpisana, jo sodnik vpiše na napravi z vodjema ekip (mesta A, B, C in X, Y, Z ter par za dvojice). Potem je ne more več spremeniti; to lahko samo ti v zapisniku.',
           'Med tekmama naprava pokaže izid srečanja in gumb za naslednjo tekmo. Izid vsake tekme velja takoj; ko ekipa doseže potrebne zmage, se srečanje konča in miza se sprosti.',
-          'Pri srečanju na dveh mizah vsaka naprava vzame naslednjo prosto tekmo. Tekme, ki jo vodi druga miza, ne more prevzeti.',
+          'Pri srečanju na dveh mizah vsaka naprava vzame prvo naslednjo tekmo, katere igralci ne igrajo na drugi mizi. Če take ni, počaka. Tekme, ki jo vodi druga miza, ne more prevzeti.',
           'Kartoni veljajo za celo srečanje: pred tekmo naprava pokaže kartone, ki so jih igralci te tekme že dobili.',
           'Na tlorisu vidiš izid srečanja v tekmah in pri vsaki mizi tekmo, ki se igra.',
         ],

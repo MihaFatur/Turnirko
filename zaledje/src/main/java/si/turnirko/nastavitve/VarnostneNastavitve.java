@@ -149,7 +149,13 @@ public class VarnostneNastavitve {
                                 "/api/v1/naprava/stanje",
                                 "/api/v1/naprava/potek",
                                 "/api/v1/naprava/konec",
-                                "/api/v1/naprava/postava").permitAll()
+                                "/api/v1/naprava/postava",
+                                // ligaski zapisnik na tablici (V91)
+                                "/api/v1/naprava/postava-ekipe",
+                                "/api/v1/naprava/zapisnik",
+                                "/api/v1/naprava/zapisnik/zacni",
+                                "/api/v1/naprava/zapisnik/potrdi",
+                                "/api/v1/naprava/klic").permitAll()
                         .requestMatchers("/api/v1/naprava/**").denyAll()
                         // /auth/me sluzi za preverbo poverilnic - zahteva veljavno prijavo
                         .requestMatchers("/api/v1/auth/**").authenticated()
@@ -193,6 +199,9 @@ public class VarnostneNastavitve {
                         // dodana kola lige (V86): prazno kolo je organizatorjev nacrt, ne del
                         // javnega razporeda - tudi GET (lastnistvo preveri LigaStoritev)
                         .requestMatchers("/api/v1/lige/*/dodatna-kola").hasAnyRole("ADMIN", "ORGANIZATOR")
+                        // ligaski vecer (V91): klici ekip, tablice in razpored miz, tudi branje
+                        .requestMatchers("/api/v1/veceri", "/api/v1/veceri/**")
+                                .hasAnyRole("ADMIN", "ORGANIZATOR")
                         // kode popusta (seznam kaze, koliko je kdo uporabil): samo admin,
                         // tudi branje - pred splosnim "GET je javen"
                         .requestMatchers("/api/v1/kode-popusta", "/api/v1/kode-popusta/**").hasRole("ADMIN")

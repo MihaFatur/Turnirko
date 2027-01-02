@@ -81,6 +81,28 @@ public interface SrecanjeRepozitorij extends JpaRepository<Srecanje, Long> {
             """)
     Optional<Srecanje> najdiPodrobno(Long id);
 
+    /* Ligaska srecanja po id-jih (ligaski vecer, V91); vrstni red doloci klicatelj. */
+    @Query("""
+            SELECT s FROM Srecanje s
+            JOIN FETCH s.liga
+            JOIN FETCH s.ekipaDomaci ed LEFT JOIN FETCH ed.klub
+            JOIN FETCH s.ekipaGost eg LEFT JOIN FETCH eg.klub
+            LEFT JOIN FETCH s.serija
+            WHERE s.id IN :idji
+            """)
+    List<Srecanje> najdiLigaska(java.util.Collection<Long> idji);
+
+    /* Nekoncana srecanja izbranih lig (kandidati za ligaski vecer, V91). */
+    @Query("""
+            SELECT s FROM Srecanje s
+            JOIN FETCH s.liga l
+            JOIN FETCH s.ekipaDomaci ed LEFT JOIN FETCH ed.klub
+            JOIN FETCH s.ekipaGost eg LEFT JOIN FETCH eg.klub
+            WHERE l.id IN :idjiLig AND s.status <> si.turnirko.modeli.StatusSrecanja.KONCANO
+            ORDER BY s.predvidenZacetek NULLS LAST, l.id, s.kolo, s.id
+            """)
+    List<Srecanje> nekoncanaLig(java.util.Collection<Long> idjiLig);
+
     /* Srecanje ekipne tekme turnirja (kvecjemu eno). */
     @Query("""
             SELECT s FROM Srecanje s

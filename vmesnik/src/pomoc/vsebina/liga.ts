@@ -338,13 +338,13 @@ export const LIGA: Clanek[] = [
         tip: 'razdelek',
         id: 'postava',
         naslov: 'Postava',
-        kratko: 'Vsakemu mestu dodeli igralca iz kadra; pri dvojicah izberi par. »Shrani postavo in generiraj tekme« ustvari tekme po formatu lige.',
+        kratko: 'Vsakemu mestu dodeli igralca iz kadra, nato posebej izberi oba igralca za dvojice. »Shrani postavo in generiraj tekme« ustvari tekme po formatu lige.',
       },
       {
         tip: 'koraki',
         postavke: [
           'Za domačo ekipo izberi igralce na mestih A, B, C, za gostujočo X, Y, Z.',
-          'Pri dvojicah izberi oba igralca para.',
+          'Pod **Dvojice** izberi oba igralca para. Lahko sta tudi igralca, ki v posamičnih tekmah ne igrata.',
           'Klikni **Shrani postavo in generiraj tekme**.',
         ],
       },
@@ -370,6 +370,22 @@ export const LIGA: Clanek[] = [
         besedilo:
           'Pri tekmi, ki še čaka, klikni **Menjava** in izberi igralca iz kadra. V rating in lestvico igralcev šteje tisti, ki je tekmo res igral. Oznaka tekme (»A-Y«) ostane, ob imenu pa je zapisana menjava.',
       },
+      {
+        tip: 'razdelek',
+        id: 'brez-boja',
+        naslov: 'Ene ekipe ni bilo',
+        kratko: 'Če ekipa ne pride, vpiši celo srečanje brez boja. Postave in posamičnih tekem ni, rating se ne spremeni.',
+      },
+      {
+        tip: 'odstavek',
+        besedilo:
+          'Na dnu strani klikni **Vpiši brez boja** in izberi ekipo, ki je ni bilo. Druga dobi vse tekme srečanja (oziroma toliko, kolikor jih je treba za zmago). Gumb je na voljo, dokler ni vpisan noben izid. Pomoto popraviš z [razveljavitvijo zapisnika](razveljavitev-zapisnika).',
+      },
+      {
+        tip: 'odstavek',
+        besedilo:
+          'Kadar ekipi zapisnik pišeta [na tablici](liga-s-tablicami), ga tu ni mogoče urejati. Če ga želiš vpisati ročno, ga prevzemi na strani ligaškega večera.',
+      },
       { tip: 'razdelek', id: 'tisk', naslov: 'Zapisnik za tisk' },
       {
         tip: 'odstavek',
@@ -382,7 +398,102 @@ export const LIGA: Clanek[] = [
           'Postave po prvem izidu ni več mogoče spremeniti. Če je v postavi napačen igralec, zapisnik razveljavi in ga vpiši znova. [Razveljavitev](razveljavitev-zapisnika)',
       },
     ],
-    povezani: ['format-srecanja', 'razveljavitev-zapisnika', 'lestvica-lige', 'branje-zapisnikov'],
+    povezani: ['liga-s-tablicami', 'format-srecanja', 'razveljavitev-zapisnika', 'lestvica-lige', 'branje-zapisnikov'],
+  },
+  {
+    id: 'liga-s-tablicami',
+    naslov: 'Ligaški večer s tablicami',
+    poglavje: 'liga',
+    kratko:
+      'Srečanja večera razdeliš na pare miz, na vsak par postaviš tablico in ekipi zapisnik izpolnita na njej. Izidi pridejo v ligo sami, prepisovanja ni.',
+    kljucne: [
+      'tablica', 'tablice', 'vodenje s tablicami', 'ligaški večer', 'zapisnik na tablici', 'sodnik na mizi',
+      'digitalni zapisnik', 'prevzemi zapisnik', 'potrditev', 'v živo',
+    ],
+    vsebina: [
+      { tip: 'kje', pot: ['Liga', 'Vodenje s tablicami', 'Odpri večer'] },
+      {
+        tip: 'razdelek',
+        id: 'nacina',
+        naslov: 'Kdo vpisuje',
+        kratko:
+          'Ekipi v zapisnik: ena tablica med mizama, igralci vpisujejo sami, izid velja, ko ga potrdita obe ekipi. Sodnik na vsaki mizi: tablica na vsaki mizi, izid vsake tekme velja takoj.',
+      },
+      {
+        tip: 'tabela',
+        glava: ['', 'Ekipi v zapisnik', 'Sodnik na vsaki mizi'],
+        vrstice: [
+          ['Tablic na srečanje', 'Ena, med mizama', 'Dve, na vsaki mizi ena'],
+          ['Postava', 'Ekipi jo vpišeta na tablici, druga druge ne vidi', 'Vpišeš jo na strani srečanja, preden se igra začne'],
+          ['Vpis', 'Nizi v zapisnik, kot na papirju', 'Sodnik kot na turnirju: nizi ali točke, kartoni, time-out'],
+          ['Izid velja', 'Ko zapisnik potrdita obe ekipi', 'Takoj po vsaki tekmi'],
+        ],
+      },
+      {
+        tip: 'odstavek',
+        besedilo:
+          'V oknu **Vodenje s tablicami** izbereš način za vso ligo. Za posamezno srečanje ga zamenjaš na strani večera, dokler se srečanje ne začne.',
+      },
+      { tip: 'razdelek', id: 'priprava', naslov: 'Priprava večera' },
+      {
+        tip: 'koraki',
+        postavke: [
+          'Na strani lige klikni **Vodenje s tablicami**, izberi datum in klikni **Odpri večer**. Večer pobere srečanja vseh tvojih lig s tem datumom in jih razdeli na pare miz.',
+          'Razpored popraviš tako, da srečanje povlečeš na drugi mizi ali pa ga odpreš in izbereš **Mizi in vrstni red**. Prestavljeno srečanje dodaš z **Dodaj srečanje**.',
+          'Klikni **Poveži tablice** in s tablico slikaj kodo QR njenega para miz. Koda velja 15 minut. Povezava drži ves večer, tudi če tablico ugasneš.',
+        ],
+      },
+      {
+        tip: 'nasvet',
+        besedilo:
+          'Srečanje, prestavljeno z drugega dne, se ob začetku na tablici samo zapiše na dan večera. Če odpade, ostane v razporedu, kjer je bilo.',
+      },
+      { tip: 'razdelek', id: 'na-tablici', naslov: 'Kaj delata ekipi' },
+      {
+        tip: 'koraki',
+        postavke: [
+          'Domači izberejo igralce za posamične tekme in posebej oba za dvojice, nato tapnejo **Zakrij postavo**. Enako naredijo gostje. Postavi se pokažeta hkrati.',
+          'Po vsakem nizu tapnejo okence niza in vpišejo točke. Če točk nimajo, izberejo **Samo izid**.',
+          'Za menjavo tapnejo ime igralca. Pri dvojicah izberejo, kdo od para gre ven in kdo pride namesto njega.',
+          'Ko so vse tekme vpisane, odprejo **Pregled in potrditev**. Potrdita oba vodji ekip in izid velja.',
+          'Tablica 5 minut kaže končni izid, nato sama odpre naslednje srečanje na tem paru miz.',
+        ],
+      },
+      {
+        tip: 'razdelek',
+        id: 'med-vecerom',
+        naslov: 'Tvoje delo med večerom',
+        kratko:
+          'Na strani večera vidiš vsa srečanja v živo, stanje tablic in klice ekip. Klik na srečanje odpre predajo, potrditev namesto ekip, prevzem zapisnika in »Ni ekipe«.',
+      },
+      {
+        tip: 'seznam',
+        postavke: [
+          '**Ekipa kliče**: stran zapiska in srečanje se obarva rdeče. Odpri ga, v kader dodaj novega igralca ali vpiši predajo ter klikni **Opravljeno**.',
+          '**Predaja v tekmi**: izberi tekmo, **Predaja** ali **Ni prišel**, in kdo tekmo dobi. Na tablici se vrstica izpolni in zaklene.',
+          '**Potrdi namesto ekip**: kadar ekipi odideta, preden potrdita.',
+          '**Prevzemi zapisnik**: kadar tablica odpove. Končane tekme postanejo uradne, ostalo vpišeš na strani srečanja. Lahko pa povežeš drugo tablico in ekipi nadaljujeta, kjer sta ostali.',
+          '**Ni ekipe**: celo srečanje se vpiše brez boja.',
+          '**Tablica brez povezave**: ekipi lahko pišeta naprej, vpisano se pošlje samo, ko je povezava nazaj.',
+        ],
+      },
+      {
+        tip: 'odstavek',
+        besedilo:
+          'Gledalci na strani lige vidijo **Zdaj se igra** z izidi v živo. Pri vpisu ekip piše, da izid še ni potrjen; na lestvico pride šele po potrditvi.',
+      },
+      {
+        tip: 'pazi',
+        besedilo:
+          'Potrjenega zapisnika ekipi ne moreta več spremeniti. Napako popraviš ti na strani srečanja z **Popravi** ali z [razveljavitvijo](razveljavitev-zapisnika).',
+      },
+      {
+        tip: 'nasvet',
+        besedilo:
+          'Na koncu v meniju **⋯** izberi **Zaključi večer**. Tablice se odklopijo, neodigrana srečanja pa ostanejo v ligi.',
+      },
+    ],
+    povezani: ['zapisnik-srecanja', 'prestavitve', 'mize'],
   },
   {
     id: 'razveljavitev-zapisnika',

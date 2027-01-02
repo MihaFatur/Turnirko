@@ -224,12 +224,14 @@ export function ShemaPostava() {
             {mesto('A', 'Novak')}
             {mesto('B', 'Kos')}
             {mesto('C', 'Horvat')}
+            {mesto('Par', 'Novak / Koren')}
           </div>
           <div className="sh-stolpec sh-stolpec--tesno">
             <Napis>Celje</Napis>
             {mesto('X', 'Zupan')}
             {mesto('Y', 'Breznik')}
             {mesto('Z', 'Golob')}
+            {mesto('Par', 'Zupan / Golob')}
           </div>
         </div>
         <div className="sh-vrsta sh-vrsta--konec">

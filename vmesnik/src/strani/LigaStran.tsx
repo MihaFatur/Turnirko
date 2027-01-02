@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { igralciApi, klubiApi, ligeApi } from '../api/zahteve'
 import type { EkipaDto, LestvicaEkipeDto, LigaDto, SrecanjeDto } from '../api/tipi'
 import { OZNAKE_FORMAT, OZNAKE_RAVEN, igralcevFormata, nizovZaZmago } from '../api/tipi'
+import { VodenjeSTablicamiOkno } from '../komponente/VecerOkna'
 import { useBranjeZapisnikovNaVoljo } from '../pomozno/useBranjeZapisnikov'
 import { useAvtentikacija, type TekmovanjeDostopa } from '../avtentikacija/AvtentikacijaKontekst'
 import {
@@ -51,6 +52,7 @@ import { POJASNILO_ROCNEGA_ZREBA, ZrebOblacek } from '../komponente/ZrebOblacek'
 import { NastavitveZanimivosti } from '../komponente/NastavitveZanimivosti'
 import { ZanimivostiTekmovanja } from '../komponente/ZanimivostiTekmovanja'
 import { SporociloNapake } from '../komponente/SporociloNapake'
+import { SrecanjaVZivo } from '../komponente/SrecanjaVZivo'
 import { TerminiOkno } from '../komponente/TerminiOkno'
 import { Namig } from '../pomoc/Namig'
 import { ZnackaStatusa, ZnackaVNaslovu } from '../komponente/Znacka'
@@ -68,7 +70,8 @@ import { zabeleziOgledLige } from '../pomozno/ogledaneLige'
 import { useSpremljanjeLig } from '../pomozno/spremljaneLige'
 import { KOLO_BREZ_TERMINA, opisPrestavitve, terminKola, vKolih } from '../pomozno/prestavitve'
 import { odigranihTekemLige, PRAG_ZANIMIVOSTI } from '../pomozno/zanimivosti'
-import { intervalOsvezevanja, prikazStrani } from '../pomozno/osvezevanje'
+import { intervalOsvezevanja, jeVZivo, prikazStrani } from '../pomozno/osvezevanje'
+import { useLigaVZivo } from '../pomozno/srecanjeVZivo'
 import { useTelefon } from '../pomozno/telefon'
 
 /* Faza tekmovanja v ligi: redni del (lestvica) ali končnica (serije) - izbira
@@ -101,6 +104,8 @@ export function LigaStran() {
     queryFn: () => ligeApi.srecanja(idLiga),
     refetchInterval: intervalOsvezevanja(liga.data?.status),
   })
+  /* Srečanja na tablicah (V91); blok se pokaže, samo kadar se kaj igra. */
+  const vZivo = useLigaVZivo(idLiga, jeVZivo(liga.data?.status))
   /* Piramido sestavimo iz povezav "višja liga" v seznamu lig; seznam je isti kot
      na strani /lige, zato je pogosto že v predpomnilniku. */
   const lige = useQuery({ queryKey: ['lige'], queryFn: ligeApi.seznam })
@@ -119,6 +124,7 @@ export function LigaStran() {
   const [kvalifikacijeZa, nastaviKvalifikacijeZa] = useState<MejaKvalifikacij | null>(null)
   const [razveljavitevKvalOdprta, nastaviRazveljavitevKval] = useState(false)
   const [logotipOdprt, nastaviLogotipOdprt] = useState(false)
+  const [tabliceOdprte, nastaviTabliceOdprte] = useState(false)
   const [pokroviteljiOdprti, nastaviPokrovitelje] = useState(false)
   const [organizatorjiOdprti, nastaviOrganizatorje] = useState(false)
 
@@ -435,6 +441,8 @@ export function LigaStran() {
         />
       )}
 
+      {tabliceOdprte && <VodenjeSTablicamiOkno liga={l} onZapri={() => nastaviTabliceOdprte(false)} />}
+
       {/* Nepovratno dejanje: srečanja gredo, liga se vrne v pripravo. Ponujeno
           je samo, dokler se ni začelo nobeno srečanje. */}
       {razveljavitevOdprta && (
@@ -543,6 +551,20 @@ export function LigaStran() {
                       </span>
                     )}
                   </button>
+                  {/* Ligaški večer na tablicah (V91): srečanja obstajajo šele po žrebu. */}
+                  {imaRazpored && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="uporabnik-meni__postavka"
+                      onClick={() => {
+                        zapri()
+                        nastaviTabliceOdprte(true)
+                      }}
+                    >
+                      Vodenje s tablicami
+                    </button>
+                  )}
                   {/* Zapisniki za bralnik (V79): na telefonu je glavno slikanje po kolu. */}
                   {zaBralnik && (
                     <Link
@@ -739,6 +761,10 @@ export function LigaStran() {
 
         {imaRazpored && mobilniPogled === 'KONCNICA' && <KoncnicaLige liga={l} smem={smem} />}
 
+        {imaRazpored && (mobilniPogled === 'LESTVICA' || mobilniPogled === 'RAZPORED') && (
+          <SrecanjaVZivo srecanja={vZivo} />
+        )}
+
         {imaRazpored && mobilniPogled === 'LESTVICA' && (
           <>
             <LestvicaMobi
@@ -891,6 +917,15 @@ export function LigaStran() {
                   Termini
                 </button>
               )}
+              {smem && imaRazpored && (
+                <button
+                  type="button"
+                  className="gumb gumb--majhen"
+                  onClick={() => nastaviTabliceOdprte(true)}
+                >
+                  Vodenje s tablicami
+                </button>
+              )}
               {zaBralnik && (
                 <Link to={`/lige/${idLiga}/zapisniki-kola?kolo=${koloZapisnikov}`} className="gumb gumb--majhen">
                   Zapisniki kola
@@ -1030,6 +1065,8 @@ export function LigaStran() {
       </div>
 
       {imaRazpored && mobilniPogled === 'ZANIMIVOSTI' && zanimivostiVsebina}
+
+      {mobilniPogled !== 'ZANIMIVOSTI' && <SrecanjaVZivo srecanja={vZivo} />}
 
       {/* Piramida je kontekst lige in ne njena vsebina, zato jo zavihek
           zanimivosti umakne skupaj z lestvico. */}

@@ -9,6 +9,7 @@ import java.util.List;
 
 import si.turnirko.modeli.FormatSrecanja;
 import si.turnirko.modeli.Liga;
+import si.turnirko.modeli.NacinTablic;
 import si.turnirko.modeli.PredlogaLige;
 import si.turnirko.modeli.RavenTekmovanja;
 import si.turnirko.modeli.SpolKategorija;
@@ -107,7 +108,9 @@ public record LigaDto(
         // Opomba organizatorja (V52); prazno, ce je ni.
         String opombe,
         // Logotip lige (V54); prazno, ce ga ni. Javno: stoji v glavi strani.
-        SlikaDto logotip
+        SlikaDto logotip,
+        // Privzeti nacin vodenja s tablicami (V91).
+        NacinTablic nacinTablic
 ) {
 
     /* Naslednje kolo: stevilka in dan (null, ce kolo termina nima). */
@@ -145,6 +148,7 @@ public record LigaDto(
                 l.getKvalifikacijeNizja() != null ? l.getKvalifikacijeNizja().getId() : null,
                 l.getKvalifikacijeNizja() != null ? l.getKvalifikacijeNizja().getIme() : null,
                 l.getOpombe(),
-                SlikaDto.iz(l.getLogotip()));
+                SlikaDto.iz(l.getLogotip()),
+                l.getNacinTablic());
     }
 }

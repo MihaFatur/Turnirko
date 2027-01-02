@@ -10,6 +10,7 @@ package si.turnirko.kontrolerji;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -85,6 +86,42 @@ class NapraveDostopTest {
     void kodoInOdklopZahtevaOrganizator() throws Exception {
         mockMvc.perform(post("/api/v1/turnirji/1/mize/1/naprava")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/v1/turnirji/1/mize/1/naprava")).andExpect(status().isUnauthorized());
+    }
+
+    /* Ligaski zapisnik na tablici (V91): odprte so samo poti zapisnika, vsaka z zetonom. */
+    @Test
+    void ligaskiZapisnikSamoSZetonom() throws Exception {
+        String stanje = "{\"tekme\":[],\"potrditev1\":false,\"potrditev2\":false}";
+        for (String[] pot : List.of(
+                new String[] {"postava-ekipe", "\"stran\":\"DOMACI\",\"mesta\":[]"},
+                new String[] {"zapisnik/zacni", "\"x\":null"},
+                new String[] {"zapisnik", "\"razlicica\":1,\"casNaprave\":0,\"stanje\":" + stanje},
+                new String[] {"zapisnik/potrdi",
+                        "\"razlicica\":1,\"casNaprave\":0,\"razlicicaOdlocitev\":0,\"stanje\":" + stanje},
+                new String[] {"klic", "\"vrsta\":\"DRUGO\""})) {
+            mockMvc.perform(post("/api/v1/naprava/" + pot[0]).contentType("application/json")
+                            .content("{\"zeton\":\"neveljaven\",\"idSrecanja\":1," + pot[1] + "}"))
+                    .andExpect(status().isNotFound());
+            mockMvc.perform(get("/api/v1/naprava/" + pot[0])).andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(post("/api/v1/naprava/zapisnik/drugo")).andExpect(status().isUnauthorized());
+    }
+
+    /* Vecer (klici ekip, tablice, razpored miz) je tudi za branje samo organizatorjev;
+       srecanja lige v zivo so javna. */
+    @Test
+    void ligaskiVecerSamoZaOrganizatorja() throws Exception {
+        for (String pot : List.of("", "/1", "/1/kandidati", "/1/srecanja/1")) {
+            mockMvc.perform(get("/api/v1/veceri" + pot)).andExpect(status().isUnauthorized());
+        }
+        for (String pot : List.of("", "/1/zakljuci", "/1/predlog", "/1/srecanja", "/1/srecanja/1/dejanje",
+                "/1/mize/1/naprava")) {
+            mockMvc.perform(post("/api/v1/veceri" + pot)).andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(post("/api/v1/srecanja/1/brez-boja")).andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/v1/lige/1/nacin-tablic")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/lige/999999999/v-zivo")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", Matchers.containsString("max-age=3")));
     }
 
     @Test

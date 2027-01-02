@@ -42,6 +42,7 @@ import si.turnirko.dto.TerminiVnos;
 import si.turnirko.dto.VrstniRedEkipVnos;
 import si.turnirko.dto.ZanimivostiNastavitveDto;
 import si.turnirko.dto.ZanimivostiNastavitveVnos;
+import si.turnirko.dto.VecerVnosi;
 import si.turnirko.storitve.KoncnicaStoritev;
 import si.turnirko.storitve.KvalifikacijeStoritev;
 import si.turnirko.storitve.LigaStoritev;
@@ -101,6 +102,13 @@ public class LigeKontroler {
     @PutMapping("/{id}/prehodi")
     public LigaDto nastaviPrehode(@PathVariable Long id, @Valid @RequestBody PrehodiVnos vnos) {
         return ligaStoritev.nastaviPrehode(id, vnos);
+    }
+
+    /* Privzeti nacin vodenja s tablicami (V91); ni pravilo tekmovanja, velja v vsakem
+       stanju lige. */
+    @PutMapping("/{id}/nacin-tablic")
+    public LigaDto nastaviNacinTablic(@PathVariable Long id, @Valid @RequestBody VecerVnosi.Nacin vnos) {
+        return ligaStoritev.nastaviNacinTablic(id, vnos.nacin());
     }
 
     /* Termini kol - iz istega razloga loceni od pravil: kolo se prestavi tudi

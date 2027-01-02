@@ -22,6 +22,7 @@ import si.turnirko.dto.SrecanjeDto;
 import si.turnirko.dto.SrecanjePodrobnoDto;
 import si.turnirko.dto.TekmaSrecanjaDto;
 import si.turnirko.dto.TerminSrecanjaVnos;
+import si.turnirko.dto.VecerVnosi;
 import si.turnirko.dto.VnosRezultataSrecanja;
 import si.turnirko.storitve.KoncnicaStoritev;
 import si.turnirko.storitve.SrecanjeStoritev;
@@ -75,6 +76,13 @@ public class SrecanjaKontroler {
     @DeleteMapping("/{id}/zapisnik")
     public SrecanjePodrobnoDto razveljaviZapisnik(@PathVariable Long id) {
         return srecanjeStoritev.razveljaviZapisnik(id);
+    }
+
+    /* Srecanje brez boja (V91): ekipe ni bilo, izid se registrira v njeno skodo. Razveljavi
+       se kot vsak zapisnik. */
+    @PostMapping("/{id}/brez-boja")
+    public SrecanjePodrobnoDto brezBoja(@PathVariable Long id, @Valid @RequestBody VecerVnosi.BrezBoja vnos) {
+        return srecanjeStoritev.zapisiBrezBoja(id, vnos.zmagovalec());
     }
 
     /* Termin tekme koncnice (redni del ima termine po kolih - /lige/{id}/termini). */

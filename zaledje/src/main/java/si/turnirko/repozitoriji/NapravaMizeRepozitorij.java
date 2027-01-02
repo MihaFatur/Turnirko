@@ -24,4 +24,12 @@ public interface NapravaMizeRepozitorij extends JpaRepository<NapravaMize, Long>
             ORDER BY n.miza, n.id
             """)
     List<NapravaMize> neodklopljene(@Param("idjiTurnirjev") Collection<Long> idjiTurnirjev);
+
+    /* Isto za ligaski vecer (V91). */
+    @Query("""
+            SELECT n FROM NapravaMize n
+            WHERE n.idVecer = :idVecer AND n.odklopljenaOb IS NULL
+            ORDER BY n.miza, n.id
+            """)
+    List<NapravaMize> neodklopljeneVecera(@Param("idVecer") Long idVecer);
 }

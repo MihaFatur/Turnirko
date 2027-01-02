@@ -4,6 +4,8 @@ package si.turnirko.dto;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import si.turnirko.modeli.NacinTablic;
+
 public final class NapravaDto {
 
     private NapravaDto() {}
@@ -24,16 +26,55 @@ public final class NapravaDto {
        (»porazenec sodi«, isti izracun kot na strani Mize); oboje null, ko ni znano.
        porazenecSodi = turnir posamicne tekme na mizi ima vklopljeno »Porazenec sodi«:
        naprava tekmo zacne z vpisom niza, sicer z nacinom, ki ga je sodnik na njej izbral
-       zadnji (lastnik 14. 12. 2026); pri srecanju in prosti mizi false. */
+       zadnji (lastnik 14. 12. 2026); pri srecanju in prosti mizi false.
+       liga = ligaski vecer (V91): kaj je na paru miz tablice; pri turnirju null. */
     public record Stanje(int miza, String imeTurnirja, boolean vklopljeno, long casStreznika,
                          Tekma tekma, Srecanje srecanje, String opomba, Zadnja zadnja,
-                         Long prostaOdMs, String sodnikNaslednje, boolean porazenecSodi) {
+                         Long prostaOdMs, String sodnikNaslednje, boolean porazenecSodi, Liga liga) {
+
+        public Stanje(int miza, String imeTurnirja, boolean vklopljeno, long casStreznika,
+                      Tekma tekma, Srecanje srecanje, String opomba, Zadnja zadnja,
+                      Long prostaOdMs, String sodnikNaslednje, boolean porazenecSodi) {
+            this(miza, imeTurnirja, vklopljeno, casStreznika, tekma, srecanje, opomba, zadnja, prostaOdMs,
+                    sodnikNaslednje, porazenecSodi, null);
+        }
 
         public Stanje(int miza, String imeTurnirja, boolean vklopljeno, long casStreznika,
                       Tekma tekma, Srecanje srecanje, String opomba, Zadnja zadnja) {
             this(miza, imeTurnirja, vklopljeno, casStreznika, tekma, srecanje, opomba, zadnja, null, null, false);
         }
     }
+
+    /* Tablica ligaskega vecera (V91). Par miz obsega miza1 in miza2. nacin = nacin
+       srecanja, ki je na vrsti (null = nic vec ni na vrsti); pri SODNIK je srecanje v polju
+       srecanje odgovora, pri ZAPISNIK v zapisnik. pise = ta tablica vpisuje; sicer zapisnik
+       pise tablica mize piseMiza (v paru sta povezani dve). nato = naslednje na istem paru,
+       zadnje = nazadnje koncano (izid na zaslonu po potrditvi). */
+    public record Liga(int par, int miza1, int miza2, NacinTablic nacin, boolean pise, Integer piseMiza,
+                       Zapisnik zapisnik, Napoved nato, ZadnjeSrecanje zadnje) {}
+
+    /* Zapisnik na tablici. postava1/2 = ekipa je postavo vpisala; kdo je v njej, odgovor
+       NE pove do razkritja. tekme so prazne, dokler postavi nista razkriti ali ju ni vpisal
+       organizator; zacet = ekipi sta zapisnik odprli. stanje = zadnji osnutek s tablice
+       (casi v uri streznika), razlicicaOdlocitev gre nazaj s potrditvijo. */
+    public record Zapisnik(Long idSrecanja, String liga, String kolo, String ekipa1, String ekipa2,
+                           int steviloNizov, int nizovZaZmago, Integer prag, List<String> mesta1,
+                           List<String> mesta2, boolean imaDvojice, List<Clan> kader1, List<Clan> kader2,
+                           boolean postava1, boolean postava2, boolean zacet, List<TekmaZapisnika> tekme,
+                           ZapisnikTablice.Stanje stanje, int razlicica,
+                           List<ZapisnikTablice.Odlocitev> odlocitve, int razlicicaOdlocitev,
+                           VecerDto.Klic klic) {}
+
+    /* Tekma zapisnika. uradna = izid je ze vpisal organizator, tablica ga ne spreminja. */
+    public record TekmaZapisnika(Long id, int zaporedje, String oznaka, boolean dvojice, List<Long> igralca1,
+                                 List<Long> igralca2, boolean uradna, int nizi1, int nizi2, List<NizVnos> nizi) {}
+
+    /* ura = »19:45« ali null, ko ura srecanja ni dolocena. */
+    public record Napoved(Long idSrecanja, String liga, String ekipa1, String ekipa2, String ura) {}
+
+    /* prevzeto = zapisnik nadaljuje organizator (izid se ni koncen). */
+    public record ZadnjeSrecanje(Long idSrecanja, String ekipa1, String ekipa2, int dobljene1, int dobljene2,
+                                 long koncanoObMs, boolean prevzeto) {}
 
     /* Tekma na mizi z vsem, kar je na zaslonu sodnika. potek = zadnje stanje, ki ga
        je dobil streznik (null = sodnik se ni zacel), razlicica = njegova razlicica. */
@@ -54,7 +95,8 @@ public final class NapravaDto {
     /* Ekipno srecanje na mizi (V82). Stran 1 je domaca ekipa (prva prijava tekme).
        postava = null, ko postava ze je; sicer izbira iz kadra za sodnika. igre = tekme
        srecanja po vrsti (prazno, dokler ni postave). prag = zmag za konec srecanja
-       (null = odigrajo se vse). */
+       (null = odigrajo se vse). Ligasko srecanje (V91) nima idTekme in izbire postave:
+       brez postave so igre prazne in tablica caka na organizatorja. */
     public record Srecanje(Long idTekme, Long idSrecanja, String kategorija, String del,
                            String ekipa1, String ekipa2, Integer prag, int dobljene1, int dobljene2,
                            int steviloNizov, int nizovZaZmago, Integer miza, Integer miza2,

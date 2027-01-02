@@ -65,6 +65,9 @@ import si.turnirko.repozitoriji.KaderEkipeRepozitorij;
 import si.turnirko.repozitoriji.LigaRepozitorij;
 import si.turnirko.repozitoriji.NizSrecanjaRepozitorij;
 import si.turnirko.repozitoriji.PostavaSrecanjaRepozitorij;
+import si.turnirko.repozitoriji.PotekTekmeSrecanjaRepozitorij;
+import si.turnirko.repozitoriji.SrecanjeVeceraRepozitorij;
+import si.turnirko.repozitoriji.ZapisnikSrecanjaRepozitorij;
 import si.turnirko.repozitoriji.RatingZgodovinaRepozitorij;
 import si.turnirko.repozitoriji.SkupinaRepozitorij;
 import si.turnirko.repozitoriji.SrecanjeRepozitorij;
@@ -98,6 +101,10 @@ public class SrecanjeStoritev {
     private final LigaRepozitorij ligaRepozitorij;
     private final RazveljavitevEkipneTekmeStoritev razveljavitevEkipne;
     private final Zaklepi zaklepi;
+    private final ZapisnikSrecanjaRepozitorij osnutkiRepozitorij;
+    private final SrecanjeVeceraRepozitorij razporedVecera;
+    private final PotekTekmeSrecanjaRepozitorij potekRepozitorij;
+    private final PreracunVOzadju preracunVOzadju;
 
     public SrecanjeStoritev(SrecanjeRepozitorij srecanjeRepozitorij,
                             PostavaSrecanjaRepozitorij postavaRepozitorij,
@@ -116,7 +123,11 @@ public class SrecanjeStoritev {
                             PreracunRatingaStoritev preracunRatinga,
                             LigaRepozitorij ligaRepozitorij,
                             RazveljavitevEkipneTekmeStoritev razveljavitevEkipne,
-                            Zaklepi zaklepi) {
+                            Zaklepi zaklepi,
+                            ZapisnikSrecanjaRepozitorij osnutkiRepozitorij,
+                            SrecanjeVeceraRepozitorij razporedVecera,
+                            PotekTekmeSrecanjaRepozitorij potekRepozitorij,
+                            PreracunVOzadju preracunVOzadju) {
         this.srecanjeRepozitorij = srecanjeRepozitorij;
         this.postavaRepozitorij = postavaRepozitorij;
         this.tekmaRepozitorij = tekmaRepozitorij;
@@ -135,6 +146,10 @@ public class SrecanjeStoritev {
         this.ligaRepozitorij = ligaRepozitorij;
         this.razveljavitevEkipne = razveljavitevEkipne;
         this.zaklepi = zaklepi;
+        this.osnutkiRepozitorij = osnutkiRepozitorij;
+        this.razporedVecera = razporedVecera;
+        this.potekRepozitorij = potekRepozitorij;
+        this.preracunVOzadju = preracunVOzadju;
     }
 
     @Transactional(readOnly = true)
@@ -174,16 +189,54 @@ public class SrecanjeStoritev {
     public void nastaviPostavo(Long idSrecanje, PostavaVnos vnos) {
         zaklepi.zakleniTekmovanjePoSrecanju(idSrecanje);
         lastnistvo.preveriPoSrecanju(idSrecanje);
+        preveriNiNaTablici(idSrecanje);
         zapisiPostavo(idSrecanje, vnos);
+    }
+
+    /* Dokler zapisnik srecanja tece na tablici (V91), ga organizator na strani srecanja ne
+       ureja: ekipi bi vpisovali eno, on drugo. Zapisnik najprej prevzame na strani
+       ligaskega vecera. */
+    private void preveriNiNaTablici(Long idSrecanje) {
+        if (osnutkiRepozitorij.teceNaTablici(idSrecanje)) {
+            throw new DomenskaIzjema("Zapisnik tega srecanja ekipi zdaj pisejo na tablici."
+                    + " Ce ga zelis vpisati sam, ga prevzemi na strani ligaskega vecera.");
+        }
+    }
+
+    private void preveriTekmaNiNaTablici(Long idTekma) {
+        tekmaRepozitorij.findById(idTekma).ifPresent(t -> preveriNiNaTablici(t.getSrecanje().getId()));
     }
 
     /* Postava z naprave mize (V82, ekipno srecanje na turnirju): sodnik jo vpise z
        vodjema ekip. Pravico preveri NapraveStoritev (zeton, ekipna tekma je na mizi
-       naprave, postave se ni), preverbe postave pa so iste kot pri organizatorju. */
+       naprave, postave se ni), preverbe postave pa so iste kot pri organizatorju.
+       Ligaski zapisnik (V91) postavo zapise ob razkritju po isti poti. */
     @Transactional
     public void nastaviPostavoNaprave(Long idSrecanje, PostavaVnos vnos) {
         zaklepi.zakleniTekmovanjePoSrecanju(idSrecanje);
         zapisiPostavo(idSrecanje, vnos);
+    }
+
+    /* Postava ENE ekipe s tablice (V91): iste preverbe kot pri zapisu, da napako izve ekipa,
+       ki jo je naredila, in ne sele obe ob razkritju. Nicesar ne zapise. */
+    @Transactional(readOnly = true)
+    public void preveriPostavoEkipe(Long idSrecanje, StranEkipe stran, List<PostavaVnos.MestoVnos> mesta,
+                                    List<Long> par) {
+        Srecanje s = najdiPodrobno(idSrecanje);
+        FormatSrecanja format = s.pravila().format();
+        boolean domaci = stran == StranEkipe.DOMACI;
+        Set<Long> kader = kaderIgralci(domaci ? s.getEkipaDomaci() : s.getEkipaGost());
+        Map<String, PostavaVnos.MestoVnos> poMestih = new HashMap<>();
+        for (PostavaVnos.MestoVnos m : mesta) {
+            if (m.stran() != stran || poMestih.put(m.pozicija(), m) != null) {
+                throw new NeveljavenVnosIzjema("Postava ima lahko vsako mesto ene ekipe samo enkrat.");
+            }
+        }
+        if (format.imaDvojice() || par != null) {
+            preveriPar(format, stran, par == null ? List.of() : par, kader);
+            poMestih = oznaciPar(poMestih, par);
+        }
+        preveriStran(format, stran, poMestih, domaci ? format.pozicijeDomaci() : format.pozicijeGost(), kader, true);
     }
 
     private void zapisiPostavo(Long idSrecanje, PostavaVnos vnos) {
@@ -213,8 +266,18 @@ public class SrecanjeStoritev {
 
         Set<Long> kaderDomaci = kaderIgralci(s.getEkipaDomaci());
         Set<Long> kaderGost = kaderIgralci(s.getEkipaGost());
-        preveriStran(format, StranEkipe.DOMACI, domaci, format.pozicijeDomaci(), kaderDomaci);
-        preveriStran(format, StranEkipe.GOST, gost, format.pozicijeGost(), kaderGost);
+        List<Long> parDomaci = vnos.parDomaci();
+        List<Long> parGost = vnos.parGost();
+        if (parDomaci != null) {
+            preveriPar(format, StranEkipe.DOMACI, parDomaci, kaderDomaci);
+            domaci = oznaciPar(domaci, parDomaci);
+        }
+        if (parGost != null) {
+            preveriPar(format, StranEkipe.GOST, parGost, kaderGost);
+            gost = oznaciPar(gost, parGost);
+        }
+        preveriStran(format, StranEkipe.DOMACI, domaci, format.pozicijeDomaci(), kaderDomaci, parDomaci != null);
+        preveriStran(format, StranEkipe.GOST, gost, format.pozicijeGost(), kaderGost, parGost != null);
 
         // igralci iz kadrov (za entitete)
         Map<Long, Igralec> igralci = new HashMap<>();
@@ -233,7 +296,7 @@ public class SrecanjeStoritev {
 
         shraniPostavo(s, StranEkipe.DOMACI, domaci, igralci);
         shraniPostavo(s, StranEkipe.GOST, gost, igralci);
-        generirajTekme(s, format, domaci, gost, igralci);
+        generirajTekme(s, format, domaci, gost, parDomaci, parGost, igralci);
 
         s.setDobljeneDomaci(0);
         s.setDobljeneGost(0);
@@ -252,6 +315,7 @@ public class SrecanjeStoritev {
     public TekmaSrecanjaDto vnesiRezultat(Long idTekma, VnosRezultataSrecanja v) {
         zaklepi.zakleniTekmovanjePoTekmiSrecanja(idTekma);
         lastnistvo.preveriPoTekmiSrecanja(idTekma);
+        preveriTekmaNiNaTablici(idTekma);
         return zapisiRezultat(idTekma, v, true);
     }
 
@@ -274,6 +338,90 @@ public class SrecanjeStoritev {
     public TekmaSrecanjaDto vnesiRezultatNaprave(Long idTekma, VnosRezultataSrecanja v) {
         zaklepi.zakleniTekmovanjePoTekmiSrecanja(idTekma);
         return zapisiRezultat(idTekma, v, true);
+    }
+
+    /* Izid tekme ligaskega srecanja s tablice sodnika (V91): kot vnesiRezultatNaprave, le da
+       morebiten preracun ratinga za nazaj tece po koncu transakcije v ozadju
+       (PreracunVOzadju) - tablica nanj ne sme cakati. */
+    @Transactional
+    public void vnesiRezultatTablice(Long idTekma, VnosRezultataSrecanja v) {
+        zaklepi.zakleniTekmovanjePoTekmiSrecanja(idTekma);
+        zapisiRezultat(idTekma, v, false);
+        preracunajVOzadju(tekmaRepozitorij.findById(idTekma).orElseThrow().getSrecanje().getId());
+    }
+
+    /* Tekma potrjenega zapisnika (V91): menjava (null = igrata igralca iz postave) in izid
+       (null = tekma se ni igrala). */
+    public record TekmaZapisnika(Long idTekma, MenjavaVnos menjava, VnosRezultataSrecanja izid) {}
+
+    /* Zapis zapisnika s tablice v eni transakciji: najprej vse menjave, nato izidi v
+       vrstnem redu, ki ga poda klicatelj (pri pragu zmag po casu konca tekem, sicer bi
+       srecanje odlocila tekma, ki se je koncala pozneje). Pravico in popolnost preveri
+       ZapisnikTabliceStoritev; pravila postave in izidov so ista kot pri organizatorju. */
+    @Transactional
+    public void zapisiZapisnikTablice(Long idSrecanje, List<TekmaZapisnika> tekme) {
+        zaklepi.zakleniTekmovanjePoSrecanju(idSrecanje);
+        for (TekmaZapisnika t : tekme) {
+            if (t.menjava() != null) {
+                uporabiMenjavo(t.idTekma(), t.menjava());
+            }
+        }
+        for (TekmaZapisnika t : tekme) {
+            if (t.izid() != null) {
+                zapisiRezultat(t.idTekma(), t.izid(), false);
+            }
+        }
+        preracunajVOzadju(idSrecanje);
+    }
+
+    private void preracunajVOzadju(Long idSrecanje) {
+        Srecanje s = najdiPodrobno(idSrecanje);
+        if (s.getStatus() == StatusSrecanja.KONCANO && vnesenoZaNazaj(s)) {
+            preracunVOzadju.poKoncuTransakcije(s.casOdigranja());
+        }
+    }
+
+    /* SRECANJE BREZ BOJA (V91): ena ekipa ni prisla, izid se registrira v njeno skodo.
+       Zmagovalec dobi vse tekme srecanja (oziroma toliko, kolikor jih zahteva prag zmag),
+       posamicnih tekem srecanje nima, zato v rating ne gre nic; porazenec izgubi se
+       odbitek lige (LestvicaLigeStoritev). Uvozene lige tak zapis poznajo od V29.
+
+       Ne velja za ekipno tekmo turnirja: njen izid brez boja se vpise v mrezi. Zapisnik z
+       vpisanimi izidi se najprej razveljavi, sicer bi odigrane tekme izginile. */
+    @Transactional
+    public SrecanjePodrobnoDto zapisiBrezBoja(Long idSrecanje, StranEkipe zmagovalec) {
+        zaklepi.zakleniTekmovanjePoSrecanju(idSrecanje);
+        lastnistvo.preveriPoSrecanju(idSrecanje);
+        preveriNiNaTablici(idSrecanje);
+        Srecanje s = najdiPodrobno(idSrecanje);
+        if (s.jeTurnirsko()) {
+            throw new DomenskaIzjema("Ekipno tekmo turnirja brez boja vpisi na strani dogodka.");
+        }
+        if (s.getStatus() == StatusSrecanja.KONCANO) {
+            throw new DomenskaIzjema("Srecanje je ze koncano.");
+        }
+        if (tekmaRepozitorij.najdiZaSrecanje(idSrecanje).stream()
+                .anyMatch(t -> t.getStatus() == StatusTekmeSrecanja.KONCANA)) {
+            throw new DomenskaIzjema("V zapisniku so ze izidi tekem. Ce srecanja ni bilo,"
+                    + " zapisnik najprej razveljavi.");
+        }
+        tekmaRepozitorij.deleteBySrecanjeId(idSrecanje);
+        postavaRepozitorij.deleteBySrecanjeId(idSrecanje);
+        tekmaRepozitorij.flush();
+        postavaRepozitorij.flush();
+
+        Integer prag = s.pravila().zmagZaSrecanje();
+        int dobljenih = prag != null ? prag : s.pravila().format().stTekem();
+        s.setDobljeneDomaci(zmagovalec == StranEkipe.DOMACI ? dobljenih : 0);
+        s.setDobljeneGost(zmagovalec == StranEkipe.GOST ? dobljenih : 0);
+        s.setBrezBoja(true);
+        s.setOdigranOb(LocalDateTime.now(SLOVENIJA).truncatedTo(ChronoUnit.MINUTES));
+        s.setStatus(StatusSrecanja.KONCANO);
+        srecanjeRepozitorij.save(s);
+        if (s.jeKoncnica()) {
+            koncnicaStoritev.obKoncanemSrecanju(idSrecanje);
+        }
+        return podrobno(idSrecanje);
     }
 
     private TekmaSrecanjaDto zapisiRezultat(Long idTekma, VnosRezultataSrecanja v, boolean preracunajZaNazaj) {
@@ -332,6 +480,14 @@ public class SrecanjeStoritev {
        ostale tekme turnirja, ki tega preverjanja nimajo. Vrne, ali je preracun
        tekel. */
     private boolean preracunajCeVnesenoZaNazaj(Srecanje s) {
+        if (!vnesenoZaNazaj(s)) {
+            return false;
+        }
+        preracunRatinga.preracunajPoPopravku(s.casOdigranja());
+        return true;
+    }
+
+    private boolean vnesenoZaNazaj(Srecanje s) {
         if (s.jeTurnirsko() || !s.pravila().raven().steje()) {
             return false;
         }
@@ -344,12 +500,8 @@ public class SrecanjeStoritev {
             }
         }
         LocalDateTime cas = s.casOdigranja();
-        if (igralci.isEmpty() || cas == null || zgodovinaRepozitorij.steviloPoznejsihZapisov(
-                RatingStanje.SISTEM_TURNIRKO, igralci, cas, s.getId()) == 0) {
-            return false;
-        }
-        preracunRatinga.preracunajPoPopravku(cas);
-        return true;
+        return !igralci.isEmpty() && cas != null && zgodovinaRepozitorij.steviloPoznejsihZapisov(
+                RatingStanje.SISTEM_TURNIRKO, igralci, cas, s.getId()) > 0;
     }
 
     /* RAZVELJAVITEV ZAPISNIKA: srecanje se vrne v stanje pred vnosom, kot da
@@ -384,6 +536,7 @@ public class SrecanjeStoritev {
     public SrecanjePodrobnoDto razveljaviZapisnik(Long idSrecanje) {
         zaklepi.zakleniTekmovanjePoSrecanju(idSrecanje);
         lastnistvo.preveriPoSrecanju(idSrecanje);
+        preveriNiNaTablici(idSrecanje);
         Srecanje s = najdiPodrobno(idSrecanje);
         preveriRazveljavitev(s);
 
@@ -405,8 +558,13 @@ public class SrecanjeStoritev {
         prazno.setDobljeneDomaci(0);
         prazno.setDobljeneGost(0);
         prazno.setOdigranOb(null);
+        prazno.setBrezBoja(false);
         prazno.setStatus(StatusSrecanja.RAZPORED);
         srecanjeRepozitorij.save(prazno);
+        /* Osnutek s tablice govori o izbrisanih tekmah. V odprtem veceru srecanje znova
+           caka na svojem paru miz, kot da se ni zacelo. */
+        osnutkiRepozitorij.findById(idSrecanje).ifPresent(osnutkiRepozitorij::delete);
+        razporedVecera.vOdprtemVeceru(idSrecanje).ifPresent(v -> v.setZacetekOb(null));
         if (prazno.jeTurnirsko()) {
             razveljavitevEkipne.razveljavi(prazno.getTekma().getId());
         }
@@ -468,6 +626,7 @@ public class SrecanjeStoritev {
     public TekmaSrecanjaDto popraviRezultat(Long idTekma, VnosRezultataSrecanja v) {
         zaklepi.zakleniTekmovanjePoTekmiSrecanja(idTekma);
         lastnistvo.preveriPoTekmiSrecanja(idTekma);
+        preveriTekmaNiNaTablici(idTekma);
         TekmaSrecanja t = tekmaRepozitorij.najdiZaObracun(idTekma)
                 .orElseThrow(() -> new NiNajdenoIzjema("Tekma srecanja z id " + idTekma + " ne obstaja."));
         Srecanje s = t.getSrecanje();
@@ -699,6 +858,19 @@ public class SrecanjeStoritev {
     public SrecanjePodrobnoDto zamenjajIgralce(Long idTekma, MenjavaVnos v) {
         zaklepi.zakleniTekmovanjePoTekmiSrecanja(idTekma);
         lastnistvo.preveriPoTekmiSrecanja(idTekma);
+        preveriTekmaNiNaTablici(idTekma);
+        /* Tekma, ki jo sodnik ze vodi na tablici (V82, V91), ima na zaslonu in v poteku
+           stara igralca: menjava bi izid pripisala nekomu, ki ni igral. */
+        potekRepozitorij.findById(idTekma).filter(p -> p.getKoncanoOb() == null).ifPresent(p -> {
+            throw new DomenskaIzjema("Tekma se na mizi " + p.getMiza() + " ze igra - igralcev ni vec"
+                    + " mogoce zamenjati.");
+        });
+        return podrobno(uporabiMenjavo(idTekma, v));
+    }
+
+    /* Menjava brez preverbe pravice (organizator ali potrjen zapisnik s tablice); vrne id
+       srecanja. */
+    private Long uporabiMenjavo(Long idTekma, MenjavaVnos v) {
         TekmaSrecanja t = tekmaRepozitorij.najdiZaObracun(idTekma)
                 .orElseThrow(() -> new NiNajdenoIzjema("Tekma srecanja z id " + idTekma + " ne obstaja."));
         Srecanje s = t.getSrecanje();
@@ -738,7 +910,7 @@ public class SrecanjeStoritev {
         t.setIgralecDomaci2(dvojice ? kaderDomaci.get(domaci.get(1)) : null);
         t.setIgralecGost2(dvojice ? kaderGost.get(gost.get(1)) : null);
         tekmaRepozitorij.save(t);
-        return podrobno(s.getId());
+        return s.getId();
     }
 
     /* Igralci ene strani tekme: pri posamicni en, pri dvojicah dva razlicna. */
@@ -916,7 +1088,7 @@ public class SrecanjeStoritev {
 
     private void preveriStran(FormatSrecanja format, StranEkipe stran,
                               Map<String, PostavaVnos.MestoVnos> postava,
-                              List<String> pozicije, Set<Long> kader) {
+                              List<String> pozicije, Set<Long> kader, boolean parPosebej) {
         String opis = stran == StranEkipe.DOMACI ? "domacih" : "gostov";
         if (!postava.keySet().equals(new HashSet<>(pozicije))) {
             throw new NeveljavenVnosIzjema("Postava " + opis + " mora zasesti mesta " + pozicije + ".");
@@ -934,13 +1106,39 @@ public class SrecanjeStoritev {
                 vDvojici++;
             }
         }
-        if (format.imaDvojice() && vDvojici != format.stVDvojici()) {
+        if (format.imaDvojice() && !parPosebej && vDvojici != format.stVDvojici()) {
             throw new NeveljavenVnosIzjema("Za dvojice " + opis + " je treba oznaciti natanko "
                     + format.stVDvojici() + " igralca.");
         }
         if (!format.imaDvojice() && vDvojici != 0) {
             throw new NeveljavenVnosIzjema("Ta format nima dvojic.");
         }
+    }
+
+    /* Par za dvojice, podan posebej (V91): dva razlicna igralca iz kadra; nista nujno na
+       posamicnih mestih. */
+    private static void preveriPar(FormatSrecanja format, StranEkipe stran, List<Long> par, Set<Long> kader) {
+        String opis = stran == StranEkipe.DOMACI ? "domacih" : "gostov";
+        if (!format.imaDvojice()) {
+            throw new NeveljavenVnosIzjema("Ta format nima dvojic.");
+        }
+        if (par.size() != 2 || par.get(0) == null || par.get(1) == null || par.get(0).equals(par.get(1))) {
+            throw new NeveljavenVnosIzjema("Za dvojice " + opis + " sta potrebna dva razlicna igralca.");
+        }
+        if (!kader.containsAll(par)) {
+            throw new DomenskaIzjema("Igralec ni v kadru " + opis + ".");
+        }
+    }
+
+    /* Oznaka vDvojici sledi podanemu paru: dobi jo igralec, ki je tudi na mestu. Kadar par
+       ni v celoti na mestih, oznak ni dva in zapisnik menjave para ne oznaci
+       (menjavaPara) - kdo igra dvojice, pove tekma sama. */
+    private static Map<String, PostavaVnos.MestoVnos> oznaciPar(Map<String, PostavaVnos.MestoVnos> mesta,
+                                                                List<Long> par) {
+        Map<String, PostavaVnos.MestoVnos> oznacena = new HashMap<>();
+        mesta.forEach((p, m) -> oznacena.put(p, new PostavaVnos.MestoVnos(
+                m.stran(), m.pozicija(), m.idIgralec(), par.contains(m.idIgralec()))));
+        return oznacena;
     }
 
     private void shraniPostavo(Srecanje s, StranEkipe stran,
@@ -954,10 +1152,13 @@ public class SrecanjeStoritev {
     private void generirajTekme(Srecanje s, FormatSrecanja format,
                                 Map<String, PostavaVnos.MestoVnos> domaci,
                                 Map<String, PostavaVnos.MestoVnos> gost,
+                                List<Long> parDomaci, List<Long> parGost,
                                 Map<Long, Igralec> igralci) {
         int steviloNizov = s.pravila().steviloNizov();
-        List<Igralec> dvojicaDomaci = paroviZaDvojice(format.pozicijeDomaci(), domaci, igralci);
-        List<Igralec> dvojicaGost = paroviZaDvojice(format.pozicijeGost(), gost, igralci);
+        List<Igralec> dvojicaDomaci = parDomaci != null ? parDomaci.stream().map(igralci::get).toList()
+                : paroviZaDvojice(format.pozicijeDomaci(), domaci, igralci);
+        List<Igralec> dvojicaGost = parGost != null ? parGost.stream().map(igralci::get).toList()
+                : paroviZaDvojice(format.pozicijeGost(), gost, igralci);
 
         int zaporedje = 1;
         for (FormatSrecanja.MestoTekme mesto : format.razpored()) {

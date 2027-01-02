@@ -56,7 +56,11 @@ public class Zaklepi {
         /* Skupne mize turnirjev (V78): kljuc je glavni turnir skupine. Klic tekme,
            nastavitve miz in povezava turnirjev tecejo ena za drugo cez vse turnirje,
            ki si delijo mize (dva klica na isto mizo iz dveh turnirjev). */
-        MIZE(11);
+        MIZE(11),
+        /* Ligaski vecer (V91): razpored po parih miz in »srecanje je hkrati samo v enem
+           odprtem veceru«. Kljuc 0 - vecerov je malo, sprememb razporeda tudi. Vzame se za
+           zaklepom lige, nikoli pred njim. */
+        VECER(12);
 
         final int prostor;
 

@@ -2040,6 +2040,8 @@ export interface LigaDto {
   /* Številke odigranih kol: razpored po njih označi trak kol, da se z glavo
      strani ne razideta. */
   odigranaKola: number[]
+  /* privzeti način vodenja s tablicami (V91) */
+  nacinTablic: NacinTablic
   /* Prvo kolo, ki še ni odigrano in ga termin ni prehitel (srečanje z
      nevpisanim izidom in starim datumom NI naslednje); null, ko ga ni.
      Končnica tu ne šteje — glavo po rednem delu nosi ona sama. */
@@ -2478,6 +2480,10 @@ export interface MestoVnos {
 
 export interface PostavaVnos {
   mesta: MestoVnos[]
+  /* Para za dvojice (V91): igralca sta lahko drugačna od posamičnih. Brez njiju velja
+     oznaka vDvojici na mestih. */
+  parDomaci?: number[] | null
+  parGost?: number[] | null
 }
 
 /* Končnica lige: serije vseh krogov (prvi krog po nosilskem redu rednega dela). */
@@ -4046,7 +4052,8 @@ export interface IgralecNapraveDto {
 }
 
 export interface TekmaNapraveDto {
-  id: number
+  /* null = tekma ligaškega srečanja (V91), velja idIgre */
+  id: number | null
   kategorija: string
   /* »Skupina 3 · 2. kolo«, »polfinale« */
   del: string
@@ -4103,7 +4110,8 @@ export interface IgraNapraveDto {
 
 /* Ekipno srečanje na mizi (V82). Stran 1 je domača ekipa. */
 export interface SrecanjeNapraveDto {
-  idTekme: number
+  /* ekipna tekma turnirja; ligaško srečanje (V91) je nima */
+  idTekme: number | null
   idSrecanja: number
   kategorija: string
   del: string
@@ -4171,6 +4179,228 @@ export interface NapravaStanjeDto {
   /* turnir s tekmo na mizi ima vklopljeno »Poraženec sodi«: tekma začne z vpisom niza,
      sicer z načinom, ki ga je sodnik na tablici izbral zadnji (lastnik 14. 12. 2026) */
   porazenecSodi?: boolean
+  /* tablica ligaškega večera (V91); pri turnirju null */
+  liga?: NapravaLigaDto | null
+}
+
+/* ---------- Liga s tablicami (V91) ----------
+   Ligaški večer: srečanja ene ali več lig na parih miz (par p = mizi 2p−1 in 2p). Načrt
+   docs/NACRT-LIGA-TABLICE.md, pravila docs/pravila/lige.md (»Vodenje s tablicami«).
+   Stran 1 je domača ekipa. */
+export type NacinTablic = 'ZAPISNIK' | 'SODNIK'
+export type VrstaKlica = 'IGRALEC' | 'PREDAJA' | 'DRUGO'
+
+export interface KlicDto {
+  vrsta: VrstaKlica
+  stran: StranEkipe | null
+  obMs: number
+}
+
+/* Tekma v osnutku zapisnika. Brez zapisanih točk nizi1 : nizi2 povesta samo izid;
+   igralca1/2 = kdo igra po menjavi (null = kot v postavi). */
+export interface TekmaOsnutka {
+  id: number
+  nizi: NizVnos[] | null
+  nizi1: number | null
+  nizi2: number | null
+  koncanaOb: number | null
+  igralca1: number[] | null
+  igralca2: number[] | null
+}
+
+export interface StanjeOsnutka {
+  tekme: TekmaOsnutka[]
+  potrditev1: boolean
+  potrditev2: boolean
+}
+
+export interface OdlocitevTekme {
+  idTekme: number
+  vrsta: 'PREDAJA' | 'BREZ_BOJA'
+  zmagovalec: StranEkipe
+  ob: number
+}
+
+export interface TekmaZapisnikaDto {
+  id: number
+  zaporedje: number
+  oznaka: string
+  dvojice: boolean
+  igralca1: number[]
+  igralca2: number[]
+  /* izid je že uraden (vpisal ga je organizator) */
+  uradna: boolean
+  nizi1: number
+  nizi2: number
+  nizi: NizVnos[]
+}
+
+/* Zapisnik srečanja na tablici. postava1/2 = ekipa jo je vpisala; kdo je v njej, strežnik
+   ne pove, dokler nista vpisani obe. */
+export interface ZapisnikTabliceDto {
+  idSrecanja: number
+  liga: string
+  kolo: string
+  ekipa1: string
+  ekipa2: string
+  steviloNizov: number
+  nizovZaZmago: number
+  prag: number | null
+  mesta1: string[]
+  mesta2: string[]
+  imaDvojice: boolean
+  kader1: ClanNapraveDto[]
+  kader2: ClanNapraveDto[]
+  postava1: boolean
+  postava2: boolean
+  zacet: boolean
+  tekme: TekmaZapisnikaDto[]
+  stanje: StanjeOsnutka | null
+  razlicica: number
+  odlocitve: OdlocitevTekme[]
+  razlicicaOdlocitev: number
+  klic: KlicDto | null
+}
+
+export interface ZadnjeSrecanjeDto {
+  idSrecanja: number
+  ekipa1: string
+  ekipa2: string
+  dobljene1: number
+  dobljene2: number
+  koncanoObMs: number
+  /* zapisnik nadaljuje organizator (izid ni končen) */
+  prevzeto: boolean
+}
+
+export interface NapravaLigaDto {
+  par: number
+  miza1: number
+  miza2: number
+  /* null = na teh mizah ni nobenega srečanja več */
+  nacin: NacinTablic | null
+  /* ta tablica sme pisati; sicer piseMiza pove, katera piše */
+  pise: boolean
+  piseMiza: number | null
+  zapisnik: ZapisnikTabliceDto | null
+  nato: { idSrecanja: number; liga: string; ekipa1: string; ekipa2: string; ura: string | null } | null
+  zadnje: ZadnjeSrecanjeDto | null
+}
+
+export type StanjeVecernega = 'CAKA' | 'POSTAVA' | 'IGRA' | 'POTRDITEV' | 'KONCANO' | 'PREVZETO'
+
+export interface SrecanjeVeceraDto {
+  idSrecanja: number
+  idLiga: number
+  liga: string
+  kolo: number
+  izvirnoKolo: number | null
+  koncnica: boolean
+  ekipa1: string
+  ekipa2: string
+  idEkipa1: number
+  idEkipa2: number
+  /* par miz; null = brez miz. vrstniRed = katero srečanje na teh mizah (1, 2 …) */
+  par: number | null
+  vrstniRed: number
+  nacin: NacinTablic
+  zacetek: string | null
+  stanje: StanjeVecernega
+  dobljene1: number
+  dobljene2: number
+  tekem: number
+  vsehTekem: number
+  postava1: boolean
+  postava2: boolean
+  potrditev1: boolean
+  potrditev2: boolean
+  klic: KlicDto | null
+  zacetekObMs: number | null
+  koncanoObMs: number | null
+  brezBoja: boolean
+}
+
+export interface VecerDto {
+  id: number
+  datum: string
+  ime: string | null
+  steviloParov: number
+  odprt: boolean
+  casStreznika: string
+  casStreznikaMs: number
+  srecanja: SrecanjeVeceraDto[]
+  naprave: NapravaMizeDto[]
+}
+
+export interface PovzetekVeceraDto {
+  id: number
+  datum: string
+  ime: string | null
+  odprt: boolean
+  srecanj: number
+  koncanih: number
+  lige: string[]
+}
+
+export interface TekmaSrecanjaVZivoDto {
+  id: number
+  zaporedje: number
+  oznaka: string
+  dvojice: boolean
+  ime1: string | null
+  ime2: string | null
+  stanje: 'CAKA' | 'IGRA' | 'KONCANA' | 'NEODIGRANA'
+  nizi1: number
+  nizi2: number
+  nizi: NizVnos[]
+  tocke: NizVnos | null
+  servis: number | null
+  /* false = izid je vpisan samo na tablici, zapisnik še ni potrjen */
+  uradna: boolean
+  izid: IzidTekme | null
+  zmagovalec: StranEkipe | null
+  miza: number | null
+}
+
+export interface SrecanjeVeceraPodrobnoDto {
+  srecanje: SrecanjeVeceraDto
+  tekme: TekmaSrecanjaVZivoDto[]
+  kader1: ClanNapraveDto[]
+  kader2: ClanNapraveDto[]
+}
+
+export interface KandidatVeceraDto {
+  idSrecanja: number
+  liga: string
+  kolo: number
+  ekipa1: string
+  ekipa2: string
+  zacetek: string | null
+  cakaNaTermin: boolean
+}
+
+export interface DejanjeVeceraVnos {
+  vrsta: 'PREDAJA' | 'BREZ_BOJA' | 'PREKLIC' | 'POTRDI' | 'PREVZEMI' | 'KLIC_OPRAVLJEN'
+  idTekme?: number
+  zmagovalec?: StranEkipe
+}
+
+/* Srečanje lige, ki se zdaj igra na tablicah (javno). uradno = izidi veljajo sproti
+   (sodniki); false = zapisnik ekipi še potrdita. */
+export interface SrecanjeVZivoDto {
+  idVecer: number
+  idSrecanja: number
+  kolo: number
+  ekipa1: string
+  ekipa2: string
+  idEkipa1: number
+  idEkipa2: number
+  dobljene1: number
+  dobljene2: number
+  miza1: number | null
+  miza2: number | null
+  uradno: boolean
+  tekme: TekmaSrecanjaVZivoDto[]
 }
 
 export interface NapravaMizeDto {

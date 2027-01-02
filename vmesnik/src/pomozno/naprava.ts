@@ -272,7 +272,12 @@ export function odpriOdmor(p: PotekDto, zdaj: number): PotekDto {
    odloči tekmo prej, nizi za odločilnim odpadejo: strežnik po odločenem nizu nobenega
    ne sprejme (NiziPravila). */
 export function vpisiNiz(p: PotekDto, i: number, niz: NizVnos, zaZmago: number): PotekDto {
-  const nizi = [...p.nizi]
+  return { ...p, nizi: zamenjajNiz(p.nizi, i, niz, zaZmago), casovnik: null }
+}
+
+/* Nizi z novim ali popravljenim nizom i, odrezani za odločilnim. */
+export function zamenjajNiz(prej: NizVnos[], i: number, niz: NizVnos, zaZmago: number): NizVnos[] {
+  const nizi = [...prej]
   nizi[i] = niz
   const d = { 1: 0, 2: 0 }
   let konec = nizi.length
@@ -283,7 +288,7 @@ export function vpisiNiz(p: PotekDto, i: number, niz: NizVnos, zaZmago: number):
       break
     }
   }
-  return { ...p, nizi: nizi.slice(0, konec), casovnik: null }
+  return nizi.slice(0, konec)
 }
 
 /* Tipka s števko. Prva števka svežega polja zamenja vsebino, vodilna 0 se zamenja, tretja
@@ -400,10 +405,25 @@ export function tekmaIgre(s: SrecanjeNapraveDto, igra: IgraNapraveDto): TekmaNap
 
 /* Tekma srečanja, ki jo ta miza lahko vodi zdaj: prva po vrsti, ki čaka in je ne vodi
    druga miza (pri srečanju na dveh mizah vsaka vzame naslednjo prosto). Tekma, ki jo
-   že vodi ta miza (zamenjana naprava), ima prednost. */
+   že vodi ta miza (zamenjana naprava), ima prednost. Tekma igralca, ki še igra na drugi
+   mizi, se preskoči (V91): vrstni red tekem ni tako pomemben kot prazna miza. */
 export function naslednjaIgra(s: SrecanjeNapraveDto, miza: number): IgraNapraveDto | null {
   const cakajo = s.igre.filter((i) => i.stanje === 'CAKA')
-  return cakajo.find((i) => i.miza === miza) ?? cakajo.find((i) => i.miza === null) ?? null
+  const teceDrugje = cakajo.filter((i) => i.miza !== null && i.miza !== miza)
+  return cakajo.find((i) => i.miza === miza)
+    ?? cakajo.find((i) => i.miza === null && !teceDrugje.some((t) => imataSkupnegaIgralca(i, t))) ?? null
+}
+
+/* Ali v obeh tekmah srečanja nastopi isti igralec. Dvojice nosijo samo priimka, zato se
+   par primerja po priimku; soimenjaka v paru zato počakata, ne igrata dvakrat. */
+function imataSkupnegaIgralca(a: IgraNapraveDto, b: IgraNapraveDto): boolean {
+  return ([1, 2] as const).some((st) => {
+    const x = st === 1 ? a.igralec1 : a.igralec2
+    const y = st === 1 ? b.igralec1 : b.igralec2
+    if (x.ime && y.ime) return x.ime === y.ime && x.priimek === y.priimek
+    const priimka = y.priimek.split(' / ')
+    return x.priimek.split(' / ').some((p) => priimka.includes(p))
+  })
 }
 
 export interface KartonSrecanja { igra: string; priimek: string; barva: 'rumen' | 'rdec'; stevilo: number }

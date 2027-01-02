@@ -11,12 +11,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ligeApi, srecanjaApi, turnirjiApi } from '../api/zahteve'
 import type {
   IzidTekme,
-  MestoVnos,
   NizVnos,
   SrecanjeDto,
   SrecanjePodrobnoDto,
+  SrecanjeVZivoDto,
   StranEkipe,
   TekmaSrecanjaDto,
+  TekmaSrecanjaVZivoDto,
 } from '../api/tipi'
 import { OZNAKE_FORMAT, izidNizov, nizovZaZmago } from '../api/tipi'
 import { useAvtentikacija } from '../avtentikacija/AvtentikacijaKontekst'
@@ -25,6 +26,7 @@ import { ModalnoOkno } from '../komponente/ModalnoOkno'
 import { NapakaPoizvedbe } from '../komponente/NapakaPoizvedbe'
 import { OpozoriloOsvezitve } from '../komponente/OpozoriloOsvezitve'
 import { NiziTekmeOkno } from '../komponente/NiziTekmeOkno'
+import { PostavaSrecanja } from '../komponente/PostavaSrecanja'
 import { PotrditvenoOkno } from '../komponente/PotrditvenoOkno'
 import { obTipki } from '../komponente/TekmaKartica'
 import { SporociloNapake } from '../komponente/SporociloNapake'
@@ -42,6 +44,9 @@ import {
 } from '../komponente/TockeNizov'
 import { intervalOsvezevanja, jeVZivo, prikazStrani, uraOsvezitve } from '../pomozno/osvezevanje'
 import { useNaslovStrani } from '../pomozno/naslovStrani'
+import {
+  jeVpisana, mizeSrecanja, nizniZapis, stanjeZTablice, useLigaVZivo, zTablice,
+} from '../pomozno/srecanjeVZivo'
 import { useTelefon } from '../pomozno/telefon'
 
 export function SrecanjeStran() {
@@ -75,6 +80,13 @@ export function SrecanjeStran() {
     queryFn: () => turnirjiApi.najdi(idTurnir!),
     enabled: idTurnir != null && !uvozeno && jeOrganizator && !jeAdmin,
   })
+
+  /* Kar je vpisano na tablicah (V91), dokler srečanje teče: zapisnik ekip postane uraden
+     šele s potrditvijo. */
+  const zivoLige = useLigaVZivo(
+    idLiga,
+    podrobno.data?.srecanje.status === 'POTEKA' && podrobno.data.srecanje.idDogodek == null,
+  )
 
   /* Okno ekipe potrebuje ligo in vsa njena srečanja, kakor stran lige. Naložita se
      šele, ko se okno odpre; ključa sta enaka, zato sta pri prihodu s strani lige
@@ -120,12 +132,17 @@ export function SrecanjeStran() {
       liga.data ? { vrsta: 'liga', id: liga.data.id } : { vrsta: 'turnir', id: lastnik.id })))
   const opis = k.opis ?? `${s.kolo}. kolo`
   const imaRezultate = p.tekme.some((t) => t.status === 'KONCANA')
-  const lahkoUrejaPostavo = smem && s.status !== 'KONCANO' && !imaRezultate
+  const zivo = zivoLige.find((z) => z.idSrecanja === s.id) ?? null
+  /* Dokler ekipi pišeta zapisnik na tablici, ga organizator tu ne ureja (strežnik bi vpis
+     zavrnil): najprej ga prevzame na strani ligaškega večera. */
+  const naTablici = zivo !== null && !zivo.uradno
+  const ureja = smem && !naTablici
+  const lahkoUrejaPostavo = ureja && s.status !== 'KONCANO' && !imaRezultate
   /* Razveljaviti se da zapisnik ligaškega srečanja oz. ekipne tekme turnirja,
      ki ga ima. Končana tekma končnice ne (po njej je serija tekla); srečanje
      rednega dela po sestavi končnice oz. kvalifikacij in ekipno tekmo, po kateri
      je turnir že tekel naprej, zavrne strežnik s pojasnilom. */
-  const lahkoRazveljavi = smem
+  const lahkoRazveljavi = ureja
     && s.status !== 'RAZPORED'
     && !s.prenesen
     && !(s.idSerija != null && s.status === 'KONCANO')
@@ -138,12 +155,15 @@ export function SrecanjeStran() {
   /* Koncano srecanje brez posamicnih tekem ima izid: poraz brez borbe (5 : 0)
      in prenesen izid finalne skupine ekipnega DP (tekme so v predtekmovanju). */
   const odigrano = p.tekme.length > 0 || s.status === 'KONCANO'
-  const domVodi = odigrano && s.dobljeneDomaci > s.dobljeneGost
-  const gostVodi = odigrano && s.dobljeneGost > s.dobljeneDomaci
+  const dobljeneDomaci = zivo?.dobljene1 ?? s.dobljeneDomaci
+  const dobljeneGost = zivo?.dobljene2 ?? s.dobljeneGost
+  const domVodi = odigrano && dobljeneDomaci > dobljeneGost
+  const gostVodi = odigrano && dobljeneGost > dobljeneDomaci
   const { datum, ura } = razbijCas(s.predvidenZacetek)
   /* Ime ekipe odpre okno ekipe le pri ligaškem srečanju; ekipna tekma turnirja
      nima lige in lestvice, zato ostane samo besedilo. */
   const ligaskoSrecanje = s.idLiga != null && s.idDogodek == null
+  const lahkoBrezBoja = ureja && ligaskoSrecanje && zivo === null && s.status !== 'KONCANO' && !imaRezultate
   const odpriEkipo = (idEkipa: number) => nastaviOknoEkipe({ srecanje: idSrecanje, ekipa: idEkipa })
 
   return (
@@ -179,11 +199,11 @@ export function SrecanjeStran() {
               {odigrano ? (
                 <>
                   <span className={domVodi ? 'srecanje__izid-vodi' : undefined}>
-                    {s.dobljeneDomaci}
+                    {dobljeneDomaci}
                   </span>
                   <span className="srecanje__izid-locilo"> : </span>
                   <span className={gostVodi ? 'srecanje__izid-vodi' : undefined}>
-                    {s.dobljeneGost}
+                    {dobljeneGost}
                   </span>
                 </>
               ) : (
@@ -216,6 +236,19 @@ export function SrecanjeStran() {
           </div>
         </div>
 
+        {zivo && naTablici && (
+          <p className="obvestilo" role="status">
+            Ekipi zapisnik pišeta na tablici{zivo.miza1 === null ? '' : ` med mizama ${mizeSrecanja(zivo)!.replace('+', 'in')}`}.
+            Izid velja, ko ga potrdita obe.
+            {smem && (
+              <>
+                {' '}Za ročni vpis zapisnik prevzemi na strani{' '}
+                <Link to={`/veceri/${zivo.idVecer}`}>Ligaški večer</Link>.
+              </>
+            )}
+          </p>
+        )}
+
         {smem && imaZaTiskanje && (
           <div className="srecanje__dejanja">
             <Link to={`/srecanja/${idSrecanje}/listki`} className="gumb">
@@ -237,10 +270,12 @@ export function SrecanjeStran() {
                 : 'Srečanje je zapisano brez posamičnih tekem.'}
         </p>
       ) : (
-        <Zapisnik podrobno={p} jeAdmin={smem} />
+        <Zapisnik podrobno={p} jeAdmin={ureja} zivo={zivo} />
       )}
 
-      {lahkoUrejaPostavo && <PostavaUredi podrobno={p} />}
+      {lahkoUrejaPostavo && <PostavaSrecanja podrobno={p} />}
+
+      {lahkoBrezBoja && <BrezBoja srecanje={s} />}
 
       {lahkoRazveljavi && <RazveljavitevZapisnika srecanje={s} />}
 
@@ -269,6 +304,63 @@ function ImeEkipe({ ime, onKlik }: { ime: string; onKlik: (() => void) | null })
     >
       {ime}
     </button>
+  )
+}
+
+/* Ena ekipa ni prišla (V91): izid brez posamičnih tekem. Ponujen je, dokler ni vpisanega
+   nobenega rezultata; pozneje je treba zapisnik najprej razveljaviti. */
+function BrezBoja({ srecanje: s }: { srecanje: SrecanjeDto }) {
+  const odjemalec = useQueryClient()
+  const [odprto, nastaviOdprto] = useState(false)
+  const [manjka, nastaviManjka] = useState<StranEkipe | null>(null)
+  const zapri = () => {
+    nastaviOdprto(false)
+    nastaviManjka(null)
+  }
+  const vpisi = useMutation({
+    mutationFn: (zmagovalec: StranEkipe) => srecanjaApi.brezBoja(s.id, zmagovalec),
+    onSuccess: (podrobno) => {
+      odjemalec.setQueryData(['srecanje', s.id], podrobno)
+      odjemalec.invalidateQueries()
+      zapri()
+    },
+  })
+  const ime = (stran: StranEkipe) => (stran === 'DOMACI' ? s.domaci : s.gost)
+  return (
+    <div className="srecanje__razveljavitev">
+      <p className="namig">Ene ekipe ni bilo na srečanje?</p>
+      <button type="button" className="gumb gumb--majhen" onClick={() => nastaviOdprto(true)}>
+        Vpiši brez boja
+      </button>
+      {odprto && (
+        <ModalnoOkno naslov="Srečanje brez boja" onZapri={zapri}>
+          <p>Katere ekipe ni bilo?</p>
+          <div className="izbirnik">
+            {(['DOMACI', 'GOST'] as const).map((stran) => (
+              <button key={stran} type="button" aria-pressed={manjka === stran}
+                className={'izbirnik__gumb' + (manjka === stran ? ' izbirnik__gumb--aktiven' : '')}
+                onClick={() => nastaviManjka(stran)}>
+                {ime(stran)}
+              </button>
+            ))}
+          </div>
+          {manjka && (
+            <p>
+              Srečanje dobi <b>{ime(manjka === 'DOMACI' ? 'GOST' : 'DOMACI')}</b> brez boja. Posamičnih tekem ni,
+              zato se rating ne spremeni.
+            </p>
+          )}
+          <SporociloNapake napaka={vpisi.error} />
+          <div className="obrazec__gumbi">
+            <button type="button" className="gumb" onClick={zapri}>Prekliči</button>
+            <button type="button" className="gumb gumb--glavni" disabled={manjka === null || vpisi.isPending}
+              onClick={() => manjka && vpisi.mutate(manjka === 'DOMACI' ? 'GOST' : 'DOMACI')}>
+              Vpiši brez boja
+            </button>
+          </div>
+        </ModalnoOkno>
+      )}
+    </div>
   )
 }
 
@@ -345,7 +437,12 @@ function razbijCas(iso: string | null): { datum: string; ura: string } {
   return { datum, ura }
 }
 
-function Zapisnik({ podrobno, jeAdmin }: { podrobno: SrecanjePodrobnoDto; jeAdmin: boolean }) {
+function Zapisnik({ podrobno, jeAdmin, zivo }: {
+  podrobno: SrecanjePodrobnoDto
+  jeAdmin: boolean
+  /* zapis s tablice, dokler srečanje teče (V91) */
+  zivo: SrecanjeVZivoDto | null
+}) {
   const [urejana, nastaviUrejano] = useState<TekmaSrecanjaDto | null>(null)
   /* Končana tekma, katere rezultat organizator popravlja (napačen vpis ali
      napaka v papirnatem zapisniku, ki se pokaže šele čez nekaj dni). */
@@ -370,6 +467,7 @@ function Zapisnik({ podrobno, jeAdmin }: { podrobno: SrecanjePodrobnoDto; jeAdmi
           tekme={podrobno.tekme}
           jeAdmin={jeAdmin}
           koncano={koncano}
+          zivo={zivo}
           onNizi={nastaviTekmoZNizi}
           onPopravi={nastaviPopravljano}
           onVnesi={nastaviUrejano}
@@ -390,8 +488,11 @@ function Zapisnik({ podrobno, jeAdmin }: { podrobno: SrecanjePodrobnoDto; jeAdmi
             <tbody>
               {podrobno.tekme.map((t) => {
                 const konec = t.status === 'KONCANA'
-                const domZmaga = t.zmagovalecStran === 'DOMACI'
-                const gostZmaga = t.zmagovalecStran === 'GOST'
+                const z = zTablice(t, zivo)
+                const vpisana = jeVpisana(z)
+                const zmagovalec = vpisana ? z.zmagovalec : t.zmagovalecStran
+                const domZmaga = zmagovalec === 'DOMACI'
+                const gostZmaga = zmagovalec === 'GOST'
                 /* Točke so izpisane že pod izidom; klik jih odpre v istem oknu kot
                    na turnirju, kjer se berejo po nizih v stolpcih. */
                 const zNizi = konec && t.nizi.length > 0
@@ -417,7 +518,7 @@ function Zapisnik({ podrobno, jeAdmin }: { podrobno: SrecanjePodrobnoDto; jeAdmi
                         (domZmaga ? ' srecanje__zmaga' : gostZmaga ? ' srecanje__poraz' : '')
                       }
                     >
-                      {imeStrani(t, 'DOMACI')}
+                      {imeVZivo(z, 'DOMACI') ?? imeStrani(t, 'DOMACI')}
                       <SpremembaRatinga vrednost={t.spremembaRatingaDomaci} />
                       {t.menjavaDomaci && <OznakaMenjave />}
                     </td>
@@ -433,6 +534,13 @@ function Zapisnik({ podrobno, jeAdmin }: { podrobno: SrecanjePodrobnoDto; jeAdmi
                             </span>
                           )}
                         </>
+                      ) : vpisana ? (
+                        <>
+                          {izidNizov(z.nizi1, z.nizi2, z.izid)}
+                          {nizniZapis(z).length > 0 && (
+                            <span className="srecanje__nizi">{nizniZapis(z).join(', ')}</span>
+                          )}
+                        </>
                       ) : (
                         '—'
                       )}
@@ -442,7 +550,7 @@ function Zapisnik({ podrobno, jeAdmin }: { podrobno: SrecanjePodrobnoDto; jeAdmi
                         gostZmaga ? 'srecanje__zmaga' : domZmaga ? 'srecanje__poraz' : undefined
                       }
                     >
-                      {imeStrani(t, 'GOST')}
+                      {imeVZivo(z, 'GOST') ?? imeStrani(t, 'GOST')}
                       <SpremembaRatinga vrednost={t.spremembaRatingaGost} />
                       {t.menjavaGost && <OznakaMenjave />}
                     </td>
@@ -464,14 +572,17 @@ function Zapisnik({ podrobno, jeAdmin }: { podrobno: SrecanjePodrobnoDto; jeAdmi
                         ) : (
                           <span className="srecanje__stanje">Končana</span>
                         )
+                      ) : vpisana && (z.stanje === 'KONCANA' || !jeAdmin) ? (
+                        <span className="srecanje__stanje srecanje__stanje--caka">{stanjeZTablice(z)}</span>
                       ) : jeAdmin && !koncano && t.status === 'CAKA' ? (
                         <div>
                           <button
                             className="gumb gumb--majhen srecanje__gumb-menjave"
                             aria-label={`Menjava igralcev – ${t.oznaka}`}
+                            disabled={vpisana}
                             onClick={() => nastaviMenjavo(t)}
                           >
-                            Menjava
+                            {vpisana ? stanjeZTablice(z) : 'Menjava'}
                           </button>
                           <button className="gumb gumb--majhen" onClick={() => nastaviUrejano(t)}>
                             Vnesi
@@ -572,6 +683,7 @@ function ZapisnikMobi({
   tekme,
   jeAdmin,
   koncano,
+  zivo,
   onNizi,
   onPopravi,
   onVnesi,
@@ -579,6 +691,7 @@ function ZapisnikMobi({
   tekme: TekmaSrecanjaDto[]
   jeAdmin: boolean
   koncano: boolean
+  zivo: SrecanjeVZivoDto | null
   onNizi: (t: TekmaSrecanjaDto) => void
   onPopravi: (t: TekmaSrecanjaDto) => void
   onVnesi: (t: TekmaSrecanjaDto) => void
@@ -591,6 +704,10 @@ function ZapisnikMobi({
         const posebno = konec && t.izidTip ? OZNAKA_POSEBNEGA_IZIDA[t.izidTip] : undefined
         /* Samo zmagovalec brez nizov (uvožena tekma) - 0 : 0 bi se bral kot izid. */
         const brezNizov = konec && t.dobljeniNiziDomaci === 0 && t.dobljeniNiziGost === 0
+        const z = zTablice(t, zivo)
+        const vpisana = jeVpisana(z)
+        const zmagovalec = vpisana ? z.zmagovalec : t.zmagovalecStran
+        const posebnoZTablice = vpisana && z.izid ? OZNAKA_POSEBNEGA_IZIDA[z.izid] : undefined
         return (
           <li
             key={t.id}
@@ -611,26 +728,32 @@ function ZapisnikMobi({
                 tekma={t}
                 jeAdmin={jeAdmin}
                 koncano={koncano}
+                zTablice={vpisana ? z : null}
                 onPopravi={onPopravi}
                 onVnesi={onVnesi}
               />
             </div>
             <StranZapisnikaMobi
-              imena={[t.domaci, t.domaci2]}
+              imena={z?.ime1 ? z.ime1.split(' / ') : [t.domaci, t.domaci2]}
               sprememba={t.spremembaRatingaDomaci}
               menjava={t.menjavaDomaci}
-              nizi={konec && !brezNizov ? t.dobljeniNiziDomaci : null}
-              zmaga={t.zmagovalecStran === 'DOMACI'}
-              poraz={t.zmagovalecStran === 'GOST'}
+              nizi={vpisana ? z.nizi1 : konec && !brezNizov ? t.dobljeniNiziDomaci : null}
+              zmaga={zmagovalec === 'DOMACI'}
+              poraz={zmagovalec === 'GOST'}
             />
             <StranZapisnikaMobi
-              imena={[t.gost, t.gost2]}
+              imena={z?.ime2 ? z.ime2.split(' / ') : [t.gost, t.gost2]}
               sprememba={t.spremembaRatingaGost}
               menjava={t.menjavaGost}
-              nizi={konec && !brezNizov ? t.dobljeniNiziGost : null}
-              zmaga={t.zmagovalecStran === 'GOST'}
-              poraz={t.zmagovalecStran === 'DOMACI'}
+              nizi={vpisana ? z.nizi2 : konec && !brezNizov ? t.dobljeniNiziGost : null}
+              zmaga={zmagovalec === 'GOST'}
+              poraz={zmagovalec === 'DOMACI'}
             />
+            {vpisana && (nizniZapis(z).length > 0 || posebnoZTablice) && (
+              <p className="zapisnik-mobi__tocke">
+                {[nizniZapis(z).join(' · '), posebnoZTablice].filter(Boolean).join(' · ')}
+              </p>
+            )}
             {(t.nizi.length > 0 || posebno || brezNizov) && (
               <p className="zapisnik-mobi__tocke">
                 {[
@@ -694,12 +817,14 @@ function StanjeTekmeMobi({
   tekma,
   jeAdmin,
   koncano,
+  zTablice,
   onPopravi,
   onVnesi,
 }: {
   tekma: TekmaSrecanjaDto
   jeAdmin: boolean
   koncano: boolean
+  zTablice: TekmaSrecanjaVZivoDto | null
   onPopravi: (t: TekmaSrecanjaDto) => void
   onVnesi: (t: TekmaSrecanjaDto) => void
 }) {
@@ -718,6 +843,9 @@ function StanjeTekmeMobi({
         Popravi
       </button>
     )
+  }
+  if (zTablice && (zTablice.stanje === 'KONCANA' || !jeAdmin)) {
+    return <span className="srecanje__stanje srecanje__stanje--caka">{stanjeZTablice(zTablice)}</span>
   }
   if (jeAdmin && !koncano && tekma.status === 'CAKA') {
     return (
@@ -849,6 +977,10 @@ function IzbiraIgralca({
     </label>
   )
 }
+
+/* Ime s tablice, dokler tekma ni uradna: pozna tudi menjavo, ki je v zapisniku še ni. */
+const imeVZivo = (z: TekmaSrecanjaVZivoDto | null, stran: StranEkipe) =>
+  (stran === 'DOMACI' ? z?.ime1 : z?.ime2) ?? null
 
 function imeStrani(t: TekmaSrecanjaDto, stran: StranEkipe): string {
   if (stran === 'DOMACI') {
@@ -1102,154 +1234,5 @@ function RezultatOkno({
         </div>
       </form>
     </ModalnoOkno>
-  )
-}
-
-function PostavaUredi({ podrobno }: { podrobno: SrecanjePodrobnoDto }) {
-  const odjemalec = useQueryClient()
-  const s = podrobno.srecanje
-
-  const zacetna = (stran: StranEkipe) => {
-    const rez: Record<string, string> = {}
-    podrobno.postave.filter((p) => p.stran === stran).forEach((p) => { rez[p.pozicija] = String(p.idIgralec) })
-    return rez
-  }
-  const zacetneDvojice = (stran: StranEkipe) =>
-    new Set(podrobno.postave.filter((p) => p.stran === stran && p.vDvojici).map((p) => p.pozicija))
-
-  const [domaci, nastaviDomaci] = useState<Record<string, string>>(() => zacetna('DOMACI'))
-  const [gost, nastaviGost] = useState<Record<string, string>>(() => zacetna('GOST'))
-  const [dvojiceD, nastaviDvojiceD] = useState<Set<string>>(() => zacetneDvojice('DOMACI'))
-  const [dvojiceG, nastaviDvojiceG] = useState<Set<string>>(() => zacetneDvojice('GOST'))
-
-  const shrani = useMutation({
-    mutationFn: () => {
-      const mesta: MestoVnos[] = []
-      podrobno.pozicijeDomaci.forEach((poz) =>
-        mesta.push({ stran: 'DOMACI', pozicija: poz, idIgralec: Number(domaci[poz]), vDvojici: jeVDvojici('DOMACI', poz) }))
-      podrobno.pozicijeGost.forEach((poz) =>
-        mesta.push({ stran: 'GOST', pozicija: poz, idIgralec: Number(gost[poz]), vDvojici: jeVDvojici('GOST', poz) }))
-      return srecanjaApi.nastaviPostavo(s.id, { mesta })
-    },
-    onSuccess: () => odjemalec.invalidateQueries({ queryKey: ['srecanje', s.id] }),
-  })
-
-  function jeVDvojici(stran: StranEkipe, poz: string): boolean {
-    /* Brez izbire dvojice igrajo vsi (npr. Corbillon), format brez dvojic (npr. 2. in
-       3. SNTL) pa ne označi nikogar - strežnik bi sicer zavrnil »Ta format nima dvojic«. */
-    if (!podrobno.izbiraDvojice) return podrobno.stVDvojici > 0
-    return (stran === 'DOMACI' ? dvojiceD : dvojiceG).has(poz)
-  }
-
-  function preklopiDvojico(stran: StranEkipe, poz: string) {
-    const [mnozica, nastavi] = stran === 'DOMACI' ? [dvojiceD, nastaviDvojiceD] : [dvojiceG, nastaviDvojiceG]
-    const nova = new Set(mnozica)
-    if (nova.has(poz)) nova.delete(poz)
-    else nova.add(poz)
-    nastavi(nova)
-  }
-
-  /* Shranjena postava tekme sestavi znova, zato vpisane menjave odpadejo. */
-  const imaMenjave = podrobno.tekme.some((t) => t.menjavaDomaci || t.menjavaGost)
-  const vsaIzbrana =
-    podrobno.pozicijeDomaci.every((p) => domaci[p]) && podrobno.pozicijeGost.every((p) => gost[p])
-  const dvojiceOk =
-    !podrobno.izbiraDvojice ||
-    (dvojiceD.size === podrobno.stVDvojici && dvojiceG.size === podrobno.stVDvojici)
-
-  return (
-    <div>
-      <div className="naslovna-vrstica">
-        <h2>
-          Postava
-          <Namig clanek="zapisnik-srecanja" razdelek="postava" />
-        </h2>
-        <span className="sekcija__meta">Določi jo pred prvim rezultatom</span>
-      </div>
-      <div className="postava">
-        <StranPostava
-          naslov={s.domaci}
-          pozicije={podrobno.pozicijeDomaci}
-          kader={podrobno.kaderDomaci}
-          izbrano={domaci}
-          nastaviIzbrano={nastaviDomaci}
-          izbiraDvojice={podrobno.izbiraDvojice}
-          dvojice={dvojiceD}
-          preklopi={(poz) => preklopiDvojico('DOMACI', poz)}
-        />
-        <StranPostava
-          naslov={s.gost}
-          pozicije={podrobno.pozicijeGost}
-          kader={podrobno.kaderGost}
-          izbrano={gost}
-          nastaviIzbrano={nastaviGost}
-          izbiraDvojice={podrobno.izbiraDvojice}
-          dvojice={dvojiceG}
-          preklopi={(poz) => preklopiDvojico('GOST', poz)}
-        />
-      </div>
-      {podrobno.izbiraDvojice && (
-        <p className="namig">Označi {podrobno.stVDvojici} igralca na vsaki strani za dvojice.</p>
-      )}
-      {imaMenjave && (
-        <p className="namig">
-          Ponovna shranitev postave tekme sestavi znova — vpisane menjave pri tem odpadejo.
-        </p>
-      )}
-      <SporociloNapake napaka={shrani.error} />
-      <div className="obrazec__gumbi">
-        <button className="gumb gumb--glavni" disabled={!vsaIzbrana || !dvojiceOk || shrani.isPending}
-          onClick={() => shrani.mutate()}>
-          Shrani postavo in generiraj tekme
-        </button>
-      </div>
-    </div>
-  )
-}
-
-function StranPostava({
-  naslov,
-  pozicije,
-  kader,
-  izbrano,
-  nastaviIzbrano,
-  izbiraDvojice,
-  dvojice,
-  preklopi,
-}: {
-  naslov: string
-  pozicije: string[]
-  kader: { idIgralec: number; polnoIme: string }[]
-  izbrano: Record<string, string>
-  nastaviIzbrano: (v: Record<string, string>) => void
-  izbiraDvojice: boolean
-  dvojice: Set<string>
-  preklopi: (poz: string) => void
-}) {
-  return (
-    <div className="postava__stran">
-      <h3>{naslov}</h3>
-      {pozicije.map((poz) => (
-        <div key={poz} className="postava__mesto">
-          <span className="postava__oznaka">{poz}</span>
-          <select
-            value={izbrano[poz] ?? ''}
-            onChange={(d) => nastaviIzbrano({ ...izbrano, [poz]: d.target.value })}
-          >
-            <option value="">— igralec —</option>
-            {kader.map((k) => (
-              <option key={k.idIgralec} value={k.idIgralec}>{k.polnoIme}</option>
-            ))}
-          </select>
-          {izbiraDvojice && (
-            <label className="postava__dvojice" title="V dvojicah">
-              <input type="checkbox" checked={dvojice.has(poz)} onChange={() => preklopi(poz)} />
-              <span>2×</span>
-            </label>
-          )}
-        </div>
-      ))}
-      {kader.length === 0 && <p className="namig">Kader je prazen – dodaj igralce v ekipo.</p>}
-    </div>
   )
 }

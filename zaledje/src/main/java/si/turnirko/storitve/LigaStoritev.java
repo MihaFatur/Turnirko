@@ -51,6 +51,7 @@ import si.turnirko.modeli.Igralec;
 import si.turnirko.modeli.KaderEkipe;
 import si.turnirko.modeli.Klub;
 import si.turnirko.modeli.Liga;
+import si.turnirko.modeli.NacinTablic;
 import si.turnirko.modeli.LigaDodatnoKolo;
 import si.turnirko.modeli.PredlogaLige;
 import si.turnirko.modeli.RavenTekmovanja;
@@ -284,6 +285,18 @@ public class LigaStoritev {
         liga = ligaRepozitorij.save(liga);
         /* Zastavica se preklaplja sredi sezone, zato kol ne smemo zanemariti -
            odgovor je isti pogled kot pri najdi() (enako kot nastaviPrehode). */
+        return vDto(liga, (int) ekipaRepozitorij.countByLigaId(id), potek(id), zadnjaAktivnostLige(id));
+    }
+
+    /* Privzeti nacin vodenja s tablicami (V91): ekipi sami v zapisnik ali sodnik na vsaki
+       mizi. Kot prehodi ni pravilo tekmovanja, zato velja v vsakem stanju lige; srecanja,
+       ki so ze v veceru, obdrzijo svoj nacin. */
+    @Transactional
+    public LigaDto nastaviNacinTablic(Long id, NacinTablic nacin) {
+        lastnistvo.preveriLigaPoId(id);
+        Liga liga = ligaRepozitorij.findById(id)
+                .orElseThrow(() -> new NiNajdenoIzjema("Liga z id " + id + " ne obstaja."));
+        liga.setNacinTablic(nacin);
         return vDto(liga, (int) ekipaRepozitorij.countByLigaId(id), potek(id), zadnjaAktivnostLige(id));
     }
 

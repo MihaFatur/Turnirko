@@ -23,6 +23,7 @@ import {
   ListkiStran,
   MeritevBranjaStran,
   MizeStran,
+  VecerStran,
   MizeZaslonStran,
   NapravaStran,
   NarocninaStran,
@@ -414,6 +415,14 @@ export function App() {
           element={
             <SamoUrejevalec>
               <MizeStran />
+            </SamoUrejevalec>
+          }
+        />
+        <Route
+          path="/veceri/:id"
+          element={
+            <SamoUrejevalec>
+              <VecerStran />
             </SamoUrejevalec>
           }
         />

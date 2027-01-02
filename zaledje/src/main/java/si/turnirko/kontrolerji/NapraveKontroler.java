@@ -27,6 +27,7 @@ import jakarta.validation.Valid;
 
 import si.turnirko.dto.NapravaDto;
 import si.turnirko.dto.NapravaVnosi;
+import si.turnirko.storitve.NapraveLigeStoritev;
 import si.turnirko.storitve.NapraveStoritev;
 import si.turnirko.storitve.PredpomnilnikBranja;
 
@@ -36,10 +37,13 @@ public class NapraveKontroler {
     private static final Duration V_ZIVO_VELJA = Duration.ofSeconds(2);
 
     private final NapraveStoritev storitev;
+    private final NapraveLigeStoritev liga;
     private final PredpomnilnikBranja predpomnilnik;
 
-    public NapraveKontroler(NapraveStoritev storitev, PredpomnilnikBranja predpomnilnik) {
+    public NapraveKontroler(NapraveStoritev storitev, NapraveLigeStoritev liga,
+                            PredpomnilnikBranja predpomnilnik) {
         this.storitev = storitev;
+        this.liga = liga;
         this.predpomnilnik = predpomnilnik;
     }
 
@@ -101,6 +105,44 @@ public class NapraveKontroler {
                                                      HttpServletRequest zahteva) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(storitev.postava(vnos, zahteva.getRemoteAddr()));
+    }
+
+    // ---------- ligaski zapisnik (V91) ----------
+
+    /* Postava ene ekipe; do razkritja je ne vrne noben odgovor. */
+    @PostMapping("/api/v1/naprava/postava-ekipe")
+    public ResponseEntity<NapravaDto.Stanje> postavaEkipe(@Valid @RequestBody NapravaVnosi.PostavaEkipe vnos,
+                                                          HttpServletRequest zahteva) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(liga.postavaEkipe(vnos, zahteva.getRemoteAddr()));
+    }
+
+    @PostMapping("/api/v1/naprava/zapisnik/zacni")
+    public ResponseEntity<NapravaDto.Stanje> zacniZapisnik(@Valid @RequestBody NapravaVnosi.ZacniZapisnik vnos,
+                                                           HttpServletRequest zahteva) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(liga.zacni(vnos, zahteva.getRemoteAddr()));
+    }
+
+    @PostMapping("/api/v1/naprava/zapisnik")
+    public ResponseEntity<NapravaDto.Sprejeto> zapisnik(@Valid @RequestBody NapravaVnosi.Zapisnik vnos,
+                                                        HttpServletRequest zahteva) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(liga.shrani(vnos, zahteva.getRemoteAddr()));
+    }
+
+    @PostMapping("/api/v1/naprava/zapisnik/potrdi")
+    public ResponseEntity<NapravaDto.Stanje> potrdiZapisnik(@Valid @RequestBody NapravaVnosi.PotrdiZapisnik vnos,
+                                                            HttpServletRequest zahteva) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(liga.potrdi(vnos, zahteva.getRemoteAddr()));
+    }
+
+    @PostMapping("/api/v1/naprava/klic")
+    public ResponseEntity<NapravaDto.Stanje> klic(@Valid @RequestBody NapravaVnosi.Klic vnos,
+                                                  HttpServletRequest zahteva) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(liga.klic(vnos, zahteva.getRemoteAddr()));
     }
 
     // ---------- gledalci ----------

@@ -410,3 +410,48 @@
   Razveljavitev končnice je mogoča, dokler se nobena tekma ni začela. Glava
   strani lige po rednem delu nosi stanje končnice (naslednja tekma oz.
   »Končano« z dnem zadnje tekme serije), ne zadnjega kola rednega dela.
+
+## Vodenje s tablicami (V91, 2. 1. 2027)
+
+> Načrt in odločitve lastnika: `docs/NACRT-LIGA-TABLICE.md`. Skupna vrata naprav (koda, žeton,
+> baterija, časovne meje): `docs/pravila/mize.md`, »Naprave na mizah«.
+
+- **Dva načina** (`NacinTablic`, `liga.nacin_tablic`, prepiše ga `srecanje_vecera.nacin`): `ZAPISNIK` =
+  ena tablica med mizama, ekipi vpisujeta sami, izid velja ob potrditvi obeh; `SODNIK` = tablica na vsaki
+  mizi, izid tekme velja takoj. Način ni pravilo tekmovanja, zato se ureja v vsakem stanju lige.
+- **Ligaški večer** (`ligaski_vecer`, `LigaskiVecerStoritev`) je samo razpored: srečanja ene ali več lig na
+  parih miz (par p = mizi 2p−1 in 2p). Brisanje ali zaključek večera izidov ne spremeni. Srečanje je hkrati
+  v **največ enem odprtem večeru**. Večer ureja, kdor ga je odprl (in njegov klub, admin); srečanje vanj
+  doda samo, kdor sme urejati njegovo ligo.
+- **Predlog razporeda** (`RazporedVecera`, čisto pravilo): po uri, v isti vrsti ekipa nikoli dvakrat, že
+  začeta in ročno postavljena srečanja ostanejo.
+- **Na vrsti je prvo srečanje para, ki ni končano in ga ni prevzel organizator.** Tablica sme pisati samo
+  vanj, dokler je večer odprt, način pravi in liga ni uvožena (`NapraveLigeStoritev`). Če sta pri
+  `ZAPISNIK` povezani obe mizi para, piše liha, druga je rezerva.
+- **Skrita postava** je do razkritja samo v `zapisnik_srecanja` in **v nobenem odgovoru strežnika**, tudi na
+  tablico ne. Ob razkritju gre po isti poti kot organizatorjeva (`nastaviPostavo…`). Varuje
+  `LigaskiVecerTest`.
+- **Par za dvojice se vpiše posebej** (lastnik 1. 1. 2027; `PostavaVnos.parDomaci/parGost`): igralca sta iz
+  kadra in nista nujno na posamičnih mestih. Velja na tablici in na strani srečanja
+  (`PostavaSrecanja`, `pomozno/postava.ts`). Oznako `vDvojici` dobi, kdor je tudi na mestu; kadar par ni v
+  celoti na mestih, oznake »menjava« pri dvojicah ni. Pri menjavi dvojic gre ven **kateri koli** od para.
+- **Osnutek** (`zapisnik_srecanja.stanje`): tablica pošlje celotno stanje z naraščajočo različico, starejše se
+  ne zapiše. Odločitve organizatorja (predaja, brez boja) so v svojem stolpcu in imajo prednost. Do
+  potrditve se lestvica in rating ne spremenita, strani srečanja pa ne dovoli vnosa
+  (`SrecanjeStoritev.preveriNiNaTablici`).
+- **Potrditev** zapiše menjave in izide v eni transakciji, izide **po času konca tekem** (pri pragu zmag bi
+  zapis po številkah odigrano tekmo zavrnil). Zavrne se v celoti, ponovitev je uspeh. Sprememba zapisnika
+  po prvi potrditvi obe potrditvi izbriše.
+- **Dan igranja** (`ZacetekNaTablici`): ob začetku se termin uskladi z dnem večera (kolo tega dne po V47,
+  sicer samo termin), ker rating šteje srečanje na njegov termin.
+- **Preračun ratinga za nazaj teče po potrditvi v ozadju** (`PreracunVOzadju`): tablica nanj ne čaka. Ob
+  ponovnem zagonu strežnika se čakajoč preračun izgubi.
+- **Srečanje brez boja** (`POST /srecanja/{id}/brez-boja`): zmagovalec dobi prag zmag oziroma vse tekme,
+  posamičnih tekem ni, rating se ne spremeni, velja odbitek lige. Samo ligaško srečanje brez vpisanih
+  izidov; razveljavitev zapisnika ga vrne v razpored.
+- **Gledalci**: `GET /lige/{id}/v-zivo` (predpomnjeno 2 s) → »Zdaj se igra« na strani lige
+  (`SrecanjaVZivo`) in zapisnik v živo na strani srečanja (`pomozno/srecanjeVZivo.ts`). Uradni izid ima
+  vedno prednost pred zapisom s tablice; nepotrjena tekma nosi »Ni potrjeno«.
+- **Vmesnik tablice**: `strani/NapravaZapisnik` (razredi `.zp-*`), pravila `pomozno/zapisnik.ts`, shramba in
+  pošiljanje `pomozno/useZapisnik.ts`. Vsak dotik gre najprej v `localStorage`. Postavitev odloča širina
+  vsebnika (`@container naprava`), merilo je pet vrstic Savinje brez drsenja na 960 × 552.

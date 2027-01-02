@@ -116,6 +116,12 @@ public class Liga {
     @Column(name = "predloga_listka", nullable = false)
     private PredlogaLige predlogaListka = PredlogaLige.SNTL_23;
 
+    /* Privzeti nacin vodenja srecanj s tablicami (V91); srecanje ga v veceru lahko
+       prepise. Ni pravilo tekmovanja, zato se ureja v vsakem stanju lige. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "nacin_tablic", nullable = false)
+    private NacinTablic nacinTablic = NacinTablic.ZAPISNIK;
+
     /* Seme terminov: kdaj se igra prvo kolo in na koliko dni sledijo naslednja.
        Iz njiju se ob generiranju razporeda izracunajo predvideni zacetki
        srecanj; kasnejsi rocni popravki posameznih kol semena ne spremenijo
@@ -280,6 +286,8 @@ public class Liga {
     public boolean isRocniZreb() { return rocniZreb; }
     public void setRocniZreb(boolean rocniZreb) { this.rocniZreb = rocniZreb; }
 
+    public NacinTablic getNacinTablic() { return nacinTablic; }
+    public void setNacinTablic(NacinTablic nacinTablic) { this.nacinTablic = nacinTablic; }
     public PredlogaLige getPredlogaListka() { return predlogaListka; }
 
     public void setPredlogaListka(PredlogaLige predlogaListka) { this.predlogaListka = predlogaListka; }

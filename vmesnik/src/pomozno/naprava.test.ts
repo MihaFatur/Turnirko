@@ -426,6 +426,15 @@ describe('ekipno srečanje na napravi', () => {
     expect(naslednjaIgra(vse, 1)).toBeNull()
   })
 
+  it('naslednja tekma preskoči igralca, ki še igra na drugi mizi (V91)', () => {
+    const kdo = (ime: string, priimek: string) => ({ ime, priimek, klub: '' })
+    const dvojice = { ...igra(1, 'dvojice', 'CAKA', 1), igralec1: kdo('', 'Novak / Kos'), igralec2: kdo('', 'Zupan / Golob') }
+    const ax = { ...igra(2, 'A-X', 'CAKA'), igralec1: kdo('Ana', 'Novak'), igralec2: kdo('Eva', 'Breznik') }
+    const by = { ...igra(3, 'B-Y', 'CAKA'), igralec1: kdo('Iva', 'Horvat'), igralec2: kdo('Maja', 'Vidmar') }
+    expect(naslednjaIgra(srecanje([dvojice, ax, by]), 2)?.id).toBe(3)
+    expect(naslednjaIgra(srecanje([dvojice, ax]), 2)).toBeNull()
+  })
+
   it('kartoni srečanja iz potekov na napravi in strežniku', () => {
     const s = srecanje([igra(1, 'A-X', 'KONCANA'), igra(2, 'B-Y', 'CAKA')])
     s.igre[0].potek = dajRumeni(prazenPotek(), 1)

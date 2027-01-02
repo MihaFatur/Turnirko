@@ -337,6 +337,11 @@ poklicana na mizo, se pokaže na njeni napravi, sodnik vpisuje med igro, ob konc
   `LocalDateTime` brez pasu bi brskalnik prebral kot slovenski čas: koda je kazala »velja do
   13:45« ob 14:40, time-out na pultu je odšteval od 60:59. Zamik ure pult izračuna enkrat
   ob prejemu podatkov (`useZamikUre`), ne ob vsakem izrisu.
+- **Naprava je lahko povezana tudi z mizo ligaškega večera** (V91; `naprava_mize.id_vecer`, natanko eden od
+  `id_turnir` in `id_vecer`). Vrata so ista, pravila svoja: `docs/pravila/lige.md`, »Vodenje s tablicami«.
+- **Zaseden igralec** (V91, velja tudi za ekipna srečanja turnirjev): druga miza dobi prvo naslednjo tekmo,
+  katere igralci ne igrajo na prvi; če take ni, počaka. Preverita vmesnik (`naslednjaIgra`) in strežnik
+  (`IgreSrecanjaNaNapravi`). Začetek tekme gre na strežnik takoj, da je druga miza ne ponudi.
 - Na napravi se vsaka sprememba **najprej zapiše v `localStorage`** (sinhrono), šele nato
   pošlje (`pomozno/naprava.ts`). Brez povezave tekma teče do konca; izid čaka na napravi
   in odide, ko je povezava nazaj, tudi po zaprtju in ponovnem odprtju strani.

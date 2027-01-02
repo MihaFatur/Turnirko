@@ -36,6 +36,7 @@ import si.turnirko.izjeme.NiNajdenoIzjema;
 import si.turnirko.izjeme.PrepovedanoIzjema;
 import si.turnirko.modeli.Klub;
 import si.turnirko.modeli.Liga;
+import si.turnirko.modeli.LigaskiVecer;
 import si.turnirko.modeli.Turnir;
 import si.turnirko.modeli.Uporabnik;
 import si.turnirko.modeli.Vloga;
@@ -157,6 +158,25 @@ public class LastnistvoStoritev {
             throw new DomenskaIzjema(String.format(SAMO_ZA_BRANJE, liga.getVir().getOznaka()));
         }
         preveriLigaskoLastnistvo(liga);
+    }
+
+    /* Ali sme trenutni uporabnik urejati ligo (izbira srecanj za ligaski vecer, V91);
+       uvozena liga je samo za branje. */
+    public boolean smeUrejatiLigo(Liga liga) {
+        try {
+            preveriLiga(liga);
+            return true;
+        } catch (PrepovedanoIzjema | DomenskaIzjema e) {
+            return false;
+        }
+    }
+
+    /* Ligaski vecer (V91) sme urejati administrator, racun, ki ga je odprl, in organizator
+       istega kluba. Srecanja v njem so se ob dodajanju preverila po svoji ligi. */
+    public void preveriVecer(LigaskiVecer vecer) {
+        preveri("vecera", jaz -> jaz.getId().equals(vecer.getIdLastnik())
+                || (vecer.getIdKlubLastnik() != null && jaz.getKlub() != null
+                        && vecer.getIdKlubLastnik().equals(jaz.getKlub().getId())));
     }
 
     public void preveriLigaPoId(Long idLiga) {
